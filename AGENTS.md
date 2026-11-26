@@ -23,6 +23,5 @@ M1 adds the commands to build, test, and run the service, and to type-check the 
 ## Project rules
 
 - In project documents, write items that carry details as list items with sublists. Use a table only when it fits better, such as rows that compare a few short attributes.
-
 - Work on `master` in small commits. Use a short-lived branch only when a change spans more than a session.
 - An agent reviews every code change before it's committed, for example with `/code-review`. Fix what the review confirms, or record why not in the commit message. The owner doesn't review code by hand unless they choose to.
