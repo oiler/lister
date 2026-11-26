@@ -339,3 +339,16 @@ test("after the list turns out to be gone, nothing else is sent", async () => {
 	assert.equal(h.sent.length, 1);
 	assert.equal(h.sync.gone, true);
 });
+
+test("with checkedLast, checked items sort below the others", () => {
+	const h = harness();
+	const items = [
+		{ id: A, text: "a", checked: true, position: 1 },
+		{ id: B, text: "b", checked: false, position: 2 },
+	];
+	h.sync.load({ id: L, name: "", version: 1, items, options: { hideSharedChecks: false, hideOwnerChecks: false, checkedLast: false } });
+	assert.deepEqual(h.sync.list().map((i) => i.id), [A, B]);
+	h.sync.merge({ id: L, name: "", version: 2, items, options: { hideSharedChecks: false, hideOwnerChecks: false, checkedLast: true } });
+	assert.deepEqual(h.sync.list().map((i) => i.id), [B, A]);
+	assert.equal(h.sync.options.checkedLast, true);
+});

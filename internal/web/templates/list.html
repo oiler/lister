@@ -3,7 +3,7 @@
 	<a class="app-bar__back" id="back" href="/" aria-label="All lists">←</a>
 	<p class="status" id="status" role="status"></p>
 	<button class="button button--quiet" id="share" type="button" disabled>Share</button>
-	<button class="button button--quiet" id="delete-list" type="button" disabled>Delete list</button>
+	<button class="button button--quiet" id="options" type="button" disabled>Options</button>
 </header>
 
 <main class="page" id="list" data-list-id="{{.ListID}}">
@@ -23,6 +23,27 @@
 	<form method="dialog" class="confirm__actions">
 		<button class="button button--quiet" value="cancel">Cancel</button>
 		<button class="button button--danger" value="delete">Delete</button>
+	</form>
+</dialog>
+
+<dialog class="confirm share" id="options-dialog" aria-labelledby="options-heading">
+	<h2 id="options-heading">List options</h2>
+	<fieldset class="options">
+		<legend>When this list is shared</legend>
+		<label><input type="checkbox" id="opt-hide-shared"> Hide what others check from me</label>
+		<label><input type="checkbox" id="opt-hide-owner"> Hide what I check from others</label>
+	</fieldset>
+	<fieldset class="options">
+		<legend>Order</legend>
+		<label><input type="checkbox" id="opt-checked-last"> Move checked items to the end</label>
+	</fieldset>
+	<p class="share__note" id="options-note" role="status"></p>
+	<p class="options__actions">
+		<a class="button button--quiet" id="export" href="#">Export as Markdown</a>
+		<button class="button button--quiet" id="delete-list" type="button">Delete list</button>
+	</p>
+	<form method="dialog" class="confirm__actions">
+		<button class="button button--quiet" value="close">Done</button>
 	</form>
 </dialog>
 

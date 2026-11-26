@@ -7,6 +7,8 @@ import (
 	"io"
 	"mime"
 	"net/http"
+	"net/url"
+	"regexp"
 
 	"lister/internal/auth"
 	"lister/internal/lists"
@@ -19,6 +21,8 @@ func (s *Server) apiRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("DELETE /api/lists/{list}", s.api(s.apiDeleteList))
 	mux.HandleFunc("PUT /api/lists/{list}/items/{item}", s.api(s.apiPutItem))
 	mux.HandleFunc("DELETE /api/lists/{list}/items/{item}", s.api(s.apiDeleteItem))
+	mux.HandleFunc("PUT /api/lists/{list}/options", s.api(s.apiSetOptions))
+	mux.HandleFunc("GET /api/lists/{list}/export", s.api(s.apiExport))
 	mux.HandleFunc("GET /api/lists/{list}/shares", s.api(s.apiShares))
 	mux.HandleFunc("POST /api/lists/{list}/shares", s.api(s.apiAddShare))
 	mux.HandleFunc("DELETE /api/lists/{list}/shares/{email}", s.api(s.apiRemoveShare))
@@ -209,4 +213,52 @@ func (s *Server) apiRemoveShare(w http.ResponseWriter, r *http.Request, u auth.U
 	}
 	w.WriteHeader(http.StatusNoContent)
 	return nil
+}
+
+func (s *Server) apiSetOptions(w http.ResponseWriter, r *http.Request, u auth.User) error {
+	var o lists.Options
+	if err := readJSON(r, &o); err != nil {
+		return err
+	}
+	v, err := s.Lists.SetOptions(r.Context(), actor(u), r.PathValue("list"), o)
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusOK, map[string]int64{"version": v})
+	return nil
+}
+
+func (s *Server) apiExport(w http.ResponseWriter, r *http.Request, u auth.User) error {
+	name, md, err := s.Lists.Export(r.Context(), actor(u), r.PathValue("list"))
+	if err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "text/markdown; charset=utf-8")
+	w.Header().Set("Content-Disposition", disposition(exportFilename(name)))
+	io.WriteString(w, md)
+	return nil
+}
+
+var safeFilename = regexp.MustCompile(`^[\p{L}\p{N}][\p{L}\p{N} ._-]{0,80}$`)
+
+// exportFilename turns a list's title into a download name. A title that
+// isn't letters, digits, spaces, dots, dashes, or underscores, starting with a
+// letter or digit, falls back to list.md. That keeps quotes, slashes, and
+// control characters out of the name.
+func exportFilename(name string) string {
+	if !safeFilename.MatchString(name) {
+		return "list.md"
+	}
+	return name + ".md"
+}
+
+// disposition makes the download header. A name with non-ASCII letters goes
+// in filename*, percent-encoded, with list.md as the plain fallback.
+func disposition(fname string) string {
+	for i := 0; i < len(fname); i++ {
+		if fname[i] >= 0x80 {
+			return `attachment; filename="list.md"; filename*=UTF-8''` + url.PathEscape(fname)
+		}
+	}
+	return fmt.Sprintf(`attachment; filename="%s"`, fname)
 }

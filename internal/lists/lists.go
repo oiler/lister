@@ -5,7 +5,9 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"fmt"
 	"regexp"
+	"strings"
 	"time"
 	"unicode"
 	"unicode/utf8"
@@ -63,13 +65,21 @@ type Item struct {
 	Position float64 `json:"position"`
 }
 
+// Options are per-list settings that only the owner changes.
+type Options struct {
+	HideSharedChecks bool `json:"hideSharedChecks"` // the owner doesn't see shared people's checks
+	HideOwnerChecks  bool `json:"hideOwnerChecks"`  // shared people don't see the owner's checks
+	CheckedLast      bool `json:"checkedLast"`      // checked items sort below the others
+}
+
 type List struct {
-	Role    string `json:"role"`            // RoleOwner or RoleShared
-	Owner   string `json:"owner,omitempty"` // set for a shared person
-	ID      string `json:"id"`
-	Name    string `json:"name"`
-	Version int64  `json:"version"`
-	Items   []Item `json:"items"`
+	Options Options `json:"options"`
+	Role    string  `json:"role"`            // RoleOwner or RoleShared
+	Owner   string  `json:"owner,omitempty"` // set for a shared person
+	ID      string  `json:"id"`
+	Name    string  `json:"name"`
+	Version int64   `json:"version"`
+	Items   []Item  `json:"items"`
 }
 
 // ItemPatch holds the fields a PutItem call sets. Nil fields stay as they
@@ -155,10 +165,18 @@ func (s *Service) ownerOnly(ctx context.Context, q queryer, a Actor, listID stri
 	return nil
 }
 
+// Whether an item shows as checked, in SQL, for each view. A check with no
+// checked_by, made before it existed or by a deleted user, is never hidden,
+// so it shows the same as it did before the hide options existed.
+const (
+	ownerSeesChecked  = `(i.checked = 1 AND NOT (l.hide_shared_checks = 1 AND i.checked_by IS NOT NULL AND i.checked_by != l.owner_id))`
+	sharedSeesChecked = `(i.checked = 1 AND NOT (l.hide_owner_checks = 1 AND i.checked_by IS NOT NULL AND i.checked_by = l.owner_id))`
+)
+
 // Index returns the caller's own lists, most recently changed first.
 func (s *Service) Index(ctx context.Context, a Actor) ([]Summary, error) {
 	return s.summaries(ctx,
-		`SELECT l.id, l.name, l.updated_at, count(i.id), coalesce(sum(i.checked = 0), 0), ''
+		`SELECT l.id, l.name, l.updated_at, count(i.id), coalesce(sum(i.id IS NOT NULL AND NOT `+ownerSeesChecked+`), 0), ''
 		 FROM lists l LEFT JOIN items i ON i.list_id = l.id
 		 WHERE l.owner_id = ?
 		 GROUP BY l.id ORDER BY l.updated_at DESC, l.id`, a.ID)
@@ -167,7 +185,7 @@ func (s *Service) Index(ctx context.Context, a Actor) ([]Summary, error) {
 // Shared returns lists other people shared with the caller.
 func (s *Service) Shared(ctx context.Context, a Actor) ([]Summary, error) {
 	return s.summaries(ctx,
-		`SELECT l.id, l.name, l.updated_at, count(i.id), coalesce(sum(i.checked = 0), 0), u.email
+		`SELECT l.id, l.name, l.updated_at, count(i.id), coalesce(sum(i.id IS NOT NULL AND NOT `+sharedSeesChecked+`), 0), u.email
 		 FROM shares sh
 		 JOIN lists l ON l.id = sh.list_id
 		 JOIN users u ON u.id = l.owner_id
@@ -202,15 +220,21 @@ func (s *Service) Get(ctx context.Context, a Actor, listID string) (List, error)
 	l := List{ID: listID, Role: role, Items: []Item{}}
 	var owner string
 	if err := s.DB.QueryRowContext(ctx,
-		`SELECT l.name, l.version, u.email FROM lists l JOIN users u ON u.id = l.owner_id WHERE l.id = ?`,
-		listID).Scan(&l.Name, &l.Version, &owner); err != nil {
+		`SELECT l.name, l.version, u.email, l.hide_shared_checks, l.hide_owner_checks, l.checked_last
+		 FROM lists l JOIN users u ON u.id = l.owner_id WHERE l.id = ?`,
+		listID).Scan(&l.Name, &l.Version, &owner, &l.Options.HideSharedChecks, &l.Options.HideOwnerChecks, &l.Options.CheckedLast); err != nil {
 		return List{}, err
 	}
+	seesChecked := ownerSeesChecked
 	if role == RoleShared {
 		l.Owner = owner
+		// Shared people don't learn which checks the owner hides.
+		l.Options = Options{CheckedLast: l.Options.CheckedLast}
+		seesChecked = sharedSeesChecked
 	}
 	rows, err := s.DB.QueryContext(ctx,
-		`SELECT id, text, checked, position FROM items WHERE list_id = ? ORDER BY position, id`, listID)
+		`SELECT i.id, i.text, `+seesChecked+`, i.position FROM items i JOIN lists l ON l.id = i.list_id
+		 WHERE i.list_id = ? ORDER BY i.position, i.id`, listID)
 	if err != nil {
 		return List{}, err
 	}
@@ -316,9 +340,9 @@ func (s *Service) PutItem(ctx context.Context, a Actor, listID, itemID string, p
 				return ErrLimit
 			}
 			if _, err := tx.ExecContext(ctx,
-				`INSERT INTO items (id, list_id, text, checked, position, created_at, updated_at)
-				 VALUES (?, ?, coalesce(?, ''), coalesce(?, 0), ?, ?, ?)`,
-				itemID, listID, p.Text, p.Checked, last+1, now, now); err != nil {
+				`INSERT INTO items (id, list_id, text, checked, checked_by, position, created_at, updated_at)
+				 VALUES (?, ?, coalesce(?, ''), coalesce(?, 0), ?, ?, ?, ?)`,
+				itemID, listID, p.Text, p.Checked, checker(p, a), last+1, now, now); err != nil {
 				return err
 			}
 		case err != nil:
@@ -326,9 +350,12 @@ func (s *Service) PutItem(ctx context.Context, a Actor, listID, itemID string, p
 		case itemList != listID:
 			return ErrNotFound
 		default:
+			// Checking records who checked, even over an existing check;
+			// clearing a check clears who checked it.
 			if _, err := tx.ExecContext(ctx,
-				`UPDATE items SET text = coalesce(?, text), checked = coalesce(?, checked), updated_at = ? WHERE id = ?`,
-				p.Text, p.Checked, now, itemID); err != nil {
+				`UPDATE items SET text = coalesce(?, text), checked = coalesce(?, checked),
+				 checked_by = CASE WHEN ? THEN ? ELSE checked_by END, updated_at = ? WHERE id = ?`,
+				p.Text, p.Checked, p.Checked != nil, checker(p, a), now, itemID); err != nil {
 				return err
 			}
 		}
@@ -336,6 +363,59 @@ func (s *Service) PutItem(ctx context.Context, a Actor, listID, itemID string, p
 		return err
 	})
 	return version, err
+}
+
+// checker is the user to record as checking the item: the caller when p
+// checks it, and nobody when p clears it or doesn't set the check.
+func checker(p ItemPatch, a Actor) any {
+	if p.Checked != nil && *p.Checked {
+		return a.ID
+	}
+	return nil
+}
+
+// SetOptions sets a list's options. Owner only. It returns the list's new
+// version, so other open pages pick up the change.
+func (s *Service) SetOptions(ctx context.Context, a Actor, listID string, o Options) (int64, error) {
+	var version int64
+	err := s.inTx(ctx, func(tx *sql.Tx) error {
+		if err := s.ownerOnly(ctx, tx, a, listID); err != nil {
+			return err
+		}
+		if _, err := tx.ExecContext(ctx,
+			`UPDATE lists SET hide_shared_checks = ?, hide_owner_checks = ?, checked_last = ? WHERE id = ?`,
+			o.HideSharedChecks, o.HideOwnerChecks, o.CheckedLast, listID); err != nil {
+			return err
+		}
+		var err error
+		version, err = s.bump(ctx, tx, listID)
+		return err
+	})
+	return version, err
+}
+
+// Export returns a list's title and the list as Markdown, as the owner sees
+// it. Owner only.
+func (s *Service) Export(ctx context.Context, a Actor, listID string) (string, string, error) {
+	if err := s.ownerOnly(ctx, s.DB, a, listID); err != nil {
+		return "", "", err
+	}
+	l, err := s.Get(ctx, a, listID)
+	if err != nil {
+		return "", "", err
+	}
+	var b strings.Builder
+	if l.Name != "" {
+		fmt.Fprintf(&b, "# %s\n\n", l.Name)
+	}
+	for _, it := range l.Items {
+		box := " "
+		if it.Checked {
+			box = "x"
+		}
+		fmt.Fprintf(&b, "- [%s] %s\n", box, it.Text)
+	}
+	return l.Name, b.String(), nil
 }
 
 // DeleteItem deletes an item from a list the caller owns. It returns the

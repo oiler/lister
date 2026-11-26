@@ -67,6 +67,10 @@ var migrations = []string{
 	);
 	CREATE INDEX invites_owner ON invites (owner_id, created_at);
 	CREATE INDEX invites_email ON invites (email, created_at);`,
+	`ALTER TABLE lists ADD COLUMN hide_shared_checks INTEGER NOT NULL DEFAULT 0;
+	ALTER TABLE lists ADD COLUMN hide_owner_checks INTEGER NOT NULL DEFAULT 0;
+	ALTER TABLE lists ADD COLUMN checked_last INTEGER NOT NULL DEFAULT 0;
+	ALTER TABLE items ADD COLUMN checked_by INTEGER REFERENCES users (id) ON DELETE SET NULL;`,
 }
 
 // Open opens the database at path and brings its schema up to date.

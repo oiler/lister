@@ -5,7 +5,8 @@
 
 /**
  * @typedef {{id: string, text: string, checked: boolean, position: number}} Item
- * @typedef {{id: string, name: string, version: number, items: Item[], role?: "owner" | "shared", owner?: string}} ListData
+ * @typedef {{hideSharedChecks: boolean, hideOwnerChecks: boolean, checkedLast: boolean}} ListOptions
+ * @typedef {{id: string, name: string, version: number, items: Item[], role?: "owner" | "shared", owner?: string, options?: ListOptions}} ListData
  * @typedef {{method: "PUT" | "DELETE", path: string, key: string, body?: Record<string, unknown>, sent?: boolean}} Op
  * @typedef {{ok: boolean, status: number, data?: any}} Result
  * @typedef {"saved" | "saving" | "offline" | "error" | "signedout"} Status
@@ -42,6 +43,8 @@ export class ListSync {
 		this.role = "owner";
 		/** The owner's email address, for a shared person. */
 		this.owner = "";
+		/** @type {ListOptions} */
+		this.options = { hideSharedChecks: false, hideOwnerChecks: false, checkedLast: false };
 		/** @type {Map<string, Item>} */
 		this.items = new Map();
 		/** Whether the server has this list, or a queued op creates it. */
@@ -86,9 +89,12 @@ export class ListSync {
 		}
 	}
 
-	/** Items in display order. */
+	/** Items in display order: by position, with checked items last if the owner chose that. */
 	list() {
-		return [...this.items.values()].sort((a, b) => a.position - b.position || (a.id < b.id ? -1 : 1));
+		const last = this.options.checkedLast;
+		return [...this.items.values()].sort(
+			(a, b) => (last ? Number(a.checked) - Number(b.checked) : 0) || a.position - b.position || (a.id < b.id ? -1 : 1),
+		);
 	}
 
 	/** @param {string} name */
@@ -206,6 +212,7 @@ export class ListSync {
 		if (data.version < this.written) return;
 		this.seen = data.version;
 		if (data.role) this.role = data.role;
+		if (data.options) this.options = data.options;
 		this.owner = data.owner ?? "";
 		if (!this.pending(LIST_KEY)) this.name = data.name;
 

@@ -165,9 +165,9 @@ function applyRole() {
 	title.readOnly = sharedView;
 	$("add-row").hidden = sharedView;
 	$("share").hidden = sharedView;
-	$("delete-list").hidden = sharedView;
+	$("options").hidden = sharedView;
 	add.disabled = sharedView;
-	/** @type {HTMLButtonElement} */ ($("delete-list")).disabled = sharedView;
+	/** @type {HTMLButtonElement} */ ($("options")).disabled = sharedView;
 	/** @type {HTMLButtonElement} */ ($("share")).disabled = sharedView;
 	const by = $("shared-by");
 	by.textContent = sharedView ? `Shared by ${sync.owner}. You can check items off.` : "";
@@ -266,7 +266,108 @@ $("back").addEventListener("click", (e) => {
 // A tab that closes can't wait for the queue, so send what's left at once.
 addEventListener("pagehide", () => sync.sendAllNow());
 
-$("delete-list").addEventListener("click", () => confirmDelete.showModal());
+// Options (owner only).
+
+/** @type {HTMLDialogElement} */
+const optionsDialog = $("options-dialog");
+/** @type {HTMLInputElement} */
+const optHideShared = $("opt-hide-shared");
+/** @type {HTMLInputElement} */
+const optHideOwner = $("opt-hide-owner");
+/** @type {HTMLInputElement} */
+const optCheckedLast = $("opt-checked-last");
+const optionsNote = $("options-note");
+// Export after pending edits land, so they're in the file.
+$("export").addEventListener("click", async (e) => {
+	e.preventDefault();
+	if (sync.seen === 0 && sync.written === 0) {
+		optionsNote.textContent = "Add something to the list first.";
+		optionsNote.dataset.state = "error";
+		return;
+	}
+	sync.flushAll();
+	await Promise.race([sync.whenIdle(), new Promise((ok) => setTimeout(ok, LEAVE_WAIT_MS))]);
+	// Fetch first, so an error shows here instead of replacing the page.
+	const res = await fetch(`${apiPath}/export`).catch(() => null);
+	if (!res?.ok) {
+		optionsNote.textContent = "Couldn't export the list. Try again.";
+		optionsNote.dataset.state = "error";
+		return;
+	}
+	const url = URL.createObjectURL(await res.blob());
+	const a = document.createElement("a");
+	a.href = url;
+	a.download = filenameFrom(res.headers.get("Content-Disposition") ?? "");
+	a.click();
+	// Revoking at once can cancel the download in some browsers.
+	setTimeout(() => URL.revokeObjectURL(url), 1000);
+});
+
+/** Reads the download name the server chose. @param {string} header */
+function filenameFrom(header) {
+	const star = /filename\*=UTF-8''([^;]+)/.exec(header);
+	if (star) {
+		try {
+			return decodeURIComponent(star[1]);
+		} catch {
+			// Fall through to the plain name.
+		}
+	}
+	return /filename="([^"]+)"/.exec(header)?.[1] ?? "list.md";
+}
+
+$("options").addEventListener("click", () => {
+	optHideShared.checked = sync.options.hideSharedChecks;
+	optHideOwner.checked = sync.options.hideOwnerChecks;
+	optCheckedLast.checked = sync.options.checkedLast;
+	optionsNote.textContent = "";
+	optionsDialog.showModal();
+});
+
+async function saveOptions() {
+	// A new list must reach the server before it has options.
+	if (sync.seen === 0 && sync.written === 0) {
+		sync.setName(sync.name);
+		sync.flushAll();
+		await Promise.race([sync.whenIdle(), new Promise((ok) => setTimeout(ok, LEAVE_WAIT_MS))]);
+		if (sync.seen === 0 && sync.written === 0) {
+			optionsNote.textContent = "Couldn't save the list yet. Check your connection and try again.";
+			optionsNote.dataset.state = "error";
+			return;
+		}
+	}
+	const options = {
+		hideSharedChecks: optHideShared.checked,
+		hideOwnerChecks: optHideOwner.checked,
+		checkedLast: optCheckedLast.checked,
+	};
+	const res = await fetch(`${apiPath}/options`, {
+		method: "PUT",
+		headers: { "Content-Type": "application/json" },
+		body: JSON.stringify(options),
+	}).catch(() => null);
+	if (res?.ok) {
+		optionsNote.textContent = "Saved";
+		optionsNote.dataset.state = "";
+		// Update the local copy now, so reopening the dialog before the next
+		// poll shows the new values. Raising written makes merge drop a poll
+		// that left before this change. The next poll brings the re-filtered checks.
+		const data = await res.json().catch(() => ({}));
+		if (typeof data.version === "number") sync.written = Math.max(sync.written, data.version);
+		sync.options = options;
+		render();
+		poll();
+	} else {
+		optionsNote.textContent = "Couldn't save that option. Try again.";
+		optionsNote.dataset.state = "error";
+	}
+}
+for (const box of [optHideShared, optHideOwner, optCheckedLast]) box.addEventListener("change", saveOptions);
+
+$("delete-list").addEventListener("click", () => {
+	optionsDialog.close();
+	confirmDelete.showModal();
+});
 confirmDelete.addEventListener("close", async () => {
 	if (confirmDelete.returnValue !== "delete") return;
 	// Polling keeps running while the delete waits, so a session restored in
@@ -396,7 +497,7 @@ function showMissing() {
 	main.querySelectorAll(":scope > :not(#missing)").forEach((el) => el.setAttribute("hidden", ""));
 	$("missing").hidden = false;
 	status.hidden = true;
-	$("delete-list").hidden = true;
+	$("options").hidden = true;
 	$("share").hidden = true;
 	stopped = true;
 }

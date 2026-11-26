@@ -37,13 +37,19 @@ Rulings from the owner, 2026-11-26:
 - What a viewer sees:
     - **The owner:** an item is checked unless a shared person checked it and the owner hides shared people's checks.
     - **A shared person:** an item is checked unless the owner checked it and the owner hides their own checks.
-- Checking an item sets `checked_by` to the person who checked it, even if it was already checked. For example, if the owner hides shared people's checks and checks an item a family member already picked, the item becomes the owner's check. This is the cost of one check state, which the owner accepted.
+- Checking an item sets `checked_by` to the person who checked it, even if it was already checked. This is the cost of one check state, which the owner accepted. It works in both directions, and D97 asks whether to keep it:
+    - If the owner hides shared people's checks and checks an item a family member already picked, the check becomes the owner's.
+    - If the owner hides both their own and shared people's checks, and a family member checks an item the owner checked, the check becomes the family member's and disappears from the owner's view. The owner can tell someone took that item.
+    - Checking and then clearing an item that looked unchecked to you also clears the other person's real check.
+- A check with no `checked_by`, made before this release, is never hidden. It shows the same as it did before.
+- Versions change on every check, including hidden ones, so the owner can tell that something changed, but not what or who. Turning a hide option on or off updates open pages at once.
 - The index's unchecked count uses the same view.
 
 ### Export
 
 - `GET /api/lists/{id}/export` returns the list as Markdown: the title as a heading, and one task-list line per item, `- [ ]` or `- [x]`, using the owner's view. Owner only.
-- The browser downloads it as `<title>.md`. A title with characters a filename can't hold falls back to `list.md`.
+- The browser downloads it as `<title>.md`. A title that isn't letters, digits, spaces, dots, dashes, or underscores falls back to `list.md`. Non-ASCII letters go in the header's `filename*` field.
+- Export waits for edits that haven't sent yet, so they're in the file.
 
 ### API
 

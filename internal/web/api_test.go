@@ -240,3 +240,69 @@ func TestAPISelfShare(t *testing.T) {
 		t.Fatalf("got %d %s", resp.StatusCode, got)
 	}
 }
+
+func TestAPIOptionsAndExport(t *testing.T) {
+	ts, mail := newServer(t)
+	ana := signInClient(t, ts.URL, mail, "ana@example.com")
+	base := ts.URL + "/api/lists/" + listA
+	body(t, send(t, ana, "PUT", base, "application/json", `{"name":"Gifts 2026","create":true}`))
+	body(t, send(t, ana, "PUT", base+"/items/"+itemA, "application/json", `{"text":"bike","create":true}`))
+	body(t, send(t, ana, "POST", base+"/shares", "application/json", `{"email":"bo@example.com"}`))
+
+	resp := send(t, ana, "PUT", base+"/options", "application/json", `{"hideSharedChecks":true,"hideOwnerChecks":false,"checkedLast":true}`)
+	if got := body(t, resp); resp.StatusCode != 200 || !strings.Contains(got, `"version"`) {
+		t.Fatalf("set options: %d %s", resp.StatusCode, got)
+	}
+	resp = send(t, ana, "GET", base, "", "")
+	if got := body(t, resp); !strings.Contains(got, `"hideSharedChecks":true`) || !strings.Contains(got, `"checkedLast":true`) {
+		t.Fatalf("owner's options: %s", got)
+	}
+
+	bo := signInClient(t, ts.URL, mail, "bo@example.com")
+	resp = send(t, bo, "PUT", base+"/options", "application/json", `{"hideSharedChecks":false,"hideOwnerChecks":false,"checkedLast":false}`)
+	body(t, resp)
+	if resp.StatusCode != http.StatusForbidden {
+		t.Errorf("shared options: got %d, want 403", resp.StatusCode)
+	}
+	resp = send(t, bo, "GET", base+"/export", "", "")
+	body(t, resp)
+	if resp.StatusCode != http.StatusForbidden {
+		t.Errorf("shared export: got %d, want 403", resp.StatusCode)
+	}
+
+	resp = send(t, ana, "GET", base+"/export", "", "")
+	got := body(t, resp)
+	if got != "# Gifts 2026\n\n- [ ] bike\n" {
+		t.Errorf("export body: %q", got)
+	}
+	if ct := resp.Header.Get("Content-Type"); !strings.HasPrefix(ct, "text/markdown") {
+		t.Errorf("content type: %q", ct)
+	}
+	if cd := resp.Header.Get("Content-Disposition"); cd != `attachment; filename="Gifts 2026.md"` {
+		t.Errorf("disposition: %q", cd)
+	}
+}
+
+func TestExportFilenameFallsBack(t *testing.T) {
+	for name, want := range map[string]string{
+		"Groceries":           "Groceries.md",
+		"":                    "list.md",
+		`a"b`:                 "list.md",
+		"../../etc/passwd":    "list.md",
+		"Liste für Weihnacht": "Liste für Weihnacht.md",
+	} {
+		if got := exportFilename(name); got != want {
+			t.Errorf("%q: got %q, want %q", name, got, want)
+		}
+	}
+}
+
+func TestDispositionEncodesUnicodeNames(t *testing.T) {
+	if got := disposition("Groceries.md"); got != `attachment; filename="Groceries.md"` {
+		t.Errorf("ASCII: %q", got)
+	}
+	want := `attachment; filename="list.md"; filename*=UTF-8''Liste%20f%C3%BCr%20Weihnacht.md`
+	if got := disposition("Liste für Weihnacht.md"); got != want {
+		t.Errorf("Unicode: got %q, want %q", got, want)
+	}
+}

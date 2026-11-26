@@ -2,6 +2,7 @@ package lists
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"fmt"
 	"path/filepath"
@@ -374,5 +375,145 @@ func TestInvitesToOneAddressCappedAcrossOwners(t *testing.T) {
 	}
 	if sent != MaxInvitesPerRecipient {
 		t.Fatalf("sent %d invites to one address, want %d", sent, MaxInvitesPerRecipient)
+	}
+}
+
+func checkedFor(t *testing.T, s *Service, a Actor, item string) bool {
+	t.Helper()
+	l, err := s.Get(ctx, a, id(1))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, it := range l.Items {
+		if it.ID == item {
+			return it.Checked
+		}
+	}
+	t.Fatalf("no item %s", item)
+	return false
+}
+
+func TestHideSharedChecksFromOwner(t *testing.T) {
+	s, ana, bo := sharedList(t)
+	if _, err := s.SetOptions(ctx, ana, id(1), Options{HideSharedChecks: true}); err != nil {
+		t.Fatal(err)
+	}
+	s.PutItem(ctx, bo, id(1), id(10), ItemPatch{Checked: ptr(true)})
+	if checkedFor(t, s, ana, id(10)) {
+		t.Error("owner sees a shared person's check while hiding them")
+	}
+	if !checkedFor(t, s, bo, id(10)) {
+		t.Error("shared person doesn't see their own check")
+	}
+	if sums, _ := s.Index(ctx, ana); sums[0].Unchecked != 1 {
+		t.Errorf("owner's index count: %+v", sums[0])
+	}
+	s.SetOptions(ctx, ana, id(1), Options{})
+	if !checkedFor(t, s, ana, id(10)) {
+		t.Error("owner doesn't see the check after turning the option off")
+	}
+}
+
+func TestHideOwnerChecksFromSharedPeople(t *testing.T) {
+	s, ana, bo := sharedList(t)
+	s.SetOptions(ctx, ana, id(1), Options{HideOwnerChecks: true})
+	s.PutItem(ctx, ana, id(1), id(10), ItemPatch{Checked: ptr(true)})
+	if checkedFor(t, s, bo, id(10)) {
+		t.Error("shared person sees the owner's hidden check")
+	}
+	if !checkedFor(t, s, ana, id(10)) {
+		t.Error("owner doesn't see their own check")
+	}
+	if sums, _ := s.Shared(ctx, bo); sums[0].Unchecked != 1 {
+		t.Errorf("shared index count: %+v", sums[0])
+	}
+}
+
+func TestSharedPeopleSeeEachOthersChecks(t *testing.T) {
+	s, ana, bo := sharedList(t)
+	s.AddShare(ctx, ana, id(1), "cy@example.com")
+	cy := Actor{ID: 3, Email: "cy@example.com"}
+	s.SetOptions(ctx, ana, id(1), Options{HideSharedChecks: true, HideOwnerChecks: true})
+	s.PutItem(ctx, bo, id(1), id(10), ItemPatch{Checked: ptr(true)})
+	if !checkedFor(t, s, cy, id(10)) {
+		t.Error("one shared person doesn't see another's check")
+	}
+}
+
+func TestCheckingTakesOverTheCheck(t *testing.T) {
+	s, ana, bo := sharedList(t)
+	s.SetOptions(ctx, ana, id(1), Options{HideSharedChecks: true, HideOwnerChecks: true})
+	s.PutItem(ctx, bo, id(1), id(10), ItemPatch{Checked: ptr(true)})
+	s.PutItem(ctx, ana, id(1), id(10), ItemPatch{Checked: ptr(true)}) // the owner sees it unchecked
+	if checkedFor(t, s, bo, id(10)) {
+		t.Error("the check is now the owner's, which shared people shouldn't see")
+	}
+	if !checkedFor(t, s, ana, id(10)) {
+		t.Error("owner doesn't see their own check")
+	}
+}
+
+func TestOptionsAreOwnerOnlyAndPartlyPrivate(t *testing.T) {
+	s, ana, bo := sharedList(t)
+	before, _ := s.Get(ctx, ana, id(1))
+	v, err := s.SetOptions(ctx, ana, id(1), Options{HideSharedChecks: true, HideOwnerChecks: true, CheckedLast: true})
+	if err != nil || v <= before.Version {
+		t.Fatalf("set options: version %d after %d, %v", v, before.Version, err)
+	}
+	if _, err := s.SetOptions(ctx, bo, id(1), Options{}); !errors.Is(err, ErrForbidden) {
+		t.Errorf("shared person set options: got %v", err)
+	}
+	l, _ := s.Get(ctx, bo, id(1))
+	if l.Options != (Options{CheckedLast: true}) {
+		t.Errorf("shared person sees options %+v, want only checkedLast", l.Options)
+	}
+	l, _ = s.Get(ctx, ana, id(1))
+	if l.Options != (Options{HideSharedChecks: true, HideOwnerChecks: true, CheckedLast: true}) {
+		t.Errorf("owner sees options %+v", l.Options)
+	}
+}
+
+func TestExport(t *testing.T) {
+	s, ana, bo := sharedList(t)
+	s.PutItem(ctx, ana, id(1), id(11), ItemPatch{Text: ptr("socks"), Create: true})
+	s.PutItem(ctx, ana, id(1), id(11), ItemPatch{Checked: ptr(true)})
+	name, md, err := s.Export(ctx, ana, id(1))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := "# Wishlist\n\n- [ ] bike\n- [x] socks\n"
+	if name != "Wishlist" || md != want {
+		t.Fatalf("got %q %q, want %q", name, md, want)
+	}
+	if _, _, err := s.Export(ctx, bo, id(1)); !errors.Is(err, ErrForbidden) {
+		t.Errorf("shared person export: got %v", err)
+	}
+}
+
+func TestOldChecksStayVisibleToEveryone(t *testing.T) {
+	s, ana, bo := sharedList(t)
+	s.PutItem(ctx, bo, id(1), id(10), ItemPatch{Checked: ptr(true)})
+	// A check from before checked_by existed has no record of who made it.
+	if _, err := s.DB.Exec(`UPDATE items SET checked_by = NULL`); err != nil {
+		t.Fatal(err)
+	}
+	s.SetOptions(ctx, ana, id(1), Options{HideSharedChecks: true, HideOwnerChecks: true})
+	if !checkedFor(t, s, bo, id(10)) || !checkedFor(t, s, ana, id(10)) {
+		t.Error("an old check is hidden from someone")
+	}
+	if sums, _ := s.Shared(ctx, bo); sums[0].Unchecked != 0 {
+		t.Errorf("shared index counts an old check as unchecked: %+v", sums[0])
+	}
+}
+
+func TestClearingACheckClearsWhoChecked(t *testing.T) {
+	s, ana, bo := sharedList(t)
+	s.SetOptions(ctx, ana, id(1), Options{HideSharedChecks: true})
+	s.PutItem(ctx, bo, id(1), id(10), ItemPatch{Checked: ptr(true)})
+	s.PutItem(ctx, bo, id(1), id(10), ItemPatch{Checked: ptr(false)})
+	var by sql.NullInt64
+	s.DB.QueryRow(`SELECT checked_by FROM items WHERE id = ?`, id(10)).Scan(&by)
+	if by.Valid {
+		t.Errorf("checked_by is %d after clearing", by.Int64)
 	}
 }
