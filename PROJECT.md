@@ -12,15 +12,19 @@ Lister lets a person make a list in seconds, keep it for themselves, or share it
 ## Who it's for
 
 - **List owners:** people who want a list without setup. They need a fast sign-in, lists that save every edit, and control over what the people they share with can see.
-- **Shared users:** family members and partners who receive a list by email. They need to open it, use it, and check items off without learning a new tool.
+- **Shared users:** family members and partners who receive a list by email. They need to open it in a browser and check items off without installing anything.
+- **Agents:** AI assistants that act for an owner or a shared user, such as Claude adding an item to a grocery list. They need a documented interface and the same permissions as the person they act for.
 
 ## Principles
 
-- **Lightweight over featureful.** When a feature adds a screen, setting, or step, leave it out unless a core use case needs it.
+- **Lightweight over featureful.** When a feature adds a screen, setting, or step, leave it out unless a core use case needs it. The same applies to dependencies.
+- **Secure by default.** Fewer dependencies, no passwords, and permissions that agents can't exceed.
 - **Nothing to save.** Every edit saves on its own. No list ever asks for a name or a save action before it keeps the user's work.
 - **Sign-in stays minimal.** Users sign in with an email link or a one-time code. No passwords.
 - **The owner controls visibility.** Settings that hide checked items default to showing everything, and only the owner changes them.
+- **Files over app, as a direction.** Users can take their lists out as plain Markdown. This guides choices but doesn't override the other principles.
+- **Built for people and agents.** Every action a person takes in the browser has an equivalent in the API and the MCP server.
 
 ## Design vision
 
-Lister feels like a sticky note: open it, type, done. It works first on a phone held in one hand in a store, and it works on a desktop too. Lists are the whole interface, with little chrome around them.
+Lister feels like a sticky note: open it, type, done. It works first in a phone's browser, held in one hand in a store, and it works on a desktop too. Lists are the whole interface, with little chrome around them.

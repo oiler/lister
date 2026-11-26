@@ -9,6 +9,7 @@
 - `BACKLOG.md`: everything not promised yet. Not promised.
 - `CHANGELOG.md`: what shipped, for someone who uses it.
 - `PROJECT.md`: why the product exists and what guides its tradeoffs. Evergreen.
+- `ARCHITECTURE.md`: how lister is built, and why. Evergreen.
 - `PATHWAYS.md`: files to add as the project grows.
 - `.gitignore`: keeps local and secret files out of git.
 - `docs/context/`: background, such as kickoff notes, research, and briefs. Artifacts.
@@ -17,7 +18,7 @@
 
 ## Commands
 
-[Optional: how to build, test, and package the project, and which commands only the owner runs. Delete this section if the project doesn't need it.]
+M1 adds the commands to build, test, and run the service, and to type-check the browser app with `tsc --checkJs --noEmit`.
 
 ## Project rules
 

@@ -1,0 +1,34 @@
+# Architecture
+
+How lister is built, and why.
+
+## Shape
+
+Lister is one service that serves three interfaces from one SQLite database:
+
+- **Browser app:** a progressive web app that runs in any browser and installs to a phone's home screen. No app store in v1.
+- **HTTP API:** a documented JSON API that the browser app uses.
+- **MCP server:** a Model Context Protocol server on the same service, built on the API, so agents can read and change lists with the permissions of the person they act for.
+
+## Stack
+
+- **Service: Go.** The service builds as one small program with few dependencies, which keeps it lightweight and limits what needs securing. The official Go MCP SDK provides the MCP server.
+- **Database: SQLite.** One file, stored next to the service. The service holds the authoritative copy of every list.
+- **Browser app: plain JavaScript with JSDoc types.** Browsers run the files as written, with no build step. `tsc --checkJs --noEmit` checks the types in tests and before commits.
+
+## Why not the alternatives
+
+- **Django:** heavier than lister needs.
+- **Files on the device with paid sync:** closest to the Obsidian model, but it needs an iOS and Android app wrapper and makes sharing harder. A Markdown export keeps the direction.
+- **TypeScript in the browser:** it requires a build step. JSDoc types give most of the safety without one.
+- **TypeScript or Python for the service:** each would pull in more packages. Python is the language the owner reads best, which was the main case for it.
+
+## Sync
+
+- A user's own edits appear in the browser at once and save in the background. They reach the user's other devices within seconds.
+- Changes from shared users appear when the list refreshes. It refreshes every few seconds and when the user returns to the tab.
+
+## Agents
+
+- Agents sign in with OAuth, as the MCP spec requires. The email link-and-code sign-in is the login page for that flow.
+- An agent token carries the permissions of the person who granted it.
