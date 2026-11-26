@@ -192,6 +192,17 @@ form > button[type="submit"]:not(.button) {
 	text-overflow: ellipsis;
 }
 
+.index-list__owner {
+	flex: 0 1 auto;
+	min-width: 0;
+	max-width: 45%;
+	overflow: hidden;
+	color: var(--muted);
+	font-size: 0.875rem;
+	white-space: nowrap;
+	text-overflow: ellipsis;
+}
+
 .index-list__title--untitled { color: var(--muted); font-weight: 400; }
 .index-list__count { color: var(--muted); font-size: 0.875rem; font-variant-numeric: tabular-nums; }
 .index-empty { color: var(--muted); }
@@ -307,6 +318,40 @@ form > button[type="submit"]:not(.button) {
 .confirm h2 { margin: 0 0 0.5rem; font-size: 1.0625rem; font-weight: 600; }
 .confirm p { margin: 0; color: var(--muted); }
 .confirm__actions { display: flex; justify-content: flex-end; gap: 0.5rem; margin: 1.5rem 0 0; }
+
+/* Sharing */
+
+.shared-by { margin: 0.5rem 0 0; color: var(--muted); font-size: 0.875rem; }
+
+.index-shared { margin-top: 2rem; }
+.index-shared__heading { margin: 0 0 0.25rem; color: var(--muted); font-size: 0.875rem; font-weight: 400; }
+
+.share { width: min(28rem, calc(100vw - 2rem)); max-width: none; }
+.share__people { margin: 1rem 0 0; padding: 0; list-style: none; }
+
+.share__person {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 0.5rem;
+	border-bottom: 1px solid var(--divider);
+}
+
+.share__person span { overflow-wrap: anywhere; }
+.share__add { grid-template-columns: 1fr auto; align-items: end; }
+.share__add label { grid-column: 1 / -1; font-size: 0.875rem; color: var(--muted); }
+
+.share__add input {
+	min-height: 2.75rem;
+	padding: 0.6rem 0.75rem;
+	font-size: 1.0625rem;
+	background: var(--page);
+	border: 1px solid var(--field);
+	border-radius: 0.375rem;
+}
+
+.share__note { min-height: 1.4em; margin: 0; font-size: 0.875rem; }
+.share__note[data-state="error"] { color: var(--error); }
 
 @media (prefers-reduced-motion: no-preference) {
 	.item__delete { transition: opacity 150ms; }

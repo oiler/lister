@@ -5,7 +5,7 @@
 
 /**
  * @typedef {{id: string, text: string, checked: boolean, position: number}} Item
- * @typedef {{id: string, name: string, version: number, items: Item[]}} ListData
+ * @typedef {{id: string, name: string, version: number, items: Item[], role?: "owner" | "shared", owner?: string}} ListData
  * @typedef {{method: "PUT" | "DELETE", path: string, key: string, body?: Record<string, unknown>, sent?: boolean}} Op
  * @typedef {{ok: boolean, status: number, data?: any}} Result
  * @typedef {"saved" | "saving" | "offline" | "error" | "signedout"} Status
@@ -14,6 +14,7 @@
  *   send: (op: Op) => Promise<Result>,
  *   onChange?: () => void,
  *   onStatus?: (s: Status) => void,
+ *   onGone?: () => void,
  *   setTimer?: (fn: () => void, ms: number) => any,
  *   clearTimer?: (t: any) => void,
  *   textDelay?: number,
@@ -30,11 +31,17 @@ export class ListSync {
 		this.send = o.send;
 		this.onChange = o.onChange ?? (() => {});
 		this.onStatus = o.onStatus ?? (() => {});
+		/** Called when the list turns out to exist but not for this caller. */
+		this.onGone = o.onGone ?? (() => {});
 		this.setTimer = o.setTimer ?? ((fn, ms) => setTimeout(fn, ms));
 		this.clearTimer = o.clearTimer ?? ((t) => clearTimeout(t));
 		this.textDelay = o.textDelay ?? 400;
 
 		this.name = "";
+		/** The caller's role. A new list is the caller's own. @type {"owner" | "shared"} */
+		this.role = "owner";
+		/** The owner's email address, for a shared person. */
+		this.owner = "";
 		/** @type {Map<string, Item>} */
 		this.items = new Map();
 		/** Whether the server has this list, or a queued op creates it. */
@@ -55,6 +62,8 @@ export class ListSync {
 		/** Set once the server rejects a change; stays until reload. */
 		this.failed = false;
 		this.signedOut = false;
+		/** Set when the list exists but not for this caller; nothing more is sent. */
+		this.gone = false;
 		/** @type {Status} */
 		this.status = "saved";
 		/** Text edits waiting for a pause in typing, by key. @type {Map<string, {t: any, fn: () => void}>} */
@@ -196,6 +205,8 @@ export class ListSync {
 	merge(data) {
 		if (data.version < this.written) return;
 		this.seen = data.version;
+		if (data.role) this.role = data.role;
+		this.owner = data.owner ?? "";
 		if (!this.pending(LIST_KEY)) this.name = data.name;
 
 		/** @type {Map<string, Item>} */
@@ -291,6 +302,7 @@ export class ListSync {
 
 	/** @param {Op} op */
 	enqueue(op) {
+		if (this.gone) return;
 		// Merge into the key's last op when it hasn't been sent, so a burst of
 		// edits becomes one request without changing their order.
 		const last = this.queue.findLast((q) => q.key === op.key);
@@ -337,14 +349,25 @@ export class ListSync {
 			return;
 		}
 
+		if (res.status === 404 && op.body?.create) {
+			// The list exists but the caller can't see it, so nothing here can be
+			// saved. Stop, and let the page say so.
+			this.gone = true;
+			for (const key of [...this.typing.keys()]) this.cancel(key);
+			this.queue = [];
+			this.backoff = 0;
+			this.setStatus();
+			this.checkIdle();
+			this.onGone();
+			return;
+		}
 		this.queue.shift();
 		this.backoff = 0;
 		if (res.ok && typeof res.data?.version === "number") this.written = Math.max(this.written, res.data.version);
 		// A 404 on a DELETE or an edit means the thing is already gone: a DELETE
 		// that landed earlier, or an edit to something another device deleted.
-		// A 404 on a create, and any other rejection, is a change the server
-		// will never accept.
-		if (!res.ok && (res.status !== 404 || op.body?.create)) this.failed = true;
+		// Any other rejection is a change the server will never accept.
+		if (!res.ok && res.status !== 404) this.failed = true;
 		this.setStatus();
 		this.checkIdle();
 		this.pump();

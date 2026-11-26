@@ -42,7 +42,7 @@ function showStatus(s) {
 	status.dataset.state = s;
 }
 
-const sync = new ListSync({ listId, send, onChange: render, onStatus: showStatus });
+const sync = new ListSync({ listId, send, onChange: render, onStatus: showStatus, onGone: () => showMissing() });
 
 /** @type {Map<string, HTMLLIElement>} */
 const rows = new Map();
@@ -114,6 +114,8 @@ function makeRow(id) {
 	text.maxLength = 1000;
 	text.setAttribute("aria-label", "Item");
 	text.setAttribute("enterkeyhint", "enter");
+	// A shared person can only check items off.
+	text.readOnly = sync.role === "shared";
 	text.addEventListener("input", () => {
 		const v = clean(text.value);
 		if (v !== text.value) setValue(text, v);
@@ -126,7 +128,7 @@ function makeRow(id) {
 		add.focus();
 	});
 	text.addEventListener("keydown", (e) => {
-		if (composing(e)) return;
+		if (composing(e) || text.readOnly) return;
 		if (e.key === "Backspace" && text.value === "") {
 			e.preventDefault();
 			const prev = /** @type {HTMLLIElement | null} */ (li.previousElementSibling);
@@ -141,6 +143,7 @@ function makeRow(id) {
 	del.setAttribute("aria-label", "Delete item");
 	del.textContent = "×";
 	del.addEventListener("click", () => sync.deleteItem(id));
+	del.hidden = sync.role === "shared";
 
 	li.append(box, text, del);
 	return li;
@@ -152,7 +155,31 @@ function focusEnd(el) {
 	el.setSelectionRange(el.value.length, el.value.length);
 }
 
+/** The role the page is set up for; render switches when the server's changes. */
+let shownRole = "";
+
+/** Sets the page up for the owner or for a shared person. */
+function applyRole() {
+	shownRole = sync.role;
+	const sharedView = sync.role === "shared";
+	title.readOnly = sharedView;
+	$("add-row").hidden = sharedView;
+	$("share").hidden = sharedView;
+	$("delete-list").hidden = sharedView;
+	add.disabled = sharedView;
+	/** @type {HTMLButtonElement} */ ($("delete-list")).disabled = sharedView;
+	/** @type {HTMLButtonElement} */ ($("share")).disabled = sharedView;
+	const by = $("shared-by");
+	by.textContent = sharedView ? `Shared by ${sync.owner}. You can check items off.` : "";
+	by.hidden = !sharedView;
+	for (const li of rows.values()) {
+		/** @type {HTMLTextAreaElement} */ (li.querySelector(".item__text")).readOnly = sharedView;
+		/** @type {HTMLButtonElement} */ (li.querySelector(".item__delete")).hidden = sharedView;
+	}
+}
+
 function render() {
+	if (loaded && sync.role !== shownRole) applyRole();
 	// A focused field still takes remote changes, unless it has its own unsent edit.
 	if (document.activeElement !== title || !sync.isPending("list", "name")) setValue(title, sync.name);
 
@@ -249,6 +276,114 @@ confirmDelete.addEventListener("close", async () => {
 	location.assign("/");
 });
 
+// Sharing (owner only).
+
+/** @type {HTMLDialogElement} */
+const shareDialog = $("share-dialog");
+const sharePeople = $("share-people");
+const shareNote = $("share-note");
+/** @type {HTMLInputElement} */
+const shareEmail = $("share-email");
+
+/** @param {string} text @param {"" | "error"} [state] */
+function note(text, state = "") {
+	shareNote.textContent = text;
+	shareNote.dataset.state = state;
+}
+
+async function loadShares() {
+	const res = await fetch(`${apiPath}/shares`).catch(() => null);
+	if (!res || !res.ok) {
+		// A list that isn't saved yet has no shares.
+		if (res?.status !== 404) note("Couldn't load who this is shared with.", "error");
+		sharePeople.replaceChildren();
+		return;
+	}
+	/** @type {{emails: string[]}} */
+	const data = await res.json();
+	sharePeople.replaceChildren(
+		...data.emails.map((email) => {
+			const li = document.createElement("li");
+			li.className = "share__person";
+			const name = document.createElement("span");
+			name.textContent = email;
+			const remove = document.createElement("button");
+			remove.type = "button";
+			remove.className = "button button--quiet";
+			remove.textContent = "Remove";
+			remove.setAttribute("aria-label", `Stop sharing with ${email}`);
+			remove.addEventListener("click", async () => {
+				const r = await fetch(`${apiPath}/shares/${encodeURIComponent(email)}`, { method: "DELETE" }).catch(() => null);
+				if (r?.ok) note(`Stopped sharing with ${email}.`);
+				else note("Couldn't remove them. Try again.", "error");
+				loadShares();
+			});
+			li.append(name, remove);
+			return li;
+		}),
+	);
+}
+
+$("share").addEventListener("click", () => {
+	note("");
+	shareDialog.showModal();
+	loadShares();
+});
+
+/** @type {HTMLButtonElement} */
+const shareSubmit = /** @type {HTMLButtonElement} */ ($("share-form").querySelector("button[type=submit]"));
+
+$("share-form").addEventListener("submit", async (e) => {
+	e.preventDefault();
+	const email = shareEmail.value.trim();
+	if (!email || shareSubmit.disabled) return;
+	shareSubmit.disabled = true;
+	try {
+		await share(email);
+	} finally {
+		shareSubmit.disabled = false;
+	}
+});
+
+/** @param {string} email */
+async function share(email) {
+	// A new list must reach the server before it can be shared.
+	if (sync.seen === 0 && sync.written === 0) {
+		note("Saving the list first…");
+		sync.setName(sync.name);
+		sync.flushAll();
+		const saved = await Promise.race([
+			sync.whenIdle().then(() => true),
+			new Promise((ok) => setTimeout(() => ok(false), LEAVE_WAIT_MS)),
+		]);
+		if (!saved || (sync.seen === 0 && sync.written === 0)) {
+			note("Couldn't save the list yet. Check your connection and try again.", "error");
+			return;
+		}
+	}
+	const res = await fetch(`${apiPath}/shares`, {
+		method: "POST",
+		headers: { "Content-Type": "application/json" },
+		body: JSON.stringify({ email }),
+	}).catch(() => null);
+	if (!res) {
+		note("Couldn't reach lister. Check your connection.", "error");
+		return;
+	}
+	const data = await res.json().catch(() => ({}));
+	if (res.ok) {
+		shareEmail.value = "";
+		note(data.invited ? `Shared, and sent ${email} an invite.` : `Shared with ${email}. No invite was sent this time, so send them the link yourself.`);
+		loadShares();
+	} else if (res.status === 400) {
+		note(data.error === "invalid request" ? "Enter a valid email address." : data.error, "error");
+	} else if (res.status === 409) {
+		note("A list can be shared with up to 20 people.", "error");
+	} else {
+		note("Couldn't share the list. Try again.", "error");
+	}
+}
+
 addEventListener("online", () => {
 	sync.retryNow();
 	poll();
@@ -260,10 +395,13 @@ addEventListener("resize", () => {
 function showMissing() {
 	main.querySelectorAll(":scope > :not(#missing)").forEach((el) => el.setAttribute("hidden", ""));
 	$("missing").hidden = false;
+	status.hidden = true;
 	$("delete-list").hidden = true;
+	$("share").hidden = true;
 	stopped = true;
 }
 
+let loaded = false;
 let polling = false;
 let stopped = false;
 let deleting = false;
@@ -313,9 +451,9 @@ async function start() {
 		return;
 	}
 	// Edits wait for the first load, so typing early can't overwrite the list.
+	loaded = true;
 	title.disabled = false;
-	add.disabled = false;
-	/** @type {HTMLButtonElement} */ ($("delete-list")).disabled = false;
+	applyRole();
 	if (res.status === 404) add.focus();
 
 	setInterval(() => {

@@ -14,7 +14,7 @@ import (
 
 var ctx = context.Background()
 
-func newService(t *testing.T) (*Service, int64, int64) {
+func newService(t *testing.T) (*Service, Actor, Actor) {
 	t.Helper()
 	db, err := store.Open(filepath.Join(t.TempDir(), "test.db"))
 	if err != nil {
@@ -27,7 +27,8 @@ func newService(t *testing.T) (*Service, int64, int64) {
 		}
 	}
 	now := time.Unix(1_800_000_000, 0)
-	return &Service{DB: db, Now: func() time.Time { now = now.Add(time.Second); return now }}, 1, 2
+	return &Service{DB: db, Now: func() time.Time { now = now.Add(time.Second); return now }},
+		Actor{ID: 1, Email: "ana@example.com"}, Actor{ID: 2, Email: "bo@example.com"}
 }
 
 func id(n int) string { return fmt.Sprintf("00000000-0000-4000-8000-%012d", n) }
@@ -216,5 +217,162 @@ func TestRenameDoesNotRecreateDeletedList(t *testing.T) {
 	}
 	if _, err := s.PutList(ctx, ana, id(1), "Trip", true); err != nil {
 		t.Fatalf("create: %v", err)
+	}
+}
+
+// sharedList makes a list owned by Ana with one item, shared with Bo.
+func sharedList(t *testing.T) (*Service, Actor, Actor) {
+	t.Helper()
+	s, ana, bo := newService(t)
+	s.PutList(ctx, ana, id(1), "Wishlist", true)
+	s.PutItem(ctx, ana, id(1), id(10), ItemPatch{Text: ptr("bike"), Create: true})
+	if _, err := s.AddShare(ctx, ana, id(1), "Bo@Example.com"); err != nil {
+		t.Fatal(err)
+	}
+	return s, ana, bo
+}
+
+func TestSharedPersonSeesAndChecks(t *testing.T) {
+	s, _, bo := sharedList(t)
+	l, err := s.Get(ctx, bo, id(1))
+	if err != nil || l.Role != "shared" || l.Owner != "ana@example.com" || len(l.Items) != 1 {
+		t.Fatalf("get: %+v, %v", l, err)
+	}
+	if _, err := s.PutItem(ctx, bo, id(1), id(10), ItemPatch{Checked: ptr(true)}); err != nil {
+		t.Fatalf("check: %v", err)
+	}
+	sums, err := s.Shared(ctx, bo)
+	if err != nil || len(sums) != 1 || sums[0].Owner != "ana@example.com" || sums[0].Unchecked != 0 {
+		t.Fatalf("shared index: %+v, %v", sums, err)
+	}
+}
+
+func TestSharedPersonCantChangeTheList(t *testing.T) {
+	s, _, bo := sharedList(t)
+	checks := map[string]error{}
+	_, checks["edit text"] = s.PutItem(ctx, bo, id(1), id(10), ItemPatch{Text: ptr("car")})
+	_, checks["check and edit text"] = s.PutItem(ctx, bo, id(1), id(10), ItemPatch{Text: ptr("car"), Checked: ptr(true)})
+	_, checks["add item"] = s.PutItem(ctx, bo, id(1), id(11), ItemPatch{Text: ptr("x"), Create: true})
+	_, checks["check with create"] = s.PutItem(ctx, bo, id(1), id(10), ItemPatch{Checked: ptr(true), Create: true})
+	_, checks["delete item"] = s.DeleteItem(ctx, bo, id(1), id(10))
+	_, checks["rename"] = s.PutList(ctx, bo, id(1), "Mine", false)
+	_, checks["rename with create"] = s.PutList(ctx, bo, id(1), "Mine", true)
+	checks["delete list"] = s.DeleteList(ctx, bo, id(1))
+	_, checks["see shares"] = s.Shares(ctx, bo, id(1))
+	_, checks["add share"] = s.AddShare(ctx, bo, id(1), "cy@example.com")
+	checks["remove share"] = s.RemoveShare(ctx, bo, id(1), "bo@example.com")
+	for name, err := range checks {
+		if !errors.Is(err, ErrForbidden) {
+			t.Errorf("%s: got %v, want ErrForbidden", name, err)
+		}
+	}
+}
+
+func TestRemovingAShareEndsAccess(t *testing.T) {
+	s, ana, bo := sharedList(t)
+	if err := s.RemoveShare(ctx, ana, id(1), "bo@example.com"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Get(ctx, bo, id(1)); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("got %v, want ErrNotFound", err)
+	}
+	if sums, _ := s.Shared(ctx, bo); len(sums) != 0 {
+		t.Fatalf("still in shared index: %+v", sums)
+	}
+}
+
+func TestShareRules(t *testing.T) {
+	s, ana, _ := sharedList(t)
+	if _, err := s.AddShare(ctx, ana, id(1), "ANA@example.com"); !errors.Is(err, ErrSelfShare) {
+		t.Errorf("self share: got %v", err)
+	}
+	if _, err := s.AddShare(ctx, ana, id(1), "not an email"); !errors.Is(err, ErrInvalid) {
+		t.Errorf("bad email: got %v", err)
+	}
+	emails, err := s.Shares(ctx, ana, id(1))
+	if err != nil || len(emails) != 1 || emails[0] != "bo@example.com" {
+		t.Errorf("shares: %v, %v", emails, err)
+	}
+	for i := 2; i <= MaxShares; i++ {
+		if _, err := s.AddShare(ctx, ana, id(1), fmt.Sprintf("p%d@example.com", i)); err != nil {
+			t.Fatalf("share %d: %v", i, err)
+		}
+	}
+	if _, err := s.AddShare(ctx, ana, id(1), "one.more@example.com"); !errors.Is(err, ErrLimit) {
+		t.Errorf("over the limit: got %v", err)
+	}
+}
+
+func TestInviteLimits(t *testing.T) {
+	s, ana, _ := newService(t)
+	s.PutList(ctx, ana, id(1), "", true)
+	invite, _ := s.AddShare(ctx, ana, id(1), "bo@example.com")
+	if !invite {
+		t.Fatal("first share should send an invite")
+	}
+	s.RemoveShare(ctx, ana, id(1), "bo@example.com")
+	if invite, _ := s.AddShare(ctx, ana, id(1), "bo@example.com"); invite {
+		t.Error("re-sharing the same day sent a second invite")
+	}
+	sent := 1
+	for i := 0; sent < MaxInvitesPerDay; i++ {
+		list := id(100 + i/MaxShares)
+		s.PutList(ctx, ana, list, "", true)
+		invite, err := s.AddShare(ctx, ana, list, fmt.Sprintf("p%d@example.com", i))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if invite {
+			sent++
+		}
+	}
+	s.PutList(ctx, ana, id(999), "", true)
+	invite, err := s.AddShare(ctx, ana, id(999), "late@example.com")
+	if err != nil || invite {
+		t.Fatalf("past the daily limit: invite %v, err %v; want a share with no invite", invite, err)
+	}
+}
+
+func TestShareOnOneListDoesntOpenAnother(t *testing.T) {
+	s, ana, bo := sharedList(t)
+	s.PutList(ctx, ana, id(2), "Private", true)
+	if _, err := s.Get(ctx, bo, id(2)); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("got %v, want ErrNotFound", err)
+	}
+	cy := Actor{ID: 3, Email: "cy@example.com"}
+	if _, err := s.Get(ctx, cy, id(1)); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("unshared person: got %v, want ErrNotFound", err)
+	}
+}
+
+func TestOneInvitePerAddressPerDay(t *testing.T) {
+	s, ana, _ := newService(t)
+	s.PutList(ctx, ana, id(1), "", true)
+	s.PutList(ctx, ana, id(2), "", true)
+	first, _ := s.AddShare(ctx, ana, id(1), "bo@example.com")
+	second, _ := s.AddShare(ctx, ana, id(2), "bo@example.com")
+	if !first || second {
+		t.Fatalf("invites: first %v, second %v; want one email for two lists", first, second)
+	}
+}
+
+func TestInvitesToOneAddressCappedAcrossOwners(t *testing.T) {
+	s, _, _ := newService(t)
+	sent := 0
+	for i := range MaxInvitesPerRecipient + 2 {
+		email := fmt.Sprintf("owner%d@example.com", i)
+		res, err := s.DB.Exec(`INSERT INTO users (email, created_at) VALUES (?, 0)`, email)
+		if err != nil {
+			t.Fatal(err)
+		}
+		uid, _ := res.LastInsertId()
+		owner := Actor{ID: uid, Email: email}
+		s.PutList(ctx, owner, id(100+i), "", true)
+		if invite, _ := s.AddShare(ctx, owner, id(100+i), "victim@example.com"); invite {
+			sent++
+		}
+	}
+	if sent != MaxInvitesPerRecipient {
+		t.Fatalf("sent %d invites to one address, want %d", sent, MaxInvitesPerRecipient)
 	}
 }

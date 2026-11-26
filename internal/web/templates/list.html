@@ -2,17 +2,19 @@
 <header class="app-bar">
 	<a class="app-bar__back" id="back" href="/" aria-label="All lists">←</a>
 	<p class="status" id="status" role="status"></p>
+	<button class="button button--quiet" id="share" type="button" disabled>Share</button>
 	<button class="button button--quiet" id="delete-list" type="button" disabled>Delete list</button>
 </header>
 
 <main class="page" id="list" data-list-id="{{.ListID}}">
+	<p class="shared-by" id="shared-by" hidden></p>
 	<input class="list-title" id="title" aria-label="Title" placeholder="Title" maxlength="200" autocomplete="off" disabled>
 	<ul class="items" id="items" aria-label="Items"></ul>
-	<div class="add-row">
+	<div class="add-row" id="add-row">
 		<span class="add-row__plus" aria-hidden="true">+</span>
 		<textarea class="item__text" id="add" rows="1" placeholder="Add item" aria-label="Add item" maxlength="1000" enterkeyhint="enter" disabled></textarea>
 	</div>
-	<p class="missing" id="missing" hidden>This list doesn't exist, or someone deleted it. <a href="/">Back to your lists</a></p>
+	<p class="missing" id="missing" hidden>This list doesn't exist, it was deleted, or it isn't shared with the address you're signed in with. <a href="/">Back to your lists</a></p>
 </main>
 
 <dialog class="confirm" id="confirm-delete" aria-labelledby="confirm-heading">
@@ -21,6 +23,21 @@
 	<form method="dialog" class="confirm__actions">
 		<button class="button button--quiet" value="cancel">Cancel</button>
 		<button class="button button--danger" value="delete">Delete</button>
+	</form>
+</dialog>
+
+<dialog class="confirm share" id="share-dialog" aria-labelledby="share-heading">
+	<h2 id="share-heading">Share this list</h2>
+	<p>People you add can see the list and check items off. They sign in with their email address.</p>
+	<ul class="share__people" id="share-people"></ul>
+	<form class="share__add" id="share-form">
+		<label for="share-email">Email address</label>
+		<input id="share-email" name="email" type="email" autocomplete="email" required>
+		<button class="button button--primary" type="submit">Add</button>
+	</form>
+	<p class="share__note" id="share-note" role="status"></p>
+	<form method="dialog" class="confirm__actions">
+		<button class="button button--quiet" value="close">Done</button>
 	</form>
 </dialog>
 

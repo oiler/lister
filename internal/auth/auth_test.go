@@ -160,7 +160,8 @@ func TestEmailRateLimit(t *testing.T) {
 }
 
 func TestNormalizeEmailRejects(t *testing.T) {
-	for _, in := range []string{"", "nope", "Ana <ana@example.com>", "a@example.com\r\nBcc: x@example.com"} {
+	for _, in := range []string{"", "nope", "Ana <ana@example.com>", "a@example.com\r\nBcc: x@example.com",
+		"\u202eabc@evil.com", "a\u200bb@evil.com", "élodie@example.com"} {
 		if _, err := NormalizeEmail(in); !errors.Is(err, ErrBadEmail) {
 			t.Errorf("%q: got %v, want ErrBadEmail", in, err)
 		}

@@ -20,6 +20,21 @@
 	{{else}}
 	<p class="index-empty">No lists yet. Select <strong>New list</strong> to start one.</p>
 	{{end}}
+
+	{{if .Shared}}
+	<section class="index-shared" aria-labelledby="shared-heading">
+		<h2 class="index-shared__heading" id="shared-heading">Shared with you</h2>
+		<ul class="index-list">
+			{{range .Shared}}
+			<li><a class="index-list__row" href="/lists/{{.ID}}">
+				<span class="index-list__title{{if not .Name}} index-list__title--untitled{{end}}">{{if .Name}}{{.Name}}{{else}}Untitled{{end}}</span>
+				<span class="index-list__owner">{{.Owner}}</span>
+				<span class="index-list__count">{{.Unchecked}} left</span>
+			</a></li>
+			{{end}}
+		</ul>
+	</section>
+	{{end}}
 </main>
 
 <footer class="page-foot">

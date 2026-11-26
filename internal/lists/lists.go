@@ -9,22 +9,43 @@ import (
 	"time"
 	"unicode"
 	"unicode/utf8"
+
+	"lister/internal/auth"
 )
 
 const (
-	MaxNameRunes  = 200
-	MaxTextRunes  = 1000
-	MaxItems      = 1000 // per list
-	MaxListsOwned = 500
+	MaxNameRunes           = 200
+	MaxTextRunes           = 1000
+	MaxItems               = 1000 // per list
+	MaxListsOwned          = 500
+	MaxShares              = 20 // people per list
+	MaxInvitesPerDay       = 30 // invite emails per owner
+	MaxInvitesPerRecipient = 3  // invite emails to one address, across owners
+	inviteWindow           = 24 * time.Hour
 )
 
 var (
-	// ErrNotFound covers lists and items that don't exist and ones the user
+	// ErrNotFound covers lists and items that don't exist and ones the caller
 	// can't see, so responses don't reveal which.
 	ErrNotFound = errors.New("lists: not found")
-	ErrInvalid  = errors.New("lists: invalid input")
-	ErrLimit    = errors.New("lists: limit reached")
+	// ErrForbidden means the caller can see the list but not make this change.
+	ErrForbidden = errors.New("lists: not allowed")
+	ErrInvalid   = errors.New("lists: invalid input")
+	ErrLimit     = errors.New("lists: limit reached")
+	ErrSelfShare = errors.New("lists: can't share with yourself")
 )
+
+// Roles a caller can have on a list.
+const (
+	RoleOwner  = "owner"
+	RoleShared = "shared"
+)
+
+// Actor is the signed-in person making a request.
+type Actor struct {
+	ID    int64
+	Email string
+}
 
 type Summary struct {
 	ID        string `json:"id"`
@@ -32,6 +53,7 @@ type Summary struct {
 	Unchecked int    `json:"unchecked"`
 	Total     int    `json:"total"`
 	UpdatedAt int64  `json:"updatedAt"`
+	Owner     string `json:"owner,omitempty"` // set for lists shared with the caller
 }
 
 type Item struct {
@@ -42,6 +64,8 @@ type Item struct {
 }
 
 type List struct {
+	Role    string `json:"role"`            // RoleOwner or RoleShared
+	Owner   string `json:"owner,omitempty"` // set for a shared person
 	ID      string `json:"id"`
 	Name    string `json:"name"`
 	Version int64  `json:"version"`
@@ -71,6 +95,9 @@ func (s *Service) now() int64 {
 
 var idPattern = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$`)
 
+// ValidID reports whether id has the form of a list or item ID.
+func ValidID(id string) bool { return idPattern.MatchString(id) }
+
 // validText rejects invalid UTF-8, control characters (including newlines),
 // and strings longer than max runes.
 func validText(s string, max int) bool {
@@ -85,14 +112,72 @@ func validText(s string, max int) bool {
 	return true
 }
 
-// Index returns the user's lists, most recently changed first.
-func (s *Service) Index(ctx context.Context, userID int64) ([]Summary, error) {
-	rows, err := s.DB.QueryContext(ctx,
-		`SELECT l.id, l.name, l.updated_at,
-		        count(i.id), coalesce(sum(i.checked = 0), 0)
+type queryer interface {
+	QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row
+}
+
+// access returns the caller's role on the list, or ErrNotFound if the list
+// doesn't exist or the caller can't see it. Every method checks access
+// through here.
+func (s *Service) access(ctx context.Context, q queryer, a Actor, listID string) (string, error) {
+	var owner int64
+	err := q.QueryRowContext(ctx, `SELECT owner_id FROM lists WHERE id = ?`, listID).Scan(&owner)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", ErrNotFound
+	}
+	if err != nil {
+		return "", err
+	}
+	if owner == a.ID {
+		return RoleOwner, nil
+	}
+	var one int
+	err = q.QueryRowContext(ctx, `SELECT 1 FROM shares WHERE list_id = ? AND email = ?`, listID, a.Email).Scan(&one)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", ErrNotFound
+	}
+	if err != nil {
+		return "", err
+	}
+	return RoleShared, nil
+}
+
+// ownerOnly returns nil for the owner, ErrForbidden for a shared person, and
+// ErrNotFound for anyone else.
+func (s *Service) ownerOnly(ctx context.Context, q queryer, a Actor, listID string) error {
+	role, err := s.access(ctx, q, a, listID)
+	if err != nil {
+		return err
+	}
+	if role != RoleOwner {
+		return ErrForbidden
+	}
+	return nil
+}
+
+// Index returns the caller's own lists, most recently changed first.
+func (s *Service) Index(ctx context.Context, a Actor) ([]Summary, error) {
+	return s.summaries(ctx,
+		`SELECT l.id, l.name, l.updated_at, count(i.id), coalesce(sum(i.checked = 0), 0), ''
 		 FROM lists l LEFT JOIN items i ON i.list_id = l.id
 		 WHERE l.owner_id = ?
-		 GROUP BY l.id ORDER BY l.updated_at DESC, l.id`, userID)
+		 GROUP BY l.id ORDER BY l.updated_at DESC, l.id`, a.ID)
+}
+
+// Shared returns lists other people shared with the caller.
+func (s *Service) Shared(ctx context.Context, a Actor) ([]Summary, error) {
+	return s.summaries(ctx,
+		`SELECT l.id, l.name, l.updated_at, count(i.id), coalesce(sum(i.checked = 0), 0), u.email
+		 FROM shares sh
+		 JOIN lists l ON l.id = sh.list_id
+		 JOIN users u ON u.id = l.owner_id
+		 LEFT JOIN items i ON i.list_id = l.id
+		 WHERE sh.email = ? AND l.owner_id != ?
+		 GROUP BY l.id ORDER BY l.updated_at DESC, l.id`, a.Email, a.ID)
+}
+
+func (s *Service) summaries(ctx context.Context, query string, args ...any) ([]Summary, error) {
+	rows, err := s.DB.QueryContext(ctx, query, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -100,7 +185,7 @@ func (s *Service) Index(ctx context.Context, userID int64) ([]Summary, error) {
 	out := []Summary{}
 	for rows.Next() {
 		var x Summary
-		if err := rows.Scan(&x.ID, &x.Name, &x.UpdatedAt, &x.Total, &x.Unchecked); err != nil {
+		if err := rows.Scan(&x.ID, &x.Name, &x.UpdatedAt, &x.Total, &x.Unchecked, &x.Owner); err != nil {
 			return nil, err
 		}
 		out = append(out, x)
@@ -108,19 +193,21 @@ func (s *Service) Index(ctx context.Context, userID int64) ([]Summary, error) {
 	return out, rows.Err()
 }
 
-// ValidID reports whether id has the form of a list or item ID.
-func ValidID(id string) bool { return idPattern.MatchString(id) }
-
-// Get returns a list the user owns, with its items in order.
-func (s *Service) Get(ctx context.Context, userID int64, listID string) (List, error) {
-	l := List{ID: listID, Items: []Item{}}
-	err := s.DB.QueryRowContext(ctx,
-		`SELECT name, version FROM lists WHERE id = ? AND owner_id = ?`, listID, userID).Scan(&l.Name, &l.Version)
-	if errors.Is(err, sql.ErrNoRows) {
-		return List{}, ErrNotFound
-	}
+// Get returns a list the caller can see, with its items in order.
+func (s *Service) Get(ctx context.Context, a Actor, listID string) (List, error) {
+	role, err := s.access(ctx, s.DB, a, listID)
 	if err != nil {
 		return List{}, err
+	}
+	l := List{ID: listID, Role: role, Items: []Item{}}
+	var owner string
+	if err := s.DB.QueryRowContext(ctx,
+		`SELECT l.name, l.version, u.email FROM lists l JOIN users u ON u.id = l.owner_id WHERE l.id = ?`,
+		listID).Scan(&l.Name, &l.Version, &owner); err != nil {
+		return List{}, err
+	}
+	if role == RoleShared {
+		l.Owner = owner
 	}
 	rows, err := s.DB.QueryContext(ctx,
 		`SELECT id, text, checked, position FROM items WHERE list_id = ? ORDER BY position, id`, listID)
@@ -138,22 +225,19 @@ func (s *Service) Get(ctx context.Context, userID int64, listID string) (List, e
 	return l, rows.Err()
 }
 
-// PutList renames a list the user owns. With create, it also makes the list
-// if it doesn't exist. It returns the list's new version.
-func (s *Service) PutList(ctx context.Context, userID int64, listID, name string, create bool) (int64, error) {
+// PutList renames a list the caller owns. With create, it also makes the
+// list if it doesn't exist. It returns the list's new version.
+func (s *Service) PutList(ctx context.Context, a Actor, listID, name string, create bool) (int64, error) {
 	if !idPattern.MatchString(listID) || !validText(name, MaxNameRunes) {
 		return 0, ErrInvalid
 	}
 	var version int64
 	err := s.inTx(ctx, func(tx *sql.Tx) error {
-		var owner int64
-		err := tx.QueryRowContext(ctx, `SELECT owner_id FROM lists WHERE id = ?`, listID).Scan(&owner)
+		err := s.ownerOnly(ctx, tx, a, listID)
 		switch {
-		case errors.Is(err, sql.ErrNoRows) && !create:
-			return ErrNotFound
-		case errors.Is(err, sql.ErrNoRows):
+		case errors.Is(err, ErrNotFound) && create && !s.exists(ctx, tx, listID):
 			var n int
-			if err := tx.QueryRowContext(ctx, `SELECT count(*) FROM lists WHERE owner_id = ?`, userID).Scan(&n); err != nil {
+			if err := tx.QueryRowContext(ctx, `SELECT count(*) FROM lists WHERE owner_id = ?`, a.ID).Scan(&n); err != nil {
 				return err
 			}
 			if n >= MaxListsOwned {
@@ -162,15 +246,13 @@ func (s *Service) PutList(ctx context.Context, userID int64, listID, name string
 			now := s.now()
 			if _, err := tx.ExecContext(ctx,
 				`INSERT INTO lists (id, owner_id, name, created_at, updated_at) VALUES (?, ?, ?, ?, ?)`,
-				listID, userID, name, now, now); err != nil {
+				listID, a.ID, name, now, now); err != nil {
 				return err
 			}
 			version = 1
 			return nil
 		case err != nil:
 			return err
-		case owner != userID:
-			return ErrNotFound
 		}
 		if _, err := tx.ExecContext(ctx, `UPDATE lists SET name = ? WHERE id = ?`, name, listID); err != nil {
 			return err
@@ -181,21 +263,28 @@ func (s *Service) PutList(ctx context.Context, userID int64, listID, name string
 	return version, err
 }
 
-// DeleteList deletes a list the user owns, and its items.
-func (s *Service) DeleteList(ctx context.Context, userID int64, listID string) error {
-	res, err := s.DB.ExecContext(ctx, `DELETE FROM lists WHERE id = ? AND owner_id = ?`, listID, userID)
-	if err != nil {
+// exists reports whether any list has this ID, so a create can't take over
+// someone else's list.
+func (s *Service) exists(ctx context.Context, tx *sql.Tx, listID string) bool {
+	var one int
+	return tx.QueryRowContext(ctx, `SELECT 1 FROM lists WHERE id = ?`, listID).Scan(&one) == nil
+}
+
+// DeleteList deletes a list the caller owns, with its items and shares.
+func (s *Service) DeleteList(ctx context.Context, a Actor, listID string) error {
+	return s.inTx(ctx, func(tx *sql.Tx) error {
+		if err := s.ownerOnly(ctx, tx, a, listID); err != nil {
+			return err
+		}
+		_, err := tx.ExecContext(ctx, `DELETE FROM lists WHERE id = ?`, listID)
 		return err
-	}
-	if n, _ := res.RowsAffected(); n != 1 {
-		return ErrNotFound
-	}
-	return nil
+	})
 }
 
 // PutItem changes the fields set in p. With p.Create, it also makes the item
-// at the end of the list if it doesn't exist. It returns the list's new version.
-func (s *Service) PutItem(ctx context.Context, userID int64, listID, itemID string, p ItemPatch) (int64, error) {
+// at the end of the list if it doesn't exist. A shared person can only check
+// and uncheck existing items. It returns the list's new version.
+func (s *Service) PutItem(ctx context.Context, a Actor, listID, itemID string, p ItemPatch) (int64, error) {
 	if !idPattern.MatchString(listID) || !idPattern.MatchString(itemID) ||
 		(p.Text == nil && p.Checked == nil) ||
 		(p.Text != nil && !validText(*p.Text, MaxTextRunes)) {
@@ -203,11 +292,15 @@ func (s *Service) PutItem(ctx context.Context, userID int64, listID, itemID stri
 	}
 	var version int64
 	err := s.inTx(ctx, func(tx *sql.Tx) error {
-		if err := s.owns(ctx, tx, userID, listID); err != nil {
+		role, err := s.access(ctx, tx, a, listID)
+		if err != nil {
 			return err
 		}
+		if role != RoleOwner && (p.Text != nil || p.Create) {
+			return ErrForbidden
+		}
 		var itemList string
-		err := tx.QueryRowContext(ctx, `SELECT list_id FROM items WHERE id = ?`, itemID).Scan(&itemList)
+		err = tx.QueryRowContext(ctx, `SELECT list_id FROM items WHERE id = ?`, itemID).Scan(&itemList)
 		now := s.now()
 		switch {
 		case errors.Is(err, sql.ErrNoRows) && !p.Create:
@@ -245,12 +338,12 @@ func (s *Service) PutItem(ctx context.Context, userID int64, listID, itemID stri
 	return version, err
 }
 
-// DeleteItem deletes an item from a list the user owns. It returns the
+// DeleteItem deletes an item from a list the caller owns. It returns the
 // list's new version.
-func (s *Service) DeleteItem(ctx context.Context, userID int64, listID, itemID string) (int64, error) {
+func (s *Service) DeleteItem(ctx context.Context, a Actor, listID, itemID string) (int64, error) {
 	var version int64
 	err := s.inTx(ctx, func(tx *sql.Tx) error {
-		if err := s.owns(ctx, tx, userID, listID); err != nil {
+		if err := s.ownerOnly(ctx, tx, a, listID); err != nil {
 			return err
 		}
 		res, err := tx.ExecContext(ctx, `DELETE FROM items WHERE id = ? AND list_id = ?`, itemID, listID)
@@ -266,13 +359,120 @@ func (s *Service) DeleteItem(ctx context.Context, userID int64, listID, itemID s
 	return version, err
 }
 
-func (s *Service) owns(ctx context.Context, tx *sql.Tx, userID int64, listID string) error {
-	var one int
-	err := tx.QueryRowContext(ctx, `SELECT 1 FROM lists WHERE id = ? AND owner_id = ?`, listID, userID).Scan(&one)
-	if errors.Is(err, sql.ErrNoRows) {
-		return ErrNotFound
+// Shares returns the addresses a list the caller owns is shared with.
+func (s *Service) Shares(ctx context.Context, a Actor, listID string) ([]string, error) {
+	if err := s.ownerOnly(ctx, s.DB, a, listID); err != nil {
+		return nil, err
 	}
+	rows, err := s.DB.QueryContext(ctx, `SELECT email FROM shares WHERE list_id = ? ORDER BY created_at, email`, listID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []string{}
+	for rows.Next() {
+		var e string
+		if err := rows.Scan(&e); err != nil {
+			return nil, err
+		}
+		out = append(out, e)
+	}
+	return out, rows.Err()
+}
+
+// AddShare shares a list the caller owns with email. It reports whether to
+// send an invite: not if the owner hit the daily invite limit, or already
+// invited this address to this list in the last day.
+func (s *Service) AddShare(ctx context.Context, a Actor, listID, email string) (bool, error) {
+	email, err := auth.NormalizeEmail(email)
+	if err != nil {
+		return false, ErrInvalid
+	}
+	if email == a.Email {
+		// Checked before access, so the owner gets a clear message; anyone
+		// else trying this on someone's list still gets ErrNotFound below.
+		if err := s.ownerOnly(ctx, s.DB, a, listID); err != nil {
+			return false, err
+		}
+		return false, ErrSelfShare
+	}
+	invite := false
+	err = s.inTx(ctx, func(tx *sql.Tx) error {
+		if err := s.ownerOnly(ctx, tx, a, listID); err != nil {
+			return err
+		}
+		var n int
+		if err := tx.QueryRowContext(ctx, `SELECT count(*) FROM shares WHERE list_id = ?`, listID).Scan(&n); err != nil {
+			return err
+		}
+		var already int
+		if err := tx.QueryRowContext(ctx,
+			`SELECT count(*) FROM shares WHERE list_id = ? AND email = ?`, listID, email).Scan(&already); err != nil {
+			return err
+		}
+		if already > 0 {
+			return nil
+		}
+		if n >= MaxShares {
+			return ErrLimit
+		}
+		now := s.now()
+		if _, err := tx.ExecContext(ctx,
+			`INSERT INTO shares (list_id, email, created_at) VALUES (?, ?, ?)`, listID, email, now); err != nil {
+			return err
+		}
+		// Within a day: an owner sends at most MaxInvitesPerDay invites and at
+		// most one to any address, and an address gets at most
+		// MaxInvitesPerRecipient from everyone, so lister can't be used to
+		// flood someone's inbox.
+		since := now - int64(inviteWindow.Seconds())
+		if _, err := tx.ExecContext(ctx, `DELETE FROM invites WHERE created_at <= ?`, since); err != nil {
+			return err
+		}
+		var sent, repeat, received int
+		if err := tx.QueryRowContext(ctx,
+			`SELECT coalesce(sum(owner_id = ?), 0), coalesce(sum(owner_id = ? AND email = ?), 0), coalesce(sum(email = ?), 0)
+			 FROM invites WHERE created_at > ? AND (owner_id = ? OR email = ?)`,
+			a.ID, a.ID, email, email, since, a.ID, email).Scan(&sent, &repeat, &received); err != nil {
+			return err
+		}
+		if sent >= MaxInvitesPerDay || repeat > 0 || received >= MaxInvitesPerRecipient {
+			return nil
+		}
+		invite = true
+		_, err := tx.ExecContext(ctx,
+			`INSERT INTO invites (owner_id, list_id, email, created_at) VALUES (?, ?, ?, ?)`, a.ID, listID, email, now)
+		return err
+	})
+	return invite, err
+}
+
+// CancelInvite forgets the most recent invite to email for this list, after
+// the email failed to send, so it doesn't count against the limits.
+func (s *Service) CancelInvite(ctx context.Context, a Actor, listID, email string) error {
+	email, err := auth.NormalizeEmail(email)
+	if err != nil {
+		return ErrInvalid
+	}
+	_, err = s.DB.ExecContext(ctx,
+		`DELETE FROM invites WHERE rowid = (SELECT max(rowid) FROM invites WHERE owner_id = ? AND list_id = ? AND email = ?)`,
+		a.ID, listID, email)
 	return err
+}
+
+// RemoveShare stops sharing a list the caller owns with email.
+func (s *Service) RemoveShare(ctx context.Context, a Actor, listID, email string) error {
+	email, err := auth.NormalizeEmail(email)
+	if err != nil {
+		return ErrInvalid
+	}
+	return s.inTx(ctx, func(tx *sql.Tx) error {
+		if err := s.ownerOnly(ctx, tx, a, listID); err != nil {
+			return err
+		}
+		_, err := tx.ExecContext(ctx, `DELETE FROM shares WHERE list_id = ? AND email = ?`, listID, email)
+		return err
+	})
 }
 
 // bump records a change to the list and returns its new version.

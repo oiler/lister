@@ -86,12 +86,17 @@ func (s *Server) home(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/signin", http.StatusSeeOther)
 		return
 	}
-	sums, err := s.Lists.Index(r.Context(), user.ID)
+	sums, err := s.Lists.Index(r.Context(), actor(user))
 	if err != nil {
 		s.fail(w, err)
 		return
 	}
-	s.render(w, http.StatusOK, "home.html", map[string]any{"Email": user.Email, "Lists": sums})
+	shared, err := s.Lists.Shared(r.Context(), actor(user))
+	if err != nil {
+		s.fail(w, err)
+		return
+	}
+	s.render(w, http.StatusOK, "home.html", map[string]any{"Email": user.Email, "Lists": sums, "Shared": shared})
 }
 
 // newList sends the browser to a fresh list ID. Nothing is saved until the

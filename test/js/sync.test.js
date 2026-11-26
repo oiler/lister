@@ -309,10 +309,33 @@ test("closing the tab sends one merged request per item", async () => {
 	assert.deepEqual(h.sent.slice(1), [{ method: "PUT", path: `/api/lists/${L}/items/${A}`, body: { checked: true, text: "aa" } }]);
 });
 
-test("a create that gets 404 is reported as an error", async () => {
+test("a create that gets 404 reports that the list is gone", async () => {
 	const h = harness();
-	h.sync.load({ id: L, name: "", version: 1, items: [] });
+	let gone = false;
+	h.sync.onGone = () => (gone = true);
+	h.sync.load(null);
 	h.sync.addItem(A, "x");
+	await h.reply({ ok: false, status: 404 }); // the list exists but isn't the caller's
+	assert.equal(gone, true);
+	assert.notEqual(h.sync.status, "error");
+});
+
+test("the server's copy sets the caller's role and the owner", () => {
+	const h = harness();
+	assert.equal(h.sync.role, "owner");
+	h.sync.load({ id: L, name: "", version: 1, items: [], role: "shared", owner: "ana@example.com" });
+	assert.equal(h.sync.role, "shared");
+	assert.equal(h.sync.owner, "ana@example.com");
+});
+
+test("after the list turns out to be gone, nothing else is sent", async () => {
+	const h = harness();
+	h.sync.load(null);
+	h.sync.addItem(A, "milk");
+	h.sync.setText(A, "milk2"); // waiting for a pause
 	await h.reply({ ok: false, status: 404 });
-	assert.equal(h.sync.status, "error");
+	await h.tick();
+	h.sync.setChecked(A, true);
+	assert.equal(h.sent.length, 1);
+	assert.equal(h.sync.gone, true);
 });

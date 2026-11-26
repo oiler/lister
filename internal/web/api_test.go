@@ -170,3 +170,73 @@ func TestListPageRejectsBadID(t *testing.T) {
 		t.Fatalf("got %d, want 404", resp.StatusCode)
 	}
 }
+
+func TestAPISharing(t *testing.T) {
+	ts, mail := newServer(t)
+	ana := signInClient(t, ts.URL, mail, "ana@example.com")
+	base := ts.URL + "/api/lists/" + listA
+	body(t, send(t, ana, "PUT", base, "application/json", `{"name":"Wishlist","create":true}`))
+	body(t, send(t, ana, "PUT", base+"/items/"+itemA, "application/json", `{"text":"bike","create":true}`))
+
+	resp := send(t, ana, "POST", base+"/shares", "application/json", `{"email":"bo@example.com"}`)
+	if got := body(t, resp); resp.StatusCode != 200 || !strings.Contains(got, `"invited":true`) {
+		t.Fatalf("share: %d %s", resp.StatusCode, got)
+	}
+	if !strings.Contains(mail.last, "ana@example.com") || !strings.Contains(mail.last, "/lists/"+listA) {
+		t.Fatalf("invite email: %s", mail.last)
+	}
+
+	bo := signInClient(t, ts.URL, mail, "bo@example.com")
+	resp = send(t, bo, "GET", base, "", "")
+	if got := body(t, resp); !strings.Contains(got, `"role":"shared"`) || !strings.Contains(got, `"owner":"ana@example.com"`) {
+		t.Fatalf("shared get: %s", got)
+	}
+	resp = send(t, bo, "PUT", base+"/items/"+itemA, "application/json", `{"checked":true}`)
+	body(t, resp)
+	if resp.StatusCode != 200 {
+		t.Fatalf("shared check: got %d", resp.StatusCode)
+	}
+	for _, tc := range []struct{ method, path, payload string }{
+		{"PUT", base + "/items/" + itemA, `{"text":"car"}`},
+		{"DELETE", base + "/items/" + itemA, ""},
+		{"PUT", base, `{"name":"Mine"}`},
+		{"GET", base + "/shares", ""},
+		{"POST", base + "/shares", `{"email":"cy@example.com"}`},
+	} {
+		resp := send(t, bo, tc.method, tc.path, "application/json", tc.payload)
+		body(t, resp)
+		if resp.StatusCode != http.StatusForbidden {
+			t.Errorf("%s %s: got %d, want 403", tc.method, tc.path, resp.StatusCode)
+		}
+	}
+	resp, _ = bo.Get(ts.URL + "/")
+	if got := body(t, resp); !strings.Contains(got, "Shared with you") || !strings.Contains(got, "Wishlist") || !strings.Contains(got, "ana@example.com") {
+		t.Fatalf("bo's index: %s", got)
+	}
+
+	resp = send(t, ana, "GET", base+"/shares", "", "")
+	if got := body(t, resp); !strings.Contains(got, "bo@example.com") {
+		t.Fatalf("shares: %s", got)
+	}
+	resp = send(t, ana, "DELETE", base+"/shares/bo%40example.com", "", "")
+	body(t, resp)
+	if resp.StatusCode != http.StatusNoContent {
+		t.Fatalf("remove share: got %d", resp.StatusCode)
+	}
+	resp = send(t, bo, "GET", base, "", "")
+	body(t, resp)
+	if resp.StatusCode != http.StatusNotFound {
+		t.Fatalf("after removal: got %d, want 404", resp.StatusCode)
+	}
+}
+
+func TestAPISelfShare(t *testing.T) {
+	ts, mail := newServer(t)
+	ana := signInClient(t, ts.URL, mail, "ana@example.com")
+	base := ts.URL + "/api/lists/" + listA
+	body(t, send(t, ana, "PUT", base, "application/json", `{"name":"x","create":true}`))
+	resp := send(t, ana, "POST", base+"/shares", "application/json", `{"email":"ana@example.com"}`)
+	if got := body(t, resp); resp.StatusCode != http.StatusBadRequest || !strings.Contains(got, "yourself") {
+		t.Fatalf("got %d %s", resp.StatusCode, got)
+	}
+}

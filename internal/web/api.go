@@ -19,6 +19,9 @@ func (s *Server) apiRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("DELETE /api/lists/{list}", s.api(s.apiDeleteList))
 	mux.HandleFunc("PUT /api/lists/{list}/items/{item}", s.api(s.apiPutItem))
 	mux.HandleFunc("DELETE /api/lists/{list}/items/{item}", s.api(s.apiDeleteItem))
+	mux.HandleFunc("GET /api/lists/{list}/shares", s.api(s.apiShares))
+	mux.HandleFunc("POST /api/lists/{list}/shares", s.api(s.apiAddShare))
+	mux.HandleFunc("DELETE /api/lists/{list}/shares/{email}", s.api(s.apiRemoveShare))
 }
 
 type apiHandler func(w http.ResponseWriter, r *http.Request, user auth.User) error
@@ -37,6 +40,10 @@ func (s *Server) api(h apiHandler) http.HandlerFunc {
 		case err == nil:
 		case errors.Is(err, lists.ErrNotFound):
 			writeJSON(w, http.StatusNotFound, map[string]string{"error": "not found"})
+		case errors.Is(err, lists.ErrForbidden):
+			writeJSON(w, http.StatusForbidden, map[string]string{"error": "only the list's owner can do that"})
+		case errors.Is(err, lists.ErrSelfShare):
+			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "You can't share a list with yourself."})
 		case errors.Is(err, lists.ErrInvalid), errors.Is(err, errBadJSON):
 			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid request"})
 		case errors.Is(err, errNotJSON):
@@ -72,6 +79,8 @@ func readJSON(r *http.Request, v any) error {
 	return nil
 }
 
+func actor(u auth.User) lists.Actor { return lists.Actor{ID: u.ID, Email: u.Email} }
+
 func writeJSON(w http.ResponseWriter, status int, v any) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
@@ -79,7 +88,7 @@ func writeJSON(w http.ResponseWriter, status int, v any) {
 }
 
 func (s *Server) apiIndex(w http.ResponseWriter, r *http.Request, u auth.User) error {
-	sums, err := s.Lists.Index(r.Context(), u.ID)
+	sums, err := s.Lists.Index(r.Context(), actor(u))
 	if err != nil {
 		return err
 	}
@@ -88,7 +97,7 @@ func (s *Server) apiIndex(w http.ResponseWriter, r *http.Request, u auth.User) e
 }
 
 func (s *Server) apiGetList(w http.ResponseWriter, r *http.Request, u auth.User) error {
-	l, err := s.Lists.Get(r.Context(), u.ID, r.PathValue("list"))
+	l, err := s.Lists.Get(r.Context(), actor(u), r.PathValue("list"))
 	if err != nil {
 		return err
 	}
@@ -110,7 +119,7 @@ func (s *Server) apiPutList(w http.ResponseWriter, r *http.Request, u auth.User)
 	if err := readJSON(r, &in); err != nil {
 		return err
 	}
-	v, err := s.Lists.PutList(r.Context(), u.ID, r.PathValue("list"), in.Name, in.Create)
+	v, err := s.Lists.PutList(r.Context(), actor(u), r.PathValue("list"), in.Name, in.Create)
 	if err != nil {
 		return err
 	}
@@ -119,7 +128,7 @@ func (s *Server) apiPutList(w http.ResponseWriter, r *http.Request, u auth.User)
 }
 
 func (s *Server) apiDeleteList(w http.ResponseWriter, r *http.Request, u auth.User) error {
-	if err := s.Lists.DeleteList(r.Context(), u.ID, r.PathValue("list")); err != nil {
+	if err := s.Lists.DeleteList(r.Context(), actor(u), r.PathValue("list")); err != nil {
 		return err
 	}
 	w.WriteHeader(http.StatusNoContent)
@@ -131,7 +140,7 @@ func (s *Server) apiPutItem(w http.ResponseWriter, r *http.Request, u auth.User)
 	if err := readJSON(r, &p); err != nil {
 		return err
 	}
-	v, err := s.Lists.PutItem(r.Context(), u.ID, r.PathValue("list"), r.PathValue("item"), p)
+	v, err := s.Lists.PutItem(r.Context(), actor(u), r.PathValue("list"), r.PathValue("item"), p)
 	if err != nil {
 		return err
 	}
@@ -140,10 +149,64 @@ func (s *Server) apiPutItem(w http.ResponseWriter, r *http.Request, u auth.User)
 }
 
 func (s *Server) apiDeleteItem(w http.ResponseWriter, r *http.Request, u auth.User) error {
-	v, err := s.Lists.DeleteItem(r.Context(), u.ID, r.PathValue("list"), r.PathValue("item"))
+	v, err := s.Lists.DeleteItem(r.Context(), actor(u), r.PathValue("list"), r.PathValue("item"))
 	if err != nil {
 		return err
 	}
 	writeJSON(w, http.StatusOK, map[string]int64{"version": v})
+	return nil
+}
+
+func (s *Server) apiShares(w http.ResponseWriter, r *http.Request, u auth.User) error {
+	emails, err := s.Lists.Shares(r.Context(), actor(u), r.PathValue("list"))
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"emails": emails})
+	return nil
+}
+
+func (s *Server) apiAddShare(w http.ResponseWriter, r *http.Request, u auth.User) error {
+	var in struct {
+		Email string `json:"email"`
+	}
+	if err := readJSON(r, &in); err != nil {
+		return err
+	}
+	listID := r.PathValue("list")
+	invite, err := s.Lists.AddShare(r.Context(), actor(u), listID, in.Email)
+	if err != nil {
+		return err
+	}
+	if invite {
+		if err := s.sendInvite(r, u, listID, in.Email); err != nil {
+			s.Log.Error("invite email", "err", err)
+			invite = false
+			if err := s.Lists.CancelInvite(r.Context(), actor(u), listID, in.Email); err != nil {
+				s.Log.Error("cancel invite", "err", err)
+			}
+		}
+	}
+	writeJSON(w, http.StatusOK, map[string]bool{"invited": invite})
+	return nil
+}
+
+// sendInvite emails a link to the list. The list's name stays out of the
+// subject, and the body names only the owner's address.
+func (s *Server) sendInvite(r *http.Request, owner auth.User, listID, email string) error {
+	to, err := auth.NormalizeEmail(email)
+	if err != nil {
+		return err
+	}
+	body := fmt.Sprintf("%s shared a list with you on lister.\n\nOpen it here:\n%s/lists/%s\n\nYou'll sign in with this email address. If you weren't expecting this, you can ignore it.\n",
+		owner.Email, s.Auth.BaseURL, listID)
+	return s.Auth.Mailer.Send(r.Context(), to, "A list was shared with you on lister", body)
+}
+
+func (s *Server) apiRemoveShare(w http.ResponseWriter, r *http.Request, u auth.User) error {
+	if err := s.Lists.RemoveShare(r.Context(), actor(u), r.PathValue("list"), r.PathValue("email")); err != nil {
+		return err
+	}
+	w.WriteHeader(http.StatusNoContent)
 	return nil
 }

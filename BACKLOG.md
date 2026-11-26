@@ -18,3 +18,6 @@ Everything not promised yet.
 - **Insert and reorder items:** Enter on an item adds the next item below it, and drag to reorder.
 - **Empty untitled lists:** remove a list that ends up with no title and no items.
 - **Move checked items to the end:** a list setting, chosen by the owner, that moves checked items into a "Checked" section below the others. Checked items stay in place by default.
+- **Invite opt-out:** an unsubscribe or "block invites" link in invite emails, before a real mail provider goes live in M6.
+- **International email addresses:** accept non-ASCII addresses safely, which sign-in and sharing reject.
+- **Leave a shared list:** let a shared person remove a list from their index.

@@ -76,6 +76,13 @@ func NormalizeEmail(input string) (string, error) {
 	if err != nil || addr.Address != input {
 		return "", ErrBadEmail
 	}
+	// Printable ASCII only. Addresses are shown to other people, and Unicode
+	// would allow invisible or direction-changing characters in them.
+	for i := 0; i < len(input); i++ {
+		if input[i] < 0x21 || input[i] > 0x7e {
+			return "", ErrBadEmail
+		}
+	}
 	return strings.ToLower(addr.Address), nil
 }
 

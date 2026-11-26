@@ -52,6 +52,21 @@ var migrations = []string{
 		updated_at INTEGER NOT NULL
 	);
 	CREATE INDEX items_list ON items (list_id, position);`,
+	`CREATE TABLE shares (
+		list_id    TEXT    NOT NULL REFERENCES lists (id) ON DELETE CASCADE,
+		email      TEXT    NOT NULL,
+		created_at INTEGER NOT NULL,
+		PRIMARY KEY (list_id, email)
+	);
+	CREATE INDEX shares_email ON shares (email);
+	CREATE TABLE invites (
+		owner_id   INTEGER NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+		list_id    TEXT    NOT NULL,
+		email      TEXT    NOT NULL,
+		created_at INTEGER NOT NULL
+	);
+	CREATE INDEX invites_owner ON invites (owner_id, created_at);
+	CREATE INDEX invites_email ON invites (email, created_at);`,
 }
 
 // Open opens the database at path and brings its schema up to date.
