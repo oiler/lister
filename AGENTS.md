@@ -10,6 +10,7 @@
 - `CHANGELOG.md`: what shipped, for someone who uses it.
 - `PROJECT.md`: why the product exists and what guides its tradeoffs. Evergreen.
 - `ARCHITECTURE.md`: how lister is built, and why. Evergreen.
+- `DESIGN.md`: the browser app's visual system: colors, type, components, and layout. Evergreen.
 - `PATHWAYS.md`: files to add as the project grows.
 - `.gitignore`: keeps local and secret files out of git.
 - `docs/context/`: background, such as kickoff notes, research, and briefs. Artifacts.

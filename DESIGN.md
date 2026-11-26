@@ -1,0 +1,200 @@
+# Design system of lister
+
+Created: 2026-11-26 13:10
+
+The visual system for lister's browser app. `PROJECT.md` holds the design intent; this file holds the specifics.
+
+## 1. Visual theme and atmosphere
+
+Lister looks like a sticky note on a clean desk. The list is the whole interface: no sidebar, no toolbar, and as little chrome as the task allows. Typing goes straight into the list, and nothing asks to be saved.
+
+The app is quiet and dense enough to show a full grocery list on one phone screen. One accent color marks the few actions, and checked items fade instead of disappearing.
+
+**Key characteristics:**
+
+- **Background model:** a warm paper-white page in light mode, and a soft charcoal page in dark mode. Lists sit directly on the page, without cards.
+- **Type:** the system font stack, so lister loads no web fonts.
+- **Signature weight:** 400 for items and 600 for list titles. Nothing heavier.
+- **Accent:** one blue, only on primary buttons, links, focus rings, and checkboxes.
+- **Borders:** hairline dividers between items, and no boxes.
+
+## 2. Color palette and roles
+
+Each token has a light and a dark value. The page follows `prefers-color-scheme`.
+
+### Background surfaces
+
+- **Page** (`#fbfaf7` / `#1c1c1e`): the page background.
+- **Raised** (`#ffffff` / `#2a2a2d`): menus and the sticky add-item bar.
+- **Hover** (`#f1efe9` / `#323236`): row hover on pointer devices.
+
+### Text and content
+
+- **Ink** (`#1f1f1f` / `#ececec`): item text and titles.
+- **Muted** (`#6b6b6b` / `#a0a0a5`): placeholders, counts, and the "Saving" status.
+- **Checked** (`#9a9a9a` / `#76767b`): checked item text, with a line through it.
+
+### Brand and accent
+
+- **Accent** (`#2f55c8` / `#7f9cf0`): primary buttons, links, checkboxes, and focus rings.
+- **On accent** (`#ffffff` / `#10131c`): text on accent backgrounds.
+
+### Status colors
+
+- **Error** (`#b3261e` / `#f2b8b5`): failed saves and form errors.
+- **Offline** (`#8a5a00` / `#e0b060`): the "Not saved yet" status.
+
+### Border and divider
+
+- **Divider** (`rgba(0,0,0,0.08)` / `rgba(255,255,255,0.08)`): lines between items.
+- **Field** (`rgba(0,0,0,0.24)` / `rgba(255,255,255,0.24)`): input borders.
+
+### Overlay
+
+- **Scrim** (`rgba(0,0,0,0.4)`): behind a confirm dialog, such as deleting a list.
+
+## 3. Typography rules
+
+### Font family
+
+- **Primary:** `system-ui`, fallbacks: `-apple-system, "Segoe UI", Roboto, sans-serif`
+- **Monospace:** none. Lister shows no code.
+- **OpenType features:** `tabular-nums` on counts.
+
+### Hierarchy
+
+| Role | Font | Size | Weight | Line height | Letter spacing | Notes |
+|------|------|------|--------|-------------|----------------|-------|
+| List title | Primary | 1.375rem | 600 | 1.3 | -0.01em | Editable in place |
+| Item | Primary | 1.0625rem | 400 | 1.45 | 0 | 17 px, iOS's body size, so the page doesn't zoom on focus |
+| Index row title | Primary | 1.0625rem | 600 | 1.3 | 0 | One line, truncated |
+| Meta | Primary | 0.875rem | 400 | 1.4 | 0 | Counts, status, and the checked-section label |
+| Button | Primary | 1rem | 600 | 1 | 0 | |
+
+### Principles
+
+- Inputs are at least 16 px, so iOS Safari doesn't zoom when one is focused.
+- Hierarchy comes from weight and color, not size.
+
+## 4. Component stylings
+
+### Buttons
+
+- **Primary:** accent background, on-accent text, `0.625rem 1rem` padding, `0.5rem` radius, no border. Hover darkens by 8%. Focus shows a 2 px accent ring offset by 2 px. Use one per screen at most, such as **New list**.
+- **Quiet:** transparent background, accent text, same padding. Use for **Sign out**, **Delete list**, and other rare actions.
+
+### Cards and containers
+
+None. Lists sit on the page. The index shows lists as rows separated by dividers.
+
+### Inputs and forms
+
+- **Item row:** a 1.375rem checkbox, then an item text field with no border. The row has a divider below it. The text field wraps over several lines and grows to fit.
+- **Add item:** a row at the end of the unchecked items with a "+" icon and the placeholder "Add item". Enter adds the item and keeps focus in a new empty row.
+- **Title:** a borderless field with the placeholder "Title". It can stay empty.
+- **Checkbox:** uses `accent-color` with the accent token. A checked item moves to the "Checked" section, and its text takes the checked color with a line through it.
+
+### Badges and pills
+
+None in M2.
+
+### Navigation
+
+- **Top bar:** "lister" on the left links to the index. A back arrow replaces it on a list page. No hamburger menu.
+- **List menu:** a "⋯" button on the list page opens **Delete list**.
+
+### Image treatment
+
+None. Lister has no images besides the app icon.
+
+## 5. Layout principles
+
+### Spacing system
+
+- **Base unit:** 0.25rem (4 px).
+- **Scale:** 4, 8, 12, 16, 24, 32, 48 px.
+- **Item rows:** 12 px vertical padding, so each row is at least 48 px tall.
+
+### Grid and container
+
+- One column, `max-width: 40rem`, centered.
+- Side gutter of 16 px on phones and 24 px from 40rem up.
+
+### Whitespace philosophy
+
+Tight between items, so a whole list fits on screen, and generous around the title and the add-item row, so they're easy to tap.
+
+### Border radius scale
+
+- **Small** (`0.375rem`): inputs.
+- **Medium** (`0.5rem`): buttons and menus.
+- **Full** (`999px`): the status pill.
+
+## 6. Depth and elevation
+
+| Level | Treatment | Use |
+|-------|-----------|-----|
+| 0 | None | The page, rows, and the title |
+| 1 | `0 1px 2px rgba(0,0,0,0.08), 0 2px 8px rgba(0,0,0,0.06)` | Menus and the status pill |
+| 2 | `0 8px 24px rgba(0,0,0,0.18)` | Confirm dialogs |
+
+**Shadow philosophy:** shadows mark things that float over the list, and nothing else.
+
+## 7. Do's and don'ts
+
+### Do
+
+- Save on every keystroke after a short pause, and show a quiet status: "Saving", "Saved", or "Not saved yet".
+- Keep checked items visible, in a "Checked" section below the unchecked ones.
+- Keep every tap target at least 44 by 44 px.
+- Keep focus where the user expects it after adding, checking, or deleting an item.
+
+### Don't
+
+- Don't add a **Save** button.
+- Don't require a title.
+- Don't add confirmation dialogs for anything except deleting a whole list.
+- Don't animate more than a 150 ms fade or slide, and respect `prefers-reduced-motion`.
+- Don't load web fonts, icon fonts, or images for icons. Use inline SVG or text characters.
+
+## 8. Responsive behavior
+
+### Breakpoints
+
+| Name | Width | Key changes |
+|------|-------|-------------|
+| Phone | under 40rem | 16 px gutters, and the add-item row sticks to the bottom above the keyboard |
+| Wide | 40rem and up | 24 px gutters, and the add-item row stays in the list flow |
+
+### Touch targets
+
+At least 44 by 44 px. The checkbox's tap area covers the row's full height and 48 px of width.
+
+### Collapsing strategy
+
+There's nothing to collapse: the layout is one column at every width.
+
+### Image behavior
+
+Not applicable.
+
+## 9. Agent prompt guide
+
+### Quick color reference
+
+- Page `#fbfaf7` / `#1c1c1e`
+- Ink `#1f1f1f` / `#ececec`
+- Muted `#6b6b6b` / `#a0a0a5`
+- Accent `#2f55c8` / `#7f9cf0`
+- Divider `rgba(0,0,0,0.08)` / `rgba(255,255,255,0.08)`
+
+### Example component prompts
+
+- "An item row: a checkbox and a borderless text field that grows to fit, a hairline divider below, at least 48 px tall, with no visible save action."
+- "The list index: list titles as rows with a muted count of unchecked items on the right, and one **New list** primary button at the top."
+
+### Iteration guide
+
+- When a screen feels busy, remove chrome before shrinking text.
+- Check every change on a phone-width viewport first, then on desktop.
+- Check light and dark mode before calling a change done.
