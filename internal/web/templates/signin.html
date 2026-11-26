@@ -1,0 +1,9 @@
+{{template "top" "Sign in"}}
+<h1>Sign in to lister</h1>
+{{template "error" .}}
+<form method="post" action="/signin">
+  <label for="email">Email address</label>
+  <input id="email" name="email" type="email" autocomplete="email" required value="{{.Email}}">
+  <button type="submit">Email me a sign-in code</button>
+</form>
+{{template "bottom"}}

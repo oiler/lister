@@ -1,0 +1,7 @@
+{{template "top" "Sign in"}}
+<h1>Sign in to lister</h1>
+<form method="post" action="/signin/link">
+  <input type="hidden" name="t" value="{{.Token}}">
+  <button type="submit">Sign in</button>
+</form>
+{{template "bottom"}}

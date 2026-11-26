@@ -1,0 +1,16 @@
+{{define "top"}}<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{.}} · lister</title>
+<link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+<main>
+{{end}}
+{{define "bottom"}}</main>
+</body>
+</html>
+{{end}}
+{{define "error"}}{{if .Error}}<p class="error" role="alert">{{.Error}}</p>{{end}}{{end}}

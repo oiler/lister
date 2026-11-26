@@ -1,0 +1,162 @@
+package auth
+
+import (
+	"context"
+	"errors"
+	"path/filepath"
+	"regexp"
+	"testing"
+	"time"
+
+	"lister/internal/store"
+)
+
+type captureMailer struct{ last string }
+
+func (m *captureMailer) Send(_ context.Context, _, _, body string) error {
+	m.last = body
+	return nil
+}
+
+var (
+	codeRe = regexp.MustCompile(`code is (\d{6})`)
+	linkRe = regexp.MustCompile(`/signin/link\?t=([A-Za-z0-9_-]+)`)
+)
+
+type fixture struct {
+	svc  *Service
+	mail *captureMailer
+	now  time.Time
+}
+
+func newFixture(t *testing.T) *fixture {
+	t.Helper()
+	db, err := store.Open(filepath.Join(t.TempDir(), "test.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { db.Close() })
+	f := &fixture{mail: &captureMailer{}, now: time.Unix(1_800_000_000, 0)}
+	f.svc = &Service{DB: db, Mailer: f.mail, BaseURL: "http://test", Now: func() time.Time { return f.now }}
+	return f
+}
+
+// request starts a sign-in and returns the request ID, code, and link token.
+func (f *fixture) request(t *testing.T, email string) (id, code, link string) {
+	t.Helper()
+	id, err := f.svc.RequestSignIn(context.Background(), email)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return id, codeRe.FindStringSubmatch(f.mail.last)[1], linkRe.FindStringSubmatch(f.mail.last)[1]
+}
+
+func wrongCode(code string) string {
+	if code == "000000" {
+		return "111111"
+	}
+	return "000000"
+}
+
+func TestCodeSignsIn(t *testing.T) {
+	f := newFixture(t)
+	id, code, _ := f.request(t, "Ana@Example.com")
+	tok, err := f.svc.VerifyCode(context.Background(), id, code)
+	if err != nil {
+		t.Fatal(err)
+	}
+	u, err := f.svc.SessionUser(context.Background(), tok)
+	if err != nil || u.Email != "ana@example.com" {
+		t.Fatalf("got %+v, %v", u, err)
+	}
+}
+
+func TestCodeLocksAfterMaxAttempts(t *testing.T) {
+	f := newFixture(t)
+	id, code, _ := f.request(t, "a@example.com")
+	for range MaxCodeAttempts {
+		if _, err := f.svc.VerifyCode(context.Background(), id, wrongCode(code)); !errors.Is(err, ErrInvalid) {
+			t.Fatalf("wrong code: got %v", err)
+		}
+	}
+	if _, err := f.svc.VerifyCode(context.Background(), id, code); !errors.Is(err, ErrInvalid) {
+		t.Fatalf("right code after lockout: got %v, want ErrInvalid", err)
+	}
+}
+
+func TestRequestExpires(t *testing.T) {
+	f := newFixture(t)
+	id, code, _ := f.request(t, "a@example.com")
+	_, _, link := f.request(t, "a@example.com")
+	f.now = f.now.Add(RequestTTL)
+	if _, err := f.svc.VerifyCode(context.Background(), id, code); !errors.Is(err, ErrInvalid) {
+		t.Fatalf("code: got %v, want ErrInvalid", err)
+	}
+	if _, err := f.svc.VerifyLink(context.Background(), link); !errors.Is(err, ErrInvalid) {
+		t.Fatalf("link: got %v, want ErrInvalid", err)
+	}
+}
+
+func TestRequestIsSingleUse(t *testing.T) {
+	f := newFixture(t)
+	id, code, link := f.request(t, "a@example.com")
+	if _, err := f.svc.VerifyLink(context.Background(), link); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.svc.VerifyLink(context.Background(), link); !errors.Is(err, ErrInvalid) {
+		t.Fatalf("link reuse: got %v", err)
+	}
+	if _, err := f.svc.VerifyCode(context.Background(), id, code); !errors.Is(err, ErrInvalid) {
+		t.Fatalf("code after link: got %v", err)
+	}
+}
+
+func (f *fixture) signIn(t *testing.T) string {
+	t.Helper()
+	id, code, _ := f.request(t, "a@example.com")
+	tok, err := f.svc.VerifyCode(context.Background(), id, code)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return tok
+}
+
+func TestSignOutEndsSession(t *testing.T) {
+	f := newFixture(t)
+	tok := f.signIn(t)
+	if err := f.svc.SignOut(context.Background(), tok); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.svc.SessionUser(context.Background(), tok); !errors.Is(err, ErrInvalid) {
+		t.Fatalf("got %v, want ErrInvalid", err)
+	}
+}
+
+func TestSessionExpires(t *testing.T) {
+	f := newFixture(t)
+	tok := f.signIn(t)
+	f.now = f.now.Add(SessionTTL)
+	if _, err := f.svc.SessionUser(context.Background(), tok); !errors.Is(err, ErrInvalid) {
+		t.Fatalf("got %v, want ErrInvalid", err)
+	}
+}
+
+func TestEmailRateLimit(t *testing.T) {
+	f := newFixture(t)
+	for range MaxEmailRequests {
+		f.request(t, "a@example.com")
+	}
+	if _, err := f.svc.RequestSignIn(context.Background(), "a@example.com"); !errors.Is(err, ErrRateLimited) {
+		t.Fatalf("got %v, want ErrRateLimited", err)
+	}
+	f.now = f.now.Add(RequestTTL)
+	f.request(t, "a@example.com")
+}
+
+func TestNormalizeEmailRejects(t *testing.T) {
+	for _, in := range []string{"", "nope", "Ana <ana@example.com>", "a@example.com\r\nBcc: x@example.com"} {
+		if _, err := NormalizeEmail(in); !errors.Is(err, ErrBadEmail) {
+			t.Errorf("%q: got %v, want ErrBadEmail", in, err)
+		}
+	}
+}

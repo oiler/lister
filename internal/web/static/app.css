@@ -1,0 +1,8 @@
+:root { color-scheme: light dark; font-family: system-ui, sans-serif; line-height: 1.5; }
+body { margin: 0; }
+main { max-width: 28rem; margin: 0 auto; padding: 1.5rem 1rem; }
+form { display: grid; gap: 0.5rem; margin-block: 1rem; }
+input, button { font: inherit; padding: 0.6rem 0.75rem; border-radius: 0.4rem; }
+input { border: 1px solid GrayText; }
+button { border: 0; background: #2f55c8; color: #fff; cursor: pointer; }
+.error { color: #b3261e; }
