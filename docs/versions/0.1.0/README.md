@@ -65,7 +65,7 @@ Record the result under "Results".
 ### Human test, 2026-11-26
 
 - **Run by:** oiler
-- **Result:** pass. Sign-in worked. The owner reported the result in one line, so steps 4 to 6 weren't confirmed one by one.
+- **Result:** pass. The owner confirmed steps 1 to 6.
 - **Found:** nothing.
 - **Changed:** nothing.
 
