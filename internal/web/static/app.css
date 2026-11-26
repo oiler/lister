@@ -274,7 +274,7 @@ form > button[type="submit"]:not(.button) {
 	.item__delete { opacity: 1; }
 }
 
-.items--checked .item__text {
+.item--checked .item__text {
 	color: var(--checked);
 	text-decoration: line-through;
 }
@@ -287,13 +287,6 @@ form > button[type="submit"]:not(.button) {
 	font-size: 1.25rem;
 	line-height: 1.2;
 	text-align: center;
-}
-
-.checked__heading {
-	margin: 1.5rem 0 0.25rem;
-	color: var(--muted);
-	font-size: 0.875rem;
-	font-weight: 400;
 }
 
 .missing { color: var(--muted); }

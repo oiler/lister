@@ -60,7 +60,7 @@ Every endpoint needs a session and acts only on lists the user owns. Another use
 ### Pages
 
 - `/` lists the user's lists. The server renders it, so it needs no JavaScript. **New list** goes to `/lists/new`, which redirects to a fresh ID.
-- `/lists/{id}` shows the title, the unchecked items, an add-item row, and a "Checked" section. The list is saved when it gets a title or its first item, so an untouched **New list** leaves nothing behind.
+- `/lists/{id}` shows the title, the items in the order they were added, and an add-item row. Checked items stay in place, with faded, struck-through text. The list is saved when it gets a title or its first item, so an untouched **New list** leaves nothing behind.
 - The server sends a page shell, and the JavaScript loads the data from the API.
 - A web app manifest lets a phone add lister to its home screen. A service worker waits for offline use.
 
@@ -75,7 +75,7 @@ Every endpoint needs a session and acts only on lists the user owns. Another use
 1. Sign in on a phone and on a computer.
 2. On the computer, select **New list**, give it a title, and add three items. Each item appears as you press Enter, focus stays in the add row, and the status shows "Saved".
 3. On the phone, open the index. The list appears with three unchecked items. Open it.
-4. Check an item on the phone. Within a few seconds, the computer shows it in the "Checked" section.
+4. Check an item on the phone. Within a few seconds, the computer shows it checked, in the same place.
 5. Edit an item's text on the computer. Within a few seconds, the phone shows the new text.
 6. Turn on airplane mode on the phone, check another item, and wait. The status shows "Not saved yet". Turn airplane mode off. The status changes to "Saved", and the computer catches up.
 7. Delete an item, rename the list, and reload. Both changes are still there.
@@ -90,9 +90,9 @@ Record the result under "Results".
 ### Human test, 2026-11-26
 
 - **Run by:** oiler
-- **Result:** steps 1 to 9 pass, run in Chrome and Safari on one Mac, with Chrome's offline mode in place of airplane mode. Step 10 needs an Android phone and is still open, because the Mac's firewall blocks the phone.
+- **Result:** steps 1 to 9 pass. The owner ran them in Chrome and Safari on one Mac, using Chrome's offline mode in place of airplane mode. Step 10 needs an Android phone and is still open, because the Mac's firewall blocks the phone.
 - **Found:** the owner prefers checked items to stay where they are, instead of moving to the "Checked" section.
-- **Changed:** nothing yet. The preference is in `BACKLOG.md`.
+- **Changed:** checked items now stay in place by default. A setting to move them to the end is in `BACKLOG.md`.
 
 ### Machine-led tests, 2026-11-26
 

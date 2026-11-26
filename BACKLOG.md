@@ -17,4 +17,4 @@ Everything not promised yet.
 - **Home screen icon on iPhone:** add PNG icons and `apple-touch-icon`; iOS ignores the SVG manifest icon.
 - **Insert and reorder items:** Enter on an item adds the next item below it, and drag to reorder.
 - **Empty untitled lists:** remove a list that ends up with no title and no items.
-- **Checked items stay in place:** a list setting, chosen by the owner, to keep checked items where they are instead of moving them to the "Checked" section. The owner prefers staying in place.
+- **Move checked items to the end:** a list setting, chosen by the owner, that moves checked items into a "Checked" section below the others. Checked items stay in place by default.

@@ -68,7 +68,7 @@ Each token has a light and a dark value. The page follows `prefers-color-scheme`
 | List title | Primary | 1.375rem | 600 | 1.3 | -0.01em | Editable in place |
 | Item | Primary | 1.0625rem | 400 | 1.45 | 0 | 17 px, iOS's body size, so the page doesn't zoom on focus |
 | Index row title | Primary | 1.0625rem | 600 | 1.3 | 0 | One line, truncated |
-| Meta | Primary | 0.875rem | 400 | 1.4 | 0 | Counts, status, and the checked-section label |
+| Meta | Primary | 0.875rem | 400 | 1.4 | 0 | Counts and status |
 | Button | Primary | 1rem | 600 | 1 | 0 | |
 
 ### Principles
@@ -90,9 +90,9 @@ None. Lists sit on the page. The index shows lists as rows separated by dividers
 ### Inputs and forms
 
 - **Item row:** a 1.375rem checkbox, then an item text field with no border. The row has a divider below it. The text field wraps over several lines and grows to fit.
-- **Add item:** a row at the end of the unchecked items with a "+" icon and the placeholder "Add item". Enter, or leaving the row, adds the item; focus stays in the add row for the next one.
+- **Add item:** a row at the end of the items with a "+" icon and the placeholder "Add item". Enter, or leaving the row, adds the item; focus stays in the add row for the next one.
 - **Title:** a borderless field with the placeholder "Title". It can stay empty.
-- **Checkbox:** uses `accent-color` with the accent token. A checked item moves to the "Checked" section, and its text takes the checked color with a line through it.
+- **Checkbox:** uses `accent-color` with the accent token. A checked item stays where it is, and its text takes the checked color with a line through it.
 
 ### Badges and pills
 
@@ -145,7 +145,7 @@ Tight between items, so a whole list fits on screen, and generous around the tit
 ### Do
 
 - Save on every keystroke after a short pause, and show a quiet status: "Saving", "Saved", or "Not saved yet".
-- Keep checked items visible, in a "Checked" section below the unchecked ones.
+- Keep checked items visible and in place.
 - Keep every tap target at least 44 by 44 px.
 - Keep focus where the user expects it after adding, checking, or deleting an item.
 

@@ -19,9 +19,7 @@ const apiPath = `/api/lists/${encodeURIComponent(listId)}`;
 /** @type {HTMLInputElement} */
 const title = $("title");
 /** @type {HTMLUListElement} */
-const unchecked = $("unchecked");
-/** @type {HTMLUListElement} */
-const checked = $("checked");
+const items = $("items");
 /** @type {HTMLTextAreaElement} */
 const add = $("add");
 const status = $("status");
@@ -160,9 +158,7 @@ function render() {
 
 	const seen = new Set();
 	/** @type {HTMLLIElement[]} */
-	const open = [];
-	/** @type {HTMLLIElement[]} */
-	const done = [];
+	const order = [];
 	for (const item of sync.list()) {
 		seen.add(item.id);
 		let li = rows.get(item.id);
@@ -174,8 +170,10 @@ function render() {
 		const box = /** @type {HTMLInputElement} */ (li.querySelector(".item__check"));
 		const text = /** @type {HTMLTextAreaElement} */ (li.querySelector(".item__text"));
 		box.checked = item.checked;
+		// Checked items stay in place, faded and struck through.
+		li.classList.toggle("item--checked", item.checked);
 		const changed = (document.activeElement !== text || !sync.isPending(item.id, "text")) && setValue(text, item.text);
-		(item.checked ? done : open).push(li);
+		order.push(li);
 		if (fresh || changed) requestAnimationFrame(() => grow(text));
 	}
 	for (const [id, li] of rows) {
@@ -184,10 +182,7 @@ function render() {
 			rows.delete(id);
 		}
 	}
-	place(unchecked, open);
-	place(checked, done);
-	$("checked-section").hidden = done.length === 0;
-	$("checked-count").textContent = `(${done.length})`;
+	place(items, order);
 }
 
 /**
