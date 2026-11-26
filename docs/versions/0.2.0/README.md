@@ -101,3 +101,11 @@ Record the result under "Results".
 - **Found:** an agent review over five rounds found two high-severity sync bugs and several medium ones, all fixed before the commit.
 - **Changed:** the fixes are in `8c7d637` and `3d13c5f`.
 
+## Close-out
+
+- [x] Every file in this folder listed under "This folder", and the human test recorded under "Results"
+- [x] The version added to `CHANGELOG.md`
+- [x] The milestone's row and log entry added to `docs/history.md`
+- [x] The milestone removed from `ROADMAP.md`, so the next milestone is first in its list
+- Release branch, tag, and next-branch steps don't apply: the project works on `master` and doesn't tag releases yet.
+- Open: human test step 10, the Android keyboard check, waits for a phone that can reach the dev server.
