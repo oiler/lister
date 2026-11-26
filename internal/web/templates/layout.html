@@ -1,16 +1,25 @@
-{{define "top"}}<!doctype html>
+{{define "head"}}<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#fbfaf7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#1c1c1e" media="(prefers-color-scheme: dark)">
 <title>{{.}} · lister</title>
 <link rel="stylesheet" href="/static/app.css">
+<link rel="icon" href="/static/icon.svg" type="image/svg+xml">
+<link rel="manifest" href="/static/manifest.webmanifest">
 </head>
 <body>
-<main>
+{{end}}
+{{define "top"}}{{template "head" .}}
+<main class="page page--narrow">
 {{end}}
 {{define "bottom"}}</main>
 </body>
+</html>
+{{end}}
+{{define "end"}}</body>
 </html>
 {{end}}
 {{define "error"}}{{if .Error}}<p class="error" role="alert">{{.Error}}</p>{{end}}{{end}}

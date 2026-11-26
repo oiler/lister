@@ -1,0 +1,32 @@
+{{template "head" "List"}}
+<header class="app-bar">
+	<a class="app-bar__back" id="back" href="/" aria-label="All lists">←</a>
+	<p class="status" id="status" role="status"></p>
+	<button class="button button--quiet" id="delete-list" type="button" disabled>Delete list</button>
+</header>
+
+<main class="page" id="list" data-list-id="{{.ListID}}">
+	<input class="list-title" id="title" aria-label="Title" placeholder="Title" maxlength="200" autocomplete="off" disabled>
+	<ul class="items" id="unchecked" aria-label="Items"></ul>
+	<div class="add-row">
+		<span class="add-row__plus" aria-hidden="true">+</span>
+		<textarea class="item__text" id="add" rows="1" placeholder="Add item" aria-label="Add item" maxlength="1000" enterkeyhint="enter" disabled></textarea>
+	</div>
+	<section class="checked" id="checked-section" aria-labelledby="checked-heading" hidden>
+		<h2 class="checked__heading" id="checked-heading">Checked <span id="checked-count"></span></h2>
+		<ul class="items items--checked" id="checked"></ul>
+	</section>
+	<p class="missing" id="missing" hidden>This list doesn't exist, or someone deleted it. <a href="/">Back to your lists</a></p>
+</main>
+
+<dialog class="confirm" id="confirm-delete" aria-labelledby="confirm-heading">
+	<h2 id="confirm-heading">Delete this list?</h2>
+	<p>This deletes the list and all its items. You can't undo it.</p>
+	<form method="dialog" class="confirm__actions">
+		<button class="button button--quiet" value="cancel">Cancel</button>
+		<button class="button button--danger" value="delete">Delete</button>
+	</form>
+</dialog>
+
+<script type="module" src="/static/js/list.js"></script>
+{{template "end"}}

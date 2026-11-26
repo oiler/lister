@@ -33,6 +33,25 @@ var migrations = []string{
 		created_at INTEGER NOT NULL,
 		expires_at INTEGER NOT NULL
 	);`,
+	`CREATE TABLE lists (
+		id         TEXT    PRIMARY KEY,
+		owner_id   INTEGER NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+		name       TEXT    NOT NULL DEFAULT '',
+		version    INTEGER NOT NULL DEFAULT 1,
+		created_at INTEGER NOT NULL,
+		updated_at INTEGER NOT NULL
+	);
+	CREATE INDEX lists_owner ON lists (owner_id, updated_at);
+	CREATE TABLE items (
+		id         TEXT    PRIMARY KEY,
+		list_id    TEXT    NOT NULL REFERENCES lists (id) ON DELETE CASCADE,
+		text       TEXT    NOT NULL DEFAULT '',
+		checked    INTEGER NOT NULL DEFAULT 0,
+		position   REAL    NOT NULL,
+		created_at INTEGER NOT NULL,
+		updated_at INTEGER NOT NULL
+	);
+	CREATE INDEX items_list ON items (list_id, position);`,
 }
 
 // Open opens the database at path and brings its schema up to date.

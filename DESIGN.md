@@ -90,7 +90,7 @@ None. Lists sit on the page. The index shows lists as rows separated by dividers
 ### Inputs and forms
 
 - **Item row:** a 1.375rem checkbox, then an item text field with no border. The row has a divider below it. The text field wraps over several lines and grows to fit.
-- **Add item:** a row at the end of the unchecked items with a "+" icon and the placeholder "Add item". Enter adds the item and keeps focus in a new empty row.
+- **Add item:** a row at the end of the unchecked items with a "+" icon and the placeholder "Add item". Enter, or leaving the row, adds the item; focus stays in the add row for the next one.
 - **Title:** a borderless field with the placeholder "Title". It can stay empty.
 - **Checkbox:** uses `accent-color` with the accent token. A checked item moves to the "Checked" section, and its text takes the checked color with a line through it.
 
@@ -101,7 +101,7 @@ None in M2.
 ### Navigation
 
 - **Top bar:** "lister" on the left links to the index. A back arrow replaces it on a list page. No hamburger menu.
-- **List menu:** a "⋯" button on the list page opens **Delete list**.
+- **Delete list:** a quiet button at the end of the list page's top bar. It opens a confirm dialog.
 
 ### Image treatment
 
@@ -163,8 +163,8 @@ Tight between items, so a whole list fits on screen, and generous around the tit
 
 | Name | Width | Key changes |
 |------|-------|-------------|
-| Phone | under 40rem | 16 px gutters, and the add-item row sticks to the bottom above the keyboard |
-| Wide | 40rem and up | 24 px gutters, and the add-item row stays in the list flow |
+| Phone | under 40rem | 16 px gutters |
+| Wide | 40rem and up | 24 px gutters |
 
 ### Touch targets
 
@@ -191,7 +191,7 @@ Not applicable.
 ### Example component prompts
 
 - "An item row: a checkbox and a borderless text field that grows to fit, a hairline divider below, at least 48 px tall, with no visible save action."
-- "The list index: list titles as rows with a muted count of unchecked items on the right, and one **New list** primary button at the top."
+- "The list index: list titles as rows with a muted count of unchecked items on the right, and one **New list** primary button at the top. Untitled lists show "Untitled" in the muted color."
 
 ### Iteration guide
 

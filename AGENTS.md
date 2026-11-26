@@ -20,8 +20,8 @@
 ## Commands
 
 - Run the service in dev mode: `LISTER_DEV=1 go run ./cmd/lister`
-- Test: `go vet ./... && go test ./...`
-- Type-check the browser app, once it has JavaScript: `npx tsc --checkJs --noEmit`
+- Set up the JavaScript checks once: `npm install --ignore-scripts`
+- Test: `go vet ./... && go test ./... && npm test && npm run check`
 
 ## Project rules
 

@@ -1,0 +1,11 @@
+{
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "check": "tsc -p jsconfig.json",
+    "test": "node --test 'test/js/*.test.js'"
+  },
+  "devDependencies": {
+    "typescript": "6.0.3"
+  }
+}

@@ -2,35 +2,44 @@
 package web
 
 import (
+	"crypto/rand"
 	"embed"
 	"errors"
+	"fmt"
 	"html/template"
 	"log/slog"
+	"mime"
 	"net"
 	"net/http"
 	"sync"
 	"time"
 
 	"lister/internal/auth"
+	"lister/internal/lists"
 )
 
 //go:embed templates/*.html static/*
 var files embed.FS
+
+func init() {
+	mime.AddExtensionType(".webmanifest", "application/manifest+json")
+}
 
 var pages = template.Must(template.ParseFS(files, "templates/*.html"))
 
 const (
 	sessionCookie     = "lister_session"
 	pendingCookie     = "lister_pending"
-	MaxIPRequests     = 20 // sign-in requests per IP per auth.RequestTTL window
-	MaxIPCodeAttempts = 10 // code attempts per IP per auth.RequestTTL window
-	maxBodyBytes      = 4 << 10
+	MaxIPRequests     = 20       // sign-in requests per IP per auth.RequestTTL window
+	MaxIPCodeAttempts = 10       // code attempts per IP per auth.RequestTTL window
+	maxBodyBytes      = 16 << 10 // fits a 1,000-character item in JSON
 )
 
 type Server struct {
-	Auth *auth.Service
-	Dev  bool // turns off the Secure cookie flag and HSTS for http://localhost
-	Log  *slog.Logger
+	Auth  *auth.Service
+	Lists *lists.Service
+	Dev   bool // turns off the Secure cookie flag and HSTS for http://localhost
+	Log   *slog.Logger
 
 	ipLimit   fixedWindow
 	codeLimit fixedWindow
@@ -48,6 +57,9 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /signin/link", s.linkConfirm)
 	mux.HandleFunc("POST /signin/link", s.signinLink)
 	mux.HandleFunc("POST /signout", s.signout)
+	mux.HandleFunc("GET /lists/new", s.newList)
+	mux.HandleFunc("GET /lists/{list}", s.listPage)
+	s.apiRoutes(mux)
 
 	return s.headers(http.NewCrossOriginProtection().Handler(mux))
 }
@@ -74,7 +86,41 @@ func (s *Server) home(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/signin", http.StatusSeeOther)
 		return
 	}
-	s.render(w, http.StatusOK, "home.html", map[string]any{"Email": user.Email})
+	sums, err := s.Lists.Index(r.Context(), user.ID)
+	if err != nil {
+		s.fail(w, err)
+		return
+	}
+	s.render(w, http.StatusOK, "home.html", map[string]any{"Email": user.Email, "Lists": sums})
+}
+
+// newList sends the browser to a fresh list ID. Nothing is saved until the
+// list gets a title or an item.
+func (s *Server) newList(w http.ResponseWriter, r *http.Request) {
+	b := make([]byte, 16)
+	if _, err := rand.Read(b); err != nil {
+		s.fail(w, err)
+		return
+	}
+	b[6] = b[6]&0x0f | 0x40 // UUID version 4
+	b[8] = b[8]&0x3f | 0x80 // RFC 9562 variant
+	id := fmt.Sprintf("%x-%x-%x-%x-%x", b[0:4], b[4:6], b[6:8], b[8:10], b[10:16])
+	http.Redirect(w, r, "/lists/"+id, http.StatusSeeOther)
+}
+
+// listPage sends the page shell. The browser loads the list from the API,
+// and treats a list that doesn't exist yet as a new one.
+func (s *Server) listPage(w http.ResponseWriter, r *http.Request) {
+	if _, ok := s.currentUser(r); !ok {
+		http.Redirect(w, r, "/signin", http.StatusSeeOther)
+		return
+	}
+	id := r.PathValue("list")
+	if !lists.ValidID(id) {
+		http.NotFound(w, r)
+		return
+	}
+	s.render(w, http.StatusOK, "list.html", map[string]any{"ListID": id})
 }
 
 func (s *Server) signinForm(w http.ResponseWriter, r *http.Request) {

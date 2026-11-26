@@ -1,0 +1,366 @@
+// @ts-check
+// Keeps one list in step with the server. Edits apply locally at once, then
+// go to the server through one ordered queue. Polls merge in without
+// overwriting fields that still have a change waiting to send.
+
+/**
+ * @typedef {{id: string, text: string, checked: boolean, position: number}} Item
+ * @typedef {{id: string, name: string, version: number, items: Item[]}} ListData
+ * @typedef {{method: "PUT" | "DELETE", path: string, key: string, body?: Record<string, unknown>, sent?: boolean}} Op
+ * @typedef {{ok: boolean, status: number, data?: any}} Result
+ * @typedef {"saved" | "saving" | "offline" | "error" | "signedout"} Status
+ * @typedef {{
+ *   listId: string,
+ *   send: (op: Op) => Promise<Result>,
+ *   onChange?: () => void,
+ *   onStatus?: (s: Status) => void,
+ *   setTimer?: (fn: () => void, ms: number) => any,
+ *   clearTimer?: (t: any) => void,
+ *   textDelay?: number,
+ * }} Options
+ */
+
+const LIST_KEY = "list";
+const MAX_BACKOFF = 30_000;
+
+export class ListSync {
+	/** @param {Options} o */
+	constructor(o) {
+		this.listId = o.listId;
+		this.send = o.send;
+		this.onChange = o.onChange ?? (() => {});
+		this.onStatus = o.onStatus ?? (() => {});
+		this.setTimer = o.setTimer ?? ((fn, ms) => setTimeout(fn, ms));
+		this.clearTimer = o.clearTimer ?? ((t) => clearTimeout(t));
+		this.textDelay = o.textDelay ?? 400;
+
+		this.name = "";
+		/** @type {Map<string, Item>} */
+		this.items = new Map();
+		/** Whether the server has this list, or a queued op creates it. */
+		this.exists = false;
+		/** Whether a request to create the list was ever sent; it may have landed. */
+		this.createSent = false;
+		/** The version of the last server copy merged here. Polls ask for anything newer. */
+		this.seen = 0;
+		/** The newest version this device's own writes produced. Older polls are stale. */
+		this.written = 0;
+
+		/** @type {Op[]} */
+		this.queue = [];
+		this.sending = false;
+		this.backoff = 0;
+		/** @type {any} */
+		this.retryTimer = null;
+		/** Set once the server rejects a change; stays until reload. */
+		this.failed = false;
+		this.signedOut = false;
+		/** @type {Status} */
+		this.status = "saved";
+		/** Text edits waiting for a pause in typing, by key. @type {Map<string, {t: any, fn: () => void}>} */
+		this.typing = new Map();
+		/** @type {(() => void)[]} */
+		this.idleWaiters = [];
+	}
+
+	get base() {
+		return `/api/lists/${encodeURIComponent(this.listId)}`;
+	}
+
+	/** Loads the server's copy, or null for a list that isn't saved yet. @param {ListData | null} data */
+	load(data) {
+		if (data) {
+			this.exists = true;
+			this.merge(data);
+		} else {
+			this.onChange();
+		}
+	}
+
+	/** Items in display order. */
+	list() {
+		return [...this.items.values()].sort((a, b) => a.position - b.position || (a.id < b.id ? -1 : 1));
+	}
+
+	/** @param {string} name */
+	setName(name) {
+		this.name = name;
+		this.onChange();
+		this.later(LIST_KEY, () => this.putList());
+	}
+
+	/** @param {string} id @param {string} text */
+	addItem(id, text) {
+		const last = Math.max(0, ...[...this.items.values()].map((i) => i.position));
+		this.items.set(id, { id, text, checked: false, position: last + 1 });
+		this.onChange();
+		if (!this.exists) this.putList();
+		this.enqueue({ method: "PUT", path: this.itemPath(id), key: id, body: { text, create: true } });
+	}
+
+	/** @param {string} id @param {string} text */
+	setText(id, text) {
+		const item = this.items.get(id);
+		if (!item) return;
+		item.text = text;
+		this.onChange();
+		this.later(id, () => this.enqueue({ method: "PUT", path: this.itemPath(id), key: id, body: { text: item.text } }));
+	}
+
+	/** @param {string} id @param {boolean} checked */
+	setChecked(id, checked) {
+		const item = this.items.get(id);
+		if (!item) return;
+		this.flush(id);
+		item.checked = checked;
+		this.onChange();
+		this.enqueue({ method: "PUT", path: this.itemPath(id), key: id, body: { checked } });
+	}
+
+	/** @param {string} id */
+	deleteItem(id) {
+		if (!this.items.has(id)) return;
+		this.flush(id);
+		this.items.delete(id);
+		this.onChange();
+		this.enqueue({ method: "DELETE", path: this.itemPath(id), key: id });
+	}
+
+	/** Deletes the list. Resolves when the server has it, or when nothing needed sending. */
+	deleteList() {
+		for (const key of [...this.typing.keys()]) this.cancel(key);
+		this.queue = this.queue.filter((op) => op.sent);
+		// The server may know the list if it confirmed a version, a request is in
+		// flight, or an earlier create was sent and its answer lost.
+		if (this.seen > 0 || this.written > 0 || this.queue.length > 0 || this.createSent) {
+			this.enqueue({ method: "DELETE", path: this.base, key: LIST_KEY });
+		}
+		this.setStatus();
+		this.checkIdle();
+		return this.whenIdle();
+	}
+
+	/** Sends every edit that's waiting for a pause in typing. */
+	flushAll() {
+		for (const key of [...this.typing.keys()]) this.flush(key);
+	}
+
+	/** Resolves when nothing is waiting to send. */
+	whenIdle() {
+		if (this.idle()) return Promise.resolve();
+		return /** @type {Promise<void>} */ (new Promise((resolve) => this.idleWaiters.push(() => resolve())));
+	}
+
+	/** Retries now instead of waiting out the backoff, such as when the browser comes back online. */
+	retryNow() {
+		if (this.retryTimer !== null) this.clearTimer(this.retryTimer);
+		this.retryTimer = null;
+		this.signedOut = false;
+		this.pump();
+	}
+
+	/**
+	 * Sends what's left at once, for a page that's closing. The requests can
+	 * land in any order, so each key gets at most one, an item added and
+	 * deleted before sending gets none, and items wait if the server hasn't
+	 * confirmed the list yet. enqueue already merges unsent PUTs, so a key
+	 * has at most one unsent PUT, then at most one DELETE.
+	 */
+	sendAllNow() {
+		this.flushAll();
+		/** @type {Map<string, Op>} */
+		const out = new Map();
+		for (const op of this.queue) {
+			if (op.sent) continue;
+			if (op.method === "DELETE" && out.get(op.key)?.body?.create) out.delete(op.key);
+			else out.set(op.key, op);
+		}
+		const confirmed = this.seen > 0 || this.written > 0;
+		for (const op of out.values()) {
+			if (op.key === LIST_KEY || confirmed) this.send(op);
+		}
+	}
+
+	/** Whether a field has a change that hasn't reached the server. @param {string} key @param {string} field */
+	isPending(key, field) {
+		const f = this.pendingFields(key);
+		return f.has(field) || f.has("*");
+	}
+
+	/**
+	 * Applies a server copy. Fields with a change still waiting to send keep
+	 * their local value. A copy older than one of this device's writes is
+	 * stale, because that write already changed the server.
+	 * @param {ListData} data
+	 */
+	merge(data) {
+		if (data.version < this.written) return;
+		this.seen = data.version;
+		if (!this.pending(LIST_KEY)) this.name = data.name;
+
+		/** @type {Map<string, Item>} */
+		const next = new Map();
+		for (const s of data.items) {
+			const local = this.items.get(s.id);
+			const fields = this.pendingFields(s.id);
+			if (fields.has("*")) continue; // deleted here, not yet on the server
+			next.set(s.id, {
+				...s,
+				text: local && fields.has("text") ? local.text : s.text,
+				checked: local && fields.has("checked") ? local.checked : s.checked,
+			});
+		}
+		// Keep items created here that the server hasn't seen yet.
+		for (const [id, item] of this.items) {
+			if (!next.has(id) && this.pending(id) && !this.pendingFields(id).has("*")) next.set(id, item);
+		}
+		this.items = next;
+		this.onChange();
+	}
+
+	// Internals.
+
+	/** @param {string} id */
+	itemPath(id) {
+		return `${this.base}/items/${encodeURIComponent(id)}`;
+	}
+
+	putList() {
+		/** @type {Record<string, unknown>} */
+		const body = { name: this.name };
+		if (!this.exists) body.create = true;
+		this.exists = true;
+		this.enqueue({ method: "PUT", path: this.base, key: LIST_KEY, body });
+	}
+
+	/** @param {string} key @param {() => void} fn */
+	later(key, fn) {
+		this.cancel(key);
+		const t = this.setTimer(() => {
+			this.typing.delete(key);
+			fn();
+		}, this.textDelay);
+		this.typing.set(key, { t, fn });
+		this.setStatus();
+	}
+
+	/** Runs a waiting text edit now. @param {string} key */
+	flush(key) {
+		const w = this.typing.get(key);
+		if (!w) return;
+		this.clearTimer(w.t);
+		this.typing.delete(key);
+		w.fn();
+	}
+
+	/** @param {string} key */
+	cancel(key) {
+		const w = this.typing.get(key);
+		if (!w) return;
+		this.clearTimer(w.t);
+		this.typing.delete(key);
+	}
+
+	/** @param {string} key */
+	pending(key) {
+		return this.typing.has(key) || this.queue.some((op) => op.key === key);
+	}
+
+	/** @param {string} key */
+	pendingFields(key) {
+		const fields = new Set();
+		if (this.typing.has(key)) fields.add(key === LIST_KEY ? "name" : "text");
+		for (const op of this.queue) {
+			if (op.key !== key) continue;
+			if (op.method === "DELETE") fields.add("*");
+			for (const f of Object.keys(op.body ?? {})) fields.add(f);
+		}
+		return fields;
+	}
+
+	idle() {
+		return this.queue.length === 0 && this.typing.size === 0;
+	}
+
+	checkIdle() {
+		if (!this.idle()) return;
+		const waiters = this.idleWaiters;
+		this.idleWaiters = [];
+		waiters.forEach((w) => w());
+	}
+
+	/** @param {Op} op */
+	enqueue(op) {
+		// Merge into the key's last op when it hasn't been sent, so a burst of
+		// edits becomes one request without changing their order.
+		const last = this.queue.findLast((q) => q.key === op.key);
+		if (last && !last.sent && last.method === "PUT" && op.method === "PUT" && last.path === op.path) {
+			last.body = { ...last.body, ...op.body };
+		} else {
+			this.queue.push(op);
+		}
+		this.setStatus();
+		this.pump();
+	}
+
+	async pump() {
+		// One request at a time, and nothing new while a retry is waiting.
+		if (this.sending || this.retryTimer !== null || this.signedOut || this.queue.length === 0) return;
+		this.sending = true;
+		const op = this.queue[0];
+		op.sent = true;
+		if (op.key === LIST_KEY && op.body?.create) this.createSent = true;
+		/** @type {Result} */
+		let res;
+		try {
+			res = await this.send(op);
+		} catch {
+			res = { ok: false, status: 0 };
+		}
+		this.sending = false;
+
+		const retry = res.status === 0 || res.status === 429 || res.status >= 500;
+		if (res.status === 401) {
+			op.sent = false;
+			this.signedOut = true;
+			this.setStatus();
+			return;
+		}
+		if (retry) {
+			op.sent = false;
+			this.backoff = Math.min(this.backoff ? this.backoff * 2 : 1000, MAX_BACKOFF);
+			this.setStatus();
+			this.retryTimer = this.setTimer(() => {
+				this.retryTimer = null;
+				this.pump();
+			}, this.backoff);
+			return;
+		}
+
+		this.queue.shift();
+		this.backoff = 0;
+		if (res.ok && typeof res.data?.version === "number") this.written = Math.max(this.written, res.data.version);
+		// A 404 on a DELETE or an edit means the thing is already gone: a DELETE
+		// that landed earlier, or an edit to something another device deleted.
+		// A 404 on a create, and any other rejection, is a change the server
+		// will never accept.
+		if (!res.ok && (res.status !== 404 || op.body?.create)) this.failed = true;
+		this.setStatus();
+		this.checkIdle();
+		this.pump();
+	}
+
+	setStatus() {
+		/** @type {Status} */
+		let s;
+		if (this.signedOut) s = "signedout";
+		else if (this.backoff) s = "offline";
+		else if (this.failed) s = "error";
+		else if (!this.idle()) s = "saving";
+		else s = "saved";
+		if (s !== this.status) {
+			this.status = s;
+			this.onStatus(s);
+		}
+	}
+}

@@ -14,6 +14,7 @@ import (
 	"testing"
 
 	"lister/internal/auth"
+	"lister/internal/lists"
 	"lister/internal/store"
 )
 
@@ -43,9 +44,10 @@ func newServerMode(t *testing.T, dev bool) (*httptest.Server, *captureMailer) {
 	t.Cleanup(func() { db.Close() })
 	mail := &captureMailer{}
 	srv := &Server{
-		Auth: &auth.Service{DB: db, Mailer: mail, BaseURL: "http://test"},
-		Dev:  dev,
-		Log:  slog.New(slog.NewTextHandler(io.Discard, nil)),
+		Auth:  &auth.Service{DB: db, Mailer: mail, BaseURL: "http://test"},
+		Lists: &lists.Service{DB: db},
+		Dev:   dev,
+		Log:   slog.New(slog.NewTextHandler(io.Discard, nil)),
 	}
 	ts := httptest.NewServer(srv.Handler())
 	t.Cleanup(ts.Close)
@@ -250,11 +252,11 @@ func TestHostPrefixedCookiesOutsideDev(t *testing.T) {
 
 func TestRequestBodyLimit(t *testing.T) {
 	ts, _ := newServer(t)
-	form := "email=ana%40example.com&pad=" + strings.Repeat("x", 10<<10)
+	form := "email=ana%40example.com&pad=" + strings.Repeat("x", 20<<10)
 	resp, _ := http.Post(ts.URL+"/signin", "application/x-www-form-urlencoded", strings.NewReader(form))
 	body(t, resp)
 	if resp.StatusCode == http.StatusOK || resp.StatusCode == http.StatusSeeOther {
-		t.Fatalf("got %d for a 10 KB body", resp.StatusCode)
+		t.Fatalf("got %d for a 20 KB body", resp.StatusCode)
 	}
 }
 

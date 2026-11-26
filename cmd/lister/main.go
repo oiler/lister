@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"lister/internal/auth"
+	"lister/internal/lists"
 	"lister/internal/store"
 	"lister/internal/web"
 )
@@ -42,9 +43,10 @@ func run(log *slog.Logger) error {
 	defer db.Close()
 
 	srv := &web.Server{
-		Auth: &auth.Service{DB: db, Mailer: logMailer{os.Stdout}, BaseURL: baseURL},
-		Dev:  dev,
-		Log:  log,
+		Auth:  &auth.Service{DB: db, Mailer: logMailer{os.Stdout}, BaseURL: baseURL},
+		Lists: &lists.Service{DB: db},
+		Dev:   dev,
+		Log:   log,
 	}
 	log.Info("listening", "addr", addr, "dev", dev)
 	hs := &http.Server{

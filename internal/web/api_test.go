@@ -1,0 +1,172 @@
+package web
+
+import (
+	"encoding/json"
+	"io"
+	"net/http"
+	"net/url"
+	"strings"
+	"testing"
+)
+
+const (
+	listA = "00000000-0000-4000-8000-000000000001"
+	itemA = "00000000-0000-4000-8000-000000000010"
+)
+
+func signInClient(t *testing.T, base string, mail *captureMailer, email string) *http.Client {
+	t.Helper()
+	c := newClient(t)
+	resp, err := c.PostForm(base+"/signin", url.Values{"email": {email}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	body(t, resp)
+	resp, err = c.PostForm(base+"/signin/code", url.Values{"code": {codeRe.FindStringSubmatch(mail.last)[1]}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	body(t, resp)
+	return c
+}
+
+func send(t *testing.T, c *http.Client, method, u, contentType, payload string, header ...string) *http.Response {
+	t.Helper()
+	req, _ := http.NewRequest(method, u, strings.NewReader(payload))
+	if contentType != "" {
+		req.Header.Set("Content-Type", contentType)
+	}
+	for i := 0; i+1 < len(header); i += 2 {
+		req.Header.Set(header[i], header[i+1])
+	}
+	resp, err := c.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return resp
+}
+
+func TestAPIRequiresSession(t *testing.T) {
+	ts, _ := newServer(t)
+	resp := send(t, http.DefaultClient, "GET", ts.URL+"/api/lists", "", "")
+	body(t, resp)
+	if resp.StatusCode != http.StatusUnauthorized {
+		t.Fatalf("got %d, want 401", resp.StatusCode)
+	}
+}
+
+func TestAPIRoundTripWithETag(t *testing.T) {
+	ts, mail := newServer(t)
+	c := signInClient(t, ts.URL, mail, "ana@example.com")
+	base := ts.URL + "/api/lists/" + listA
+
+	resp := send(t, c, "PUT", base, "application/json", `{"name":"Groceries","create":true}`)
+	if got := body(t, resp); resp.StatusCode != 200 || !strings.Contains(got, `"version"`) {
+		t.Fatalf("put list: %d %s", resp.StatusCode, got)
+	}
+	resp = send(t, c, "PUT", base+"/items/"+itemA, "application/json", `{"text":"milk","create":true}`)
+	body(t, resp)
+
+	resp = send(t, c, "GET", base, "", "")
+	var l struct {
+		Name  string
+		Items []struct{ Text string }
+	}
+	b, _ := io.ReadAll(resp.Body)
+	resp.Body.Close()
+	if err := json.Unmarshal(b, &l); err != nil || l.Name != "Groceries" || len(l.Items) != 1 || l.Items[0].Text != "milk" {
+		t.Fatalf("get: %s", b)
+	}
+	etag := resp.Header.Get("ETag")
+	if etag == "" {
+		t.Fatal("no ETag")
+	}
+
+	resp = send(t, c, "GET", base, "", "", "If-None-Match", etag)
+	body(t, resp)
+	if resp.StatusCode != http.StatusNotModified {
+		t.Fatalf("unchanged list: got %d, want 304", resp.StatusCode)
+	}
+
+	resp = send(t, c, "PUT", base+"/items/"+itemA, "application/json", `{"checked":true}`)
+	body(t, resp)
+	resp = send(t, c, "GET", base, "", "", "If-None-Match", etag)
+	if got := body(t, resp); resp.StatusCode != 200 || !strings.Contains(got, `"checked":true`) {
+		t.Fatalf("changed list: %d %s", resp.StatusCode, got)
+	}
+
+	resp = send(t, c, "GET", ts.URL+"/api/lists", "", "")
+	if got := body(t, resp); !strings.Contains(got, `"unchecked":0`) || !strings.Contains(got, `"total":1`) {
+		t.Fatalf("index: %s", got)
+	}
+
+	resp = send(t, c, "DELETE", base+"/items/"+itemA, "", "")
+	body(t, resp)
+	resp = send(t, c, "DELETE", base, "", "")
+	body(t, resp)
+	if resp.StatusCode != http.StatusNoContent {
+		t.Fatalf("delete list: got %d", resp.StatusCode)
+	}
+	resp = send(t, c, "GET", base, "", "")
+	body(t, resp)
+	if resp.StatusCode != http.StatusNotFound {
+		t.Fatalf("after delete: got %d", resp.StatusCode)
+	}
+}
+
+func TestAPIOtherUserGetsNotFound(t *testing.T) {
+	ts, mail := newServer(t)
+	ana := signInClient(t, ts.URL, mail, "ana@example.com")
+	bo := signInClient(t, ts.URL, mail, "bo@example.com")
+	base := ts.URL + "/api/lists/" + listA
+	body(t, send(t, ana, "PUT", base, "application/json", `{"name":"Ana's","create":true}`))
+	for _, m := range []string{"GET", "PUT", "DELETE"} {
+		resp := send(t, bo, m, base, "application/json", `{"name":"x","create":true}`)
+		body(t, resp)
+		if resp.StatusCode != http.StatusNotFound {
+			t.Errorf("%s: got %d, want 404", m, resp.StatusCode)
+		}
+	}
+}
+
+func TestAPIRejectsBadInput(t *testing.T) {
+	ts, mail := newServer(t)
+	c := signInClient(t, ts.URL, mail, "ana@example.com")
+	base := ts.URL + "/api/lists/" + listA
+	cases := []struct {
+		name, ctype, payload string
+		want                 int
+	}{
+		{"not JSON content type", "text/plain", `{"name":"x"}`, http.StatusUnsupportedMediaType},
+		{"unknown field", "application/json", `{"name":"x","owner":2}`, http.StatusBadRequest},
+		{"malformed", "application/json", `{"name":`, http.StatusBadRequest},
+		{"two objects", "application/json", `{"name":"x"}{"name":"y"}`, http.StatusBadRequest},
+	}
+	for _, tc := range cases {
+		resp := send(t, c, "PUT", base, tc.ctype, tc.payload)
+		body(t, resp)
+		if resp.StatusCode != tc.want {
+			t.Errorf("%s: got %d, want %d", tc.name, resp.StatusCode, tc.want)
+		}
+	}
+}
+
+func TestListPageRequiresSession(t *testing.T) {
+	ts, _ := newServer(t)
+	c := noRedirect(&http.Client{})
+	resp, _ := c.Get(ts.URL + "/lists/" + listA)
+	body(t, resp)
+	if resp.StatusCode != http.StatusSeeOther {
+		t.Fatalf("got %d, want 303", resp.StatusCode)
+	}
+}
+
+func TestListPageRejectsBadID(t *testing.T) {
+	ts, mail := newServer(t)
+	c := signInClient(t, ts.URL, mail, "ana@example.com")
+	resp, _ := c.Get(ts.URL + "/lists/..%2F..%2Fapi%2Flists")
+	body(t, resp)
+	if resp.StatusCode != http.StatusNotFound {
+		t.Fatalf("got %d, want 404", resp.StatusCode)
+	}
+}
