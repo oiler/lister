@@ -86,3 +86,18 @@ Every endpoint needs a session and acts only on lists the user owns. Another use
 Record the result under "Results".
 
 ## Results
+
+### Human test, 2026-11-26
+
+- **Run by:** oiler
+- **Result:** steps 1 to 9 pass, run in Chrome and Safari on one Mac, with Chrome's offline mode in place of airplane mode. Step 10 needs an Android phone and is still open, because the Mac's firewall blocks the phone.
+- **Found:** the owner prefers checked items to stay where they are, instead of moving to the "Checked" section.
+- **Changed:** nothing yet. The preference is in `BACKLOG.md`.
+
+### Machine-led tests, 2026-11-26
+
+- **Run by:** Claude
+- **Result:** pass. `go vet`, `go test`, 25 `node --test` sync tests, and `tsc` are clean. 45 mutations turned their named test red, and the two that survived were shown harmless.
+- **Found:** an agent review over five rounds found two high-severity sync bugs and several medium ones, all fixed before the commit.
+- **Changed:** the fixes are in `8c7d637` and `3d13c5f`.
+
