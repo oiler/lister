@@ -17,10 +17,12 @@ import (
 )
 
 const (
-	RequestTTL       = 15 * time.Minute
-	SessionTTL       = 30 * 24 * time.Hour
-	MaxCodeAttempts  = 5
-	MaxEmailRequests = 5 // per RequestTTL window
+	RequestTTL           = 15 * time.Minute
+	SessionTTL           = 30 * 24 * time.Hour
+	MaxCodeAttempts      = 5  // per sign-in request
+	MaxEmailRequests     = 5  // per address per RequestTTL
+	MaxFailedCodesPerDay = 10 // per address, across requests; links still work after
+	recordTTL            = 24 * time.Hour
 )
 
 var (
@@ -29,6 +31,11 @@ var (
 	ErrInvalid     = errors.New("auth: invalid or expired")
 	ErrBadEmail    = errors.New("auth: not a valid email address")
 	ErrRateLimited = errors.New("auth: too many requests")
+	// ErrCodesLocked means the address hit MaxFailedCodesPerDay. Links still work.
+	ErrCodesLocked = errors.New("auth: codes paused for this address")
+
+	// errWrongCode tells inTx to commit, because the attempt count must persist.
+	errWrongCode = errors.New("auth: wrong code")
 )
 
 // Mailer sends one plain-text email.
@@ -41,6 +48,9 @@ type User struct {
 	Email string
 }
 
+// Service runs sign-in against DB. Methods that check and then write do both
+// in one transaction. The store allows one connection, so a transaction also
+// serializes those methods against each other.
 type Service struct {
 	DB      *sql.DB
 	Mailer  Mailer
@@ -76,22 +86,6 @@ func (s *Service) RequestSignIn(ctx context.Context, email string) (string, erro
 	if err != nil {
 		return "", err
 	}
-	now := s.now()
-
-	if _, err := s.DB.ExecContext(ctx,
-		`DELETE FROM login_requests WHERE expires_at <= ?`, now.Add(-RequestTTL).Unix()); err != nil {
-		return "", err
-	}
-	var recent int
-	if err := s.DB.QueryRowContext(ctx,
-		`SELECT count(*) FROM login_requests WHERE email = ? AND created_at > ?`,
-		email, now.Add(-RequestTTL).Unix()).Scan(&recent); err != nil {
-		return "", err
-	}
-	if recent >= MaxEmailRequests {
-		return "", ErrRateLimited
-	}
-
 	id, err := randomToken()
 	if err != nil {
 		return "", err
@@ -104,10 +98,29 @@ func (s *Service) RequestSignIn(ctx context.Context, email string) (string, erro
 	if err != nil {
 		return "", err
 	}
-	if _, err := s.DB.ExecContext(ctx,
-		`INSERT INTO login_requests (id, email, link_hash, code_hash, created_at, expires_at)
-		 VALUES (?, ?, ?, ?, ?, ?)`,
-		id, email, hash(link), hash(code), now.Unix(), now.Add(RequestTTL).Unix()); err != nil {
+
+	now := s.now()
+	err = s.inTx(ctx, func(tx *sql.Tx) error {
+		if _, err := tx.ExecContext(ctx,
+			`DELETE FROM login_requests WHERE created_at <= ?`, now.Add(-recordTTL).Unix()); err != nil {
+			return err
+		}
+		var recent int
+		if err := tx.QueryRowContext(ctx,
+			`SELECT count(*) FROM login_requests WHERE email = ? AND created_at > ?`,
+			email, now.Add(-RequestTTL).Unix()).Scan(&recent); err != nil {
+			return err
+		}
+		if recent >= MaxEmailRequests {
+			return ErrRateLimited
+		}
+		_, err := tx.ExecContext(ctx,
+			`INSERT INTO login_requests (id, email, link_hash, code_hash, created_at, expires_at)
+			 VALUES (?, ?, ?, ?, ?, ?)`,
+			id, email, hash(link), hash(code), now.Unix(), now.Add(RequestTTL).Unix())
+		return err
+	})
+	if err != nil {
 		return "", err
 	}
 
@@ -119,57 +132,102 @@ func (s *Service) RequestSignIn(ctx context.Context, email string) (string, erro
 	return id, nil
 }
 
-// VerifyCode checks code against the request and, if it matches, uses up the
-// request and returns a new session token.
-func (s *Service) VerifyCode(ctx context.Context, requestID, code string) (string, error) {
-	var codeHash []byte
+// RequestEmail returns the address of an open sign-in request.
+func (s *Service) RequestEmail(ctx context.Context, requestID string) (string, error) {
+	return s.openRequestEmail(ctx, `id = ?`, requestID)
+}
+
+// LinkEmail returns the address a link token signs in, without using it up.
+func (s *Service) LinkEmail(ctx context.Context, token string) (string, error) {
+	return s.openRequestEmail(ctx, `link_hash = ?`, hash(token))
+}
+
+func (s *Service) openRequestEmail(ctx context.Context, where string, arg any) (string, error) {
 	var email string
 	err := s.DB.QueryRowContext(ctx,
-		`SELECT code_hash, email FROM login_requests WHERE id = ?`, requestID).Scan(&codeHash, &email)
+		`SELECT email FROM login_requests WHERE `+where+` AND used_at IS NULL AND expires_at > ?`,
+		arg, s.now().Unix()).Scan(&email)
 	if errors.Is(err, sql.ErrNoRows) {
 		return "", ErrInvalid
 	}
-	if err != nil {
-		return "", err
-	}
-	// consume checks expiry and prior use. Count the attempt before comparing,
-	// so parallel guesses can't exceed the limit.
-	res, err := s.DB.ExecContext(ctx,
-		`UPDATE login_requests SET attempts = attempts + 1 WHERE id = ? AND attempts < ?`,
-		requestID, MaxCodeAttempts)
-	if err != nil {
-		return "", err
-	}
-	if n, _ := res.RowsAffected(); n != 1 {
+	return email, err
+}
+
+// VerifyCode checks code against the request and, if it matches, uses up the
+// request and returns a new session token.
+func (s *Service) VerifyCode(ctx context.Context, requestID, code string) (string, error) {
+	var token string
+	err := s.inTx(ctx, func(tx *sql.Tx) error {
+		var codeHash []byte
+		var email string
+		err := tx.QueryRowContext(ctx,
+			`SELECT code_hash, email FROM login_requests WHERE id = ?`, requestID).Scan(&codeHash, &email)
+		if errors.Is(err, sql.ErrNoRows) {
+			return ErrInvalid
+		}
+		if err != nil {
+			return err
+		}
+		// Count failed attempts across the address's requests for the last
+		// day, so starting new requests doesn't give an attacker fresh guesses.
+		var failed int
+		if err := tx.QueryRowContext(ctx,
+			`SELECT coalesce(sum(attempts), 0) FROM login_requests WHERE email = ? AND created_at > ?`,
+			email, s.now().Add(-recordTTL).Unix()).Scan(&failed); err != nil {
+			return err
+		}
+		if failed >= MaxFailedCodesPerDay {
+			return ErrCodesLocked
+		}
+		if subtle.ConstantTimeCompare(hash(strings.TrimSpace(code)), codeHash) != 1 {
+			if _, err := tx.ExecContext(ctx,
+				`UPDATE login_requests SET attempts = attempts + 1 WHERE id = ?`, requestID); err != nil {
+				return err
+			}
+			return errWrongCode
+		}
+		var attempts int
+		if err := tx.QueryRowContext(ctx,
+			`SELECT attempts FROM login_requests WHERE id = ?`, requestID).Scan(&attempts); err != nil {
+			return err
+		}
+		if attempts >= MaxCodeAttempts {
+			return ErrInvalid
+		}
+		token, err = s.consume(ctx, tx, `id = ?`, requestID, email)
+		return err
+	})
+	if errors.Is(err, errWrongCode) {
 		return "", ErrInvalid
 	}
-	if subtle.ConstantTimeCompare(hash(strings.TrimSpace(code)), codeHash) != 1 {
-		return "", ErrInvalid
-	}
-	return s.consume(ctx, `id = ?`, requestID, email)
+	return token, err
 }
 
 // VerifyLink checks a link token and, if it's valid, uses up its request and
 // returns a new session token.
 func (s *Service) VerifyLink(ctx context.Context, token string) (string, error) {
-	var email string
-	err := s.DB.QueryRowContext(ctx,
-		`SELECT email FROM login_requests WHERE link_hash = ?`, hash(token)).Scan(&email)
-	if errors.Is(err, sql.ErrNoRows) {
-		return "", ErrInvalid
-	}
-	if err != nil {
-		return "", err
-	}
-	return s.consume(ctx, `link_hash = ?`, hash(token), email)
+	var session string
+	err := s.inTx(ctx, func(tx *sql.Tx) error {
+		var email string
+		err := tx.QueryRowContext(ctx,
+			`SELECT email FROM login_requests WHERE link_hash = ?`, hash(token)).Scan(&email)
+		if errors.Is(err, sql.ErrNoRows) {
+			return ErrInvalid
+		}
+		if err != nil {
+			return err
+		}
+		session, err = s.consume(ctx, tx, `link_hash = ?`, hash(token), email)
+		return err
+	})
+	return session, err
 }
 
 // consume marks the matching request used, only if it's still unused and
-// unexpired, then signs the user in. The conditional update makes the request
-// single-use even when two verifications race.
-func (s *Service) consume(ctx context.Context, where string, arg any, email string) (string, error) {
+// unexpired, then signs the user in.
+func (s *Service) consume(ctx context.Context, tx *sql.Tx, where string, arg any, email string) (string, error) {
 	now := s.now().Unix()
-	res, err := s.DB.ExecContext(ctx,
+	res, err := tx.ExecContext(ctx,
 		`UPDATE login_requests SET used_at = ? WHERE `+where+` AND used_at IS NULL AND expires_at > ?`,
 		now, arg, now)
 	if err != nil {
@@ -178,25 +236,46 @@ func (s *Service) consume(ctx context.Context, where string, arg any, email stri
 	if n, _ := res.RowsAffected(); n != 1 {
 		return "", ErrInvalid
 	}
-	if _, err := s.DB.ExecContext(ctx,
+	if _, err := tx.ExecContext(ctx,
 		`INSERT INTO users (email, created_at) VALUES (?, ?) ON CONFLICT (email) DO NOTHING`,
 		email, now); err != nil {
 		return "", err
 	}
 	var userID int64
-	if err := s.DB.QueryRowContext(ctx, `SELECT id FROM users WHERE email = ?`, email).Scan(&userID); err != nil {
+	if err := tx.QueryRowContext(ctx, `SELECT id FROM users WHERE email = ?`, email).Scan(&userID); err != nil {
+		return "", err
+	}
+	if _, err := tx.ExecContext(ctx, `DELETE FROM sessions WHERE expires_at <= ?`, now); err != nil {
 		return "", err
 	}
 	token, err := randomToken()
 	if err != nil {
 		return "", err
 	}
-	if _, err := s.DB.ExecContext(ctx,
+	if _, err := tx.ExecContext(ctx,
 		`INSERT INTO sessions (token_hash, user_id, created_at, expires_at) VALUES (?, ?, ?, ?)`,
 		hash(token), userID, now, s.now().Add(SessionTTL).Unix()); err != nil {
 		return "", err
 	}
 	return token, nil
+}
+
+// inTx runs fn in a transaction. It commits when fn succeeds or returns
+// errWrongCode, and rolls back otherwise.
+func (s *Service) inTx(ctx context.Context, fn func(*sql.Tx) error) error {
+	tx, err := s.DB.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	ferr := fn(tx)
+	if ferr != nil && !errors.Is(ferr, errWrongCode) {
+		tx.Rollback()
+		return ferr
+	}
+	if err := tx.Commit(); err != nil {
+		return err
+	}
+	return ferr
 }
 
 // SessionUser returns the user for a session token.

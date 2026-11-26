@@ -5,15 +5,21 @@ import (
 	"errors"
 	"path/filepath"
 	"regexp"
+	"sync"
 	"testing"
 	"time"
 
 	"lister/internal/store"
 )
 
-type captureMailer struct{ last string }
+type captureMailer struct {
+	mu   sync.Mutex
+	last string
+}
 
 func (m *captureMailer) Send(_ context.Context, _, _, body string) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
 	m.last = body
 	return nil
 }
@@ -158,5 +164,60 @@ func TestNormalizeEmailRejects(t *testing.T) {
 		if _, err := NormalizeEmail(in); !errors.Is(err, ErrBadEmail) {
 			t.Errorf("%q: got %v, want ErrBadEmail", in, err)
 		}
+	}
+}
+
+func TestEmailRateLimitHoldsUnderConcurrency(t *testing.T) {
+	f := newFixture(t)
+	var mu sync.Mutex
+	ok := 0
+	var wg sync.WaitGroup
+	for range 30 {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			if _, err := f.svc.RequestSignIn(context.Background(), "a@example.com"); err == nil {
+				mu.Lock()
+				ok++
+				mu.Unlock()
+			}
+		}()
+	}
+	wg.Wait()
+	if ok > MaxEmailRequests {
+		t.Fatalf("%d requests succeeded, limit is %d", ok, MaxEmailRequests)
+	}
+}
+
+func TestFailedCodesCappedPerEmail(t *testing.T) {
+	f := newFixture(t)
+	for failed := 0; failed < MaxFailedCodesPerDay; {
+		id, code, _ := f.request(t, "a@example.com")
+		for range MaxCodeAttempts - 1 {
+			if failed == MaxFailedCodesPerDay {
+				break
+			}
+			f.svc.VerifyCode(context.Background(), id, wrongCode(code))
+			failed++
+		}
+		f.now = f.now.Add(RequestTTL) // stay under the request limit
+	}
+	id, code, link := f.request(t, "a@example.com")
+	if _, err := f.svc.VerifyCode(context.Background(), id, code); !errors.Is(err, ErrCodesLocked) {
+		t.Fatalf("code after cap: got %v, want ErrCodesLocked", err)
+	}
+	if _, err := f.svc.VerifyLink(context.Background(), link); err != nil {
+		t.Fatalf("link after cap: got %v, want success", err)
+	}
+}
+
+func TestLinkEmail(t *testing.T) {
+	f := newFixture(t)
+	_, _, link := f.request(t, "ana@example.com")
+	if got, err := f.svc.LinkEmail(context.Background(), link); err != nil || got != "ana@example.com" {
+		t.Fatalf("got %q, %v", got, err)
+	}
+	if _, err := f.svc.LinkEmail(context.Background(), "bogus"); !errors.Is(err, ErrInvalid) {
+		t.Fatalf("bogus token: got %v", err)
 	}
 }

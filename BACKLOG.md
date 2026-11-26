@@ -11,3 +11,6 @@ Everything not promised yet.
 - **Markdown import:** create a list from a Markdown checklist.
 - **App store wrapper:** wrap the browser app for app stores, if browser installation proves too limited.
 - **Offline use:** edit lists without a connection, and sync when it returns.
+- **Per-IP limits for M6:** take the client IP from a trusted proxy header, and replace the fixed window with a sliding window or token bucket. Phone carriers share one IP among many users, so the per-IP limits need checking against real traffic.
+- **Site-wide brake on wrong codes:** an attacker with many IPs can spread code guesses across many addresses. Consider a global limit on failed codes, or longer codes per D95.
+- **Expired code message:** when a code request has expired, show "That code expired" on the sign-in page instead of a blank form.

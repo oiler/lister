@@ -31,6 +31,11 @@ var (
 
 func newServer(t *testing.T) (*httptest.Server, *captureMailer) {
 	t.Helper()
+	return newServerMode(t, true)
+}
+
+func newServerMode(t *testing.T, dev bool) (*httptest.Server, *captureMailer) {
+	t.Helper()
 	db, err := store.Open(filepath.Join(t.TempDir(), "test.db"))
 	if err != nil {
 		t.Fatal(err)
@@ -39,7 +44,7 @@ func newServer(t *testing.T) (*httptest.Server, *captureMailer) {
 	mail := &captureMailer{}
 	srv := &Server{
 		Auth: &auth.Service{DB: db, Mailer: mail, BaseURL: "http://test"},
-		Dev:  true,
+		Dev:  dev,
 		Log:  slog.New(slog.NewTextHandler(io.Discard, nil)),
 	}
 	ts := httptest.NewServer(srv.Handler())
@@ -156,5 +161,115 @@ func TestSecurityHeaders(t *testing.T) {
 		if resp.Header.Get(h) == "" {
 			t.Errorf("missing %s", h)
 		}
+	}
+}
+
+func noRedirect(c *http.Client) *http.Client {
+	c.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+	return c
+}
+
+func TestCodeFormSurvivesReload(t *testing.T) {
+	ts, _ := newServer(t)
+	c := noRedirect(newClient(t))
+	resp, _ := c.PostForm(ts.URL+"/signin", url.Values{"email": {"ana@example.com"}})
+	body(t, resp)
+	if resp.StatusCode != http.StatusSeeOther || resp.Header.Get("Location") != "/signin/code" {
+		t.Fatalf("got %d to %q, want 303 to /signin/code", resp.StatusCode, resp.Header.Get("Location"))
+	}
+	for range 2 { // a reload shows the same form
+		resp, _ = c.Get(ts.URL + "/signin/code")
+		if got := body(t, resp); !strings.Contains(got, "ana@example.com") {
+			t.Fatalf("code page: %s", got)
+		}
+	}
+}
+
+func TestLinkPageNamesAccount(t *testing.T) {
+	ts, mail := newServer(t)
+	resp, _ := http.PostForm(ts.URL+"/signin", url.Values{"email": {"ana@example.com"}})
+	body(t, resp)
+	link := linkRe.FindStringSubmatch(mail.last)[1]
+	resp, _ = http.Get(ts.URL + "/signin/link?t=" + link)
+	if got := body(t, resp); !strings.Contains(got, "Sign in as ana@example.com") {
+		t.Fatalf("link page: %s", got)
+	}
+	resp, _ = http.Get(ts.URL + "/signin/link?t=bogus")
+	if got := body(t, resp); strings.Contains(got, `name="t"`) {
+		t.Fatalf("bogus link shows a sign-in button: %s", got)
+	}
+}
+
+func TestCodeIPRateLimit(t *testing.T) {
+	ts, _ := newServer(t)
+	c := noRedirect(&http.Client{})
+	var last string
+	for range MaxIPCodeAttempts + 1 {
+		req, _ := http.NewRequest("POST", ts.URL+"/signin/code", strings.NewReader("code=000000"))
+		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		req.AddCookie(&http.Cookie{Name: "lister_pending", Value: "x"})
+		resp, _ := c.Do(req)
+		body(t, resp)
+		last = resp.Header.Get("Location")
+	}
+	if last != "/signin/code?e=limit" {
+		t.Fatalf("got redirect to %q, want the limit message", last)
+	}
+}
+
+func TestNewSignInRevokesOldSession(t *testing.T) {
+	ts, mail := newServer(t)
+	c := newClient(t)
+	signIn := func() {
+		resp, _ := c.PostForm(ts.URL+"/signin", url.Values{"email": {"ana@example.com"}})
+		body(t, resp)
+		resp, _ = c.PostForm(ts.URL+"/signin/code", url.Values{"code": {codeRe.FindStringSubmatch(mail.last)[1]}})
+		body(t, resp)
+	}
+	signIn()
+	u, _ := url.Parse(ts.URL)
+	old := c.Jar.Cookies(u)
+	signIn()
+
+	stale := newClient(t)
+	stale.Jar.SetCookies(u, old)
+	resp, _ := stale.Get(ts.URL + "/")
+	if got := body(t, resp); !strings.Contains(got, "Sign in to lister") {
+		t.Fatalf("old session still works: %s", got)
+	}
+}
+
+func TestHostPrefixedCookiesOutsideDev(t *testing.T) {
+	ts, _ := newServerMode(t, false)
+	resp, _ := noRedirect(&http.Client{}).PostForm(ts.URL+"/signin", url.Values{"email": {"ana@example.com"}})
+	body(t, resp)
+	if sc := resp.Header.Get("Set-Cookie"); !strings.HasPrefix(sc, "__Host-lister_pending=") || !strings.Contains(sc, "Secure") {
+		t.Fatalf("Set-Cookie: %s", sc)
+	}
+}
+
+func TestRequestBodyLimit(t *testing.T) {
+	ts, _ := newServer(t)
+	form := "email=ana%40example.com&pad=" + strings.Repeat("x", 10<<10)
+	resp, _ := http.Post(ts.URL+"/signin", "application/x-www-form-urlencoded", strings.NewReader(form))
+	body(t, resp)
+	if resp.StatusCode == http.StatusOK || resp.StatusCode == http.StatusSeeOther {
+		t.Fatalf("got %d for a 10 KB body", resp.StatusCode)
+	}
+}
+
+func TestWrongCodeRedirectsToForm(t *testing.T) {
+	ts, _ := newServer(t)
+	c := noRedirect(newClient(t))
+	resp, _ := c.PostForm(ts.URL+"/signin", url.Values{"email": {"ana@example.com"}})
+	body(t, resp)
+	resp, _ = c.PostForm(ts.URL+"/signin/code", url.Values{"code": {"abc"}})
+	body(t, resp)
+	if resp.StatusCode != http.StatusSeeOther {
+		t.Fatalf("got %d, want 303", resp.StatusCode)
+	}
+	resp, _ = c.Get(ts.URL + resp.Header.Get("Location"))
+	if got := body(t, resp); !strings.Contains(got, "That code didn") {
+		t.Fatalf("code page after wrong code: %s", got)
 	}
 }

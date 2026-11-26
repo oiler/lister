@@ -20,9 +20,11 @@ var files embed.FS
 var pages = template.Must(template.ParseFS(files, "templates/*.html"))
 
 const (
-	sessionCookie = "lister_session"
-	pendingCookie = "lister_pending"
-	MaxIPRequests = 20 // sign-in requests per IP per auth.RequestTTL window
+	sessionCookie     = "lister_session"
+	pendingCookie     = "lister_pending"
+	MaxIPRequests     = 20 // sign-in requests per IP per auth.RequestTTL window
+	MaxIPCodeAttempts = 10 // code attempts per IP per auth.RequestTTL window
+	maxBodyBytes      = 4 << 10
 )
 
 type Server struct {
@@ -30,7 +32,8 @@ type Server struct {
 	Dev  bool // turns off the Secure cookie flag and HSTS for http://localhost
 	Log  *slog.Logger
 
-	ipLimit fixedWindow
+	ipLimit   fixedWindow
+	codeLimit fixedWindow
 }
 
 // Handler returns the server's routes wrapped in security middleware.
@@ -40,6 +43,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /{$}", s.home)
 	mux.HandleFunc("GET /signin", s.signinForm)
 	mux.HandleFunc("POST /signin", s.signin)
+	mux.HandleFunc("GET /signin/code", s.codeForm)
 	mux.HandleFunc("POST /signin/code", s.signinCode)
 	mux.HandleFunc("GET /signin/link", s.linkConfirm)
 	mux.HandleFunc("POST /signin/link", s.signinLink)
@@ -59,6 +63,7 @@ func (s *Server) headers(next http.Handler) http.Handler {
 		if !s.Dev {
 			h.Set("Strict-Transport-Security", "max-age=63072000; includeSubDomains")
 		}
+		r.Body = http.MaxBytesReader(w, r.Body, maxBodyBytes)
 		next.ServeHTTP(w, r)
 	})
 }
@@ -81,6 +86,10 @@ func (s *Server) signin(w http.ResponseWriter, r *http.Request) {
 		s.render(w, http.StatusTooManyRequests, "signin.html", map[string]any{"Error": "Too many sign-in requests. Try again in 15 minutes."})
 		return
 	}
+	if err := r.ParseForm(); err != nil {
+		http.Error(w, "Request too large.", http.StatusRequestEntityTooLarge)
+		return
+	}
 	email := r.PostFormValue("email")
 	id, err := s.Auth.RequestSignIn(r.Context(), email)
 	switch {
@@ -95,18 +104,55 @@ func (s *Server) signin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.setCookie(w, pendingCookie, id, auth.RequestTTL)
-	s.render(w, http.StatusOK, "code.html", map[string]any{"Email": email})
+	// Redirect so a phone that reloads the tab shows the code form again
+	// instead of resubmitting the email and sending a second code.
+	http.Redirect(w, r, "/signin/code", http.StatusSeeOther)
+}
+
+func (s *Server) codeForm(w http.ResponseWriter, r *http.Request) {
+	c, err := r.Cookie(s.name(pendingCookie))
+	if err != nil {
+		http.Redirect(w, r, "/signin", http.StatusSeeOther)
+		return
+	}
+	email, err := s.Auth.RequestEmail(r.Context(), c.Value)
+	if errors.Is(err, auth.ErrInvalid) {
+		http.Redirect(w, r, "/signin", http.StatusSeeOther)
+		return
+	}
+	if err != nil {
+		s.fail(w, err)
+		return
+	}
+	// The error comes from a fixed list, never from the query string itself.
+	s.render(w, http.StatusOK, "code.html", map[string]any{"Email": email, "Error": codeErrors[r.URL.Query().Get("e")]})
+}
+
+var codeErrors = map[string]string{
+	"wrong":  "That code didn't work. Check it, or request a new one.",
+	"locked": "Codes are paused for this address after too many wrong tries. Use the link in the email instead.",
+	"limit":  "Too many attempts. Try again in 15 minutes, or use the link in the email.",
 }
 
 func (s *Server) signinCode(w http.ResponseWriter, r *http.Request) {
-	c, err := r.Cookie(pendingCookie)
+	if !s.codeLimit.allow(clientIP(r), MaxIPCodeAttempts, auth.RequestTTL) {
+		http.Redirect(w, r, "/signin/code?e=limit", http.StatusSeeOther)
+		return
+	}
+	c, err := r.Cookie(s.name(pendingCookie))
 	if err != nil {
 		http.Redirect(w, r, "/signin", http.StatusSeeOther)
 		return
 	}
 	token, err := s.Auth.VerifyCode(r.Context(), c.Value, r.PostFormValue("code"))
+	// Redirect on failure too, so a reload doesn't resubmit a wrong code and
+	// use up the address's daily allowance.
+	if errors.Is(err, auth.ErrCodesLocked) {
+		http.Redirect(w, r, "/signin/code?e=locked", http.StatusSeeOther)
+		return
+	}
 	if errors.Is(err, auth.ErrInvalid) {
-		s.render(w, http.StatusUnauthorized, "code.html", map[string]any{"Error": "That code didn't work. Check it, or request a new one."})
+		http.Redirect(w, r, "/signin/code?e=wrong", http.StatusSeeOther)
 		return
 	}
 	if err != nil {
@@ -118,8 +164,20 @@ func (s *Server) signinCode(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) linkConfirm(w http.ResponseWriter, r *http.Request) {
 	// A GET only shows a button. Email scanners open links, so using the
-	// token here would sign them in instead of the user.
-	s.render(w, http.StatusOK, "link.html", map[string]any{"Token": r.URL.Query().Get("t")})
+	// token here would sign them in instead of the user. Naming the account
+	// in full lets a user notice a link someone sent to sign them in to the
+	// sender's account; anyone holding the token could sign in anyway.
+	token := r.URL.Query().Get("t")
+	email, err := s.Auth.LinkEmail(r.Context(), token)
+	if errors.Is(err, auth.ErrInvalid) {
+		s.render(w, http.StatusNotFound, "signin.html", map[string]any{"Error": "That sign-in link has expired or was already used. Request a new one."})
+		return
+	}
+	if err != nil {
+		s.fail(w, err)
+		return
+	}
+	s.render(w, http.StatusOK, "link.html", map[string]any{"Token": token, "Account": email})
 }
 
 func (s *Server) signinLink(w http.ResponseWriter, r *http.Request) {
@@ -136,7 +194,7 @@ func (s *Server) signinLink(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) signout(w http.ResponseWriter, r *http.Request) {
-	if c, err := r.Cookie(sessionCookie); err == nil {
+	if c, err := r.Cookie(s.name(sessionCookie)); err == nil {
 		if err := s.Auth.SignOut(r.Context(), c.Value); err != nil {
 			s.fail(w, err)
 			return
@@ -147,18 +205,35 @@ func (s *Server) signout(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) startSession(w http.ResponseWriter, r *http.Request, token string) {
+	// The new session already exists, so a failed revoke is logged rather
+	// than leaving the user signed out with an orphaned session.
+	if c, err := r.Cookie(s.name(sessionCookie)); err == nil {
+		if err := s.Auth.SignOut(r.Context(), c.Value); err != nil {
+			s.Log.Error("revoke previous session", "err", err)
+		}
+	}
 	s.setCookie(w, pendingCookie, "", -1)
 	s.setCookie(w, sessionCookie, token, auth.SessionTTL)
 	http.Redirect(w, r, "/", http.StatusSeeOther)
 }
 
 func (s *Server) currentUser(r *http.Request) (auth.User, bool) {
-	c, err := r.Cookie(sessionCookie)
+	c, err := r.Cookie(s.name(sessionCookie))
 	if err != nil {
 		return auth.User{}, false
 	}
 	u, err := s.Auth.SessionUser(r.Context(), c.Value)
 	return u, err == nil
+}
+
+// name adds the __Host- prefix outside dev mode, so the browser rejects the
+// cookie unless it's Secure, host-only, and Path=/. Dev mode runs on plain
+// http, where the prefix can't be used.
+func (s *Server) name(base string) string {
+	if s.Dev {
+		return base
+	}
+	return "__Host-" + base
 }
 
 // setCookie sets a cookie; a negative maxAge deletes it.
@@ -168,7 +243,7 @@ func (s *Server) setCookie(w http.ResponseWriter, name, value string, maxAge tim
 		age = -1
 	}
 	http.SetCookie(w, &http.Cookie{
-		Name:     name,
+		Name:     s.name(name),
 		Value:    value,
 		Path:     "/",
 		MaxAge:   age,

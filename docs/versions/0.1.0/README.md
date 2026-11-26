@@ -19,19 +19,23 @@ Milestone M1. A user signs in with an email link or a one-time code, and signs o
 
 1. The user submits an email address on `/signin`.
 2. The service creates a sign-in request and sends one email that holds a link and a six-digit code. Both expire after 15 minutes, and using either one uses up the request.
-3. The browser shows a code form. An HttpOnly cookie holds the request's ID, so the code works only in the browser that asked for it.
-4. The link works on any device. `GET /signin/link` shows a confirm button that posts the token, because email scanners open links and would otherwise use up the token.
-5. A correct code or link creates a session and sets the session cookie.
+3. The browser redirects to `GET /signin/code`, which shows the code form. An HttpOnly cookie holds the request's ID, so the code works only in the browser that asked for it. The redirect lets a phone reload the tab without sending a second code.
+4. The link works on any device. `GET /signin/link` names the account it signs in to and shows a confirm button that posts the token, because email scanners open links and would otherwise use up the token.
+5. A wrong code redirects back to the code form with a message, so a reload doesn't resubmit it. A correct code or link creates a session, revokes the browser's previous session, and sets the session cookie.
 6. `POST /signout` deletes the session and clears the cookie.
 
 ### Security
 
 - **Secrets at rest:** the link token, the code, and the session token are stored as SHA-256 hashes, never in plain text.
 - **Randomness:** tokens are 32 random bytes from `crypto/rand`. Codes are uniform over 000000 to 999999.
-- **Guessing:** a request allows five code attempts. An email address allows five requests per 15 minutes, and an IP address allows 20.
-- **Single use:** an update that succeeds only while the request is unused consumes it, so two requests racing can't both sign in.
+- **Guessing:**
+    - A request allows five wrong codes.
+    - An email address allows 10 wrong codes per day across all its requests. After that, the code page says to use the link. D95 asks whether to keep this cap.
+    - An email address allows five requests per 15 minutes. An IP address allows 20 requests and 10 code attempts per 15 minutes.
+- **Single use and limits under load:** each request and verification runs in one transaction on SQLite's single connection, so parallel requests can't exceed a limit or use a request twice.
 - **No account discovery:** every valid email address gets the same response. The first successful sign-in creates the account.
-- **Cookies:** `HttpOnly`, `SameSite=Lax`, and `Secure` outside dev mode. Sessions last 30 days.
+- **Cookies:** `HttpOnly` and `SameSite=Lax`. Outside dev mode, they're also `Secure` and use the `__Host-` prefix. Sessions last 30 days.
+- **Request size:** bodies over 4 KB are rejected.
 - **Cross-site requests:** Go's `http.CrossOriginProtection` rejects cross-origin POSTs.
 - **Headers:** a strict Content Security Policy, `frame-ancestors 'none'`, `nosniff`, and `Referrer-Policy: no-referrer` so the link token doesn't leak. HSTS outside dev mode.
 - **Email:** dev mode writes emails to the log. Outside dev mode, the service refuses to start until M6 adds a real mail provider.

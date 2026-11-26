@@ -1,7 +1,8 @@
 {{template "top" "Sign in"}}
 <h1>Sign in to lister</h1>
+<p>This link signs you in as {{.Account}}. If that isn't your account, close this page.</p>
 <form method="post" action="/signin/link">
   <input type="hidden" name="t" value="{{.Token}}">
-  <button type="submit">Sign in</button>
+  <button type="submit">Sign in as {{.Account}}</button>
 </form>
 {{template "bottom"}}
