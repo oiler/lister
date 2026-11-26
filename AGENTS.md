@@ -18,7 +18,9 @@
 
 ## Commands
 
-M1 adds the commands to build, test, and run the service, and to type-check the browser app with `tsc --checkJs --noEmit`.
+- Run the service in dev mode: `LISTER_DEV=1 go run ./cmd/lister`
+- Test: `go vet ./... && go test ./...`
+- Type-check the browser app, once it has JavaScript: `npx tsc --checkJs --noEmit`
 
 ## Project rules
 

@@ -6,3 +6,8 @@ CLAUDE.local.md
 .claude/settings.local.json
 docs/versions/*/reviews/**/.lock
 tmp/
+
+# Local database
+*.db
+*.db-shm
+*.db-wal
