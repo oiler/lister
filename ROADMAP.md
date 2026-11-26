@@ -18,7 +18,7 @@ Planned work, in order. When a milestone finishes, it moves to `docs/history.md`
     - Every edit appears at once and saves without a save action.
     - The owner's edits reach the owner's other devices within seconds.
 - **Sharing**
-    - The owner shares a list by email address. Whether a list goes to one person or several is pending D92.
+    - The owner shares a list with one or more people by email address.
     - A shared user signs in with the same email flow, opens the list in a browser, and checks items off. Shared users can't add, edit, or remove items in v1.
     - A shared user's check-offs appear for others when the list refreshes.
 - **Owner options, per list**
