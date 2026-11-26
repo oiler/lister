@@ -1,6 +1,6 @@
 # Lister
 
-[One-line description of the project.] [PROJECT.md](PROJECT.md) explains why it exists.
+A lightweight app for making lists and sharing them by email. [PROJECT.md](PROJECT.md) explains why it exists.
 
 ## How to run it
 
