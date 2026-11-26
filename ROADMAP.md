@@ -33,7 +33,6 @@ The owner and one other person each use lister in their phones' browsers for a r
 
 ## Milestones
 
-- **M1: Sign in.** A user signs in with an email link or code and signs out.
 - **M2: Lists and items.** A user creates lists, adds items, and checks them off. Every edit saves and reaches the user's other devices.
 - **M3: Sharing.** An owner shares a list by email, and the other person signs in and checks items off.
 - **M4: Owner options and export.** The two hide-checked-items settings work, and a list exports as Markdown.

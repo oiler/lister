@@ -61,3 +61,25 @@ Milestone M1. A user signs in with an email link or a one-time code, and signs o
 Record the result under "Results".
 
 ## Results
+
+### Human test, 2026-11-26
+
+- **Run by:** oiler
+- **Result:** pass. Sign-in worked. The owner reported the result in one line, so steps 4 to 6 weren't confirmed one by one.
+- **Found:** nothing.
+- **Changed:** nothing.
+
+### Machine-led tests, 2026-11-26
+
+- **Run by:** Claude
+- **Result:** pass. `go vet` and `go test -race` are clean. Every security check has a mutation that turns its named test red.
+- **Found:** an agent review found two medium security issues and a phone usability bug, and later found that a stranger can lock an address out of codes.
+- **Changed:** fixed in `759c39e`. D95 asks whether to keep the daily cap on wrong codes.
+
+## Close-out
+
+- [x] Every file in this folder listed under "This folder", and the human test recorded under "Results"
+- [x] The version added to `CHANGELOG.md`
+- [x] The milestone's row and log entry added to `docs/history.md`
+- [x] The milestone removed from `ROADMAP.md`, so the next milestone is first in its list
+- Release branch, tag, and next-branch steps don't apply: the project works on `master` and doesn't tag releases yet.
