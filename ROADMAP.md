@@ -33,7 +33,6 @@ The owner and one other person each use lister in their phones' browsers for a r
 
 ## Milestones
 
-- **M3: Sharing.** An owner shares a list by email, and the other person signs in and checks items off.
 - **M4: Owner options and export.** The two hide-checked-items settings work, and a list exports as Markdown.
 - **M5: MCP server.** An agent connects through OAuth and works with lists.
 - **M6: Deploy.** Lister runs on the internet with real email delivery, after a security review.

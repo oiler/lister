@@ -73,3 +73,26 @@ Milestone M3. An owner shares a list with one or more people by email address (D
 Record the result under "Results".
 
 ## Results
+
+### Human test, 2026-11-26
+
+- **Run by:** oiler
+- **Result:** pass. The owner confirmed steps 1 to 7 in Chrome and Safari on one Mac.
+- **Found:** nothing.
+- **Changed:** nothing.
+
+### Machine-led tests, 2026-11-26
+
+- **Run by:** Claude
+- **Result:** pass. `go vet`, `go test`, 27 `node --test` sync tests, and `tsc` are clean. Every sharing and invite rule has a mutation that turns its named test red.
+- **Found:** an agent review over three rounds found no access-control holes. It found an invite-spam gap, and a dead end for people who open a list they can't see, plus several low issues.
+- **Changed:** fixed before the commit, in `40dae7c`.
+
+## Close-out
+
+- [x] Every file in this folder listed under "This folder", and the human test recorded under "Results"
+- [x] The version added to `CHANGELOG.md`
+- [x] The milestone's row and log entry added to `docs/history.md`
+- [x] The milestone removed from `ROADMAP.md`, so the next milestone is first in its list
+- Release branch, tag, and next-branch steps don't apply: the project works on `master` and doesn't tag releases yet.
+- Open: D96, whether to send invite emails, is in the Decision Queue. The release sends them.

@@ -8,6 +8,7 @@ Finished milestones, and a dated log of what happened along the way. `ROADMAP.md
 |---|---|---|---|
 | M1: Sign in | 0.1.0 | 2026-11-26 | `docs/versions/0.1.0/` |
 | M2: Lists and items | 0.2.0 | 2026-11-26 | `docs/versions/0.2.0/` |
+| M3: Sharing | 0.3.0 | 2026-11-26 | `docs/versions/0.3.0/` |
 
 ## Log
 
@@ -16,3 +17,4 @@ Finished milestones, and a dated log of what happened along the way. `ROADMAP.md
 - 2026-11-26: M1 finished. An agent review led to a second round of sign-in hardening before release.
 - 2026-11-26: Added `DESIGN.md` for the browser app.
 - 2026-11-26: M2 finished. An agent review over five rounds fixed sync bugs before the commit. The owner chose to keep checked items in place by default. The Android keyboard check (human test step 10) is still open.
+- 2026-11-26: M3 finished. Sharing sends invite emails, pending D96. Email addresses became ASCII-only.

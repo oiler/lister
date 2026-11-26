@@ -4,6 +4,19 @@ What shipped, for someone who uses it. The format is based on [Keep a Changelog]
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-11-26
+
+### Added
+
+- Share a list with up to 20 people by email address. They get an email with a link.
+- People you share with can see the list and check items off, but can't change it.
+- Lists shared with you appear under "Shared with you", with the owner's address.
+- Stop sharing with someone at any time.
+
+### Changed
+
+- Email addresses must use plain letters, numbers, and symbols. Addresses with accented or other non-ASCII characters can't sign in.
+
 ## [0.2.0] - 2026-11-26
 
 ### Added
