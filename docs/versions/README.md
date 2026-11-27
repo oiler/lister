@@ -70,11 +70,12 @@ Rulings: <the DECISIONS.md entries that govern this release, when the project ha
 - [ ] The release commit tagged, when the project tags releases: the commit that adds the version to `CHANGELOG.md`
 - [ ] The release branch deleted with `git branch -d`, which refuses a branch that isn't merged
 - [ ] The next release's branch created from the branch releases build on
+- [ ] The branch releases build on pushed to the remote, with the close-out commit
 ```
 
 ## Closing out a release
 
-A release isn't done until it's closed out. The next minor or major release starts by closing out the previous one, unless the owner says its work carries over. A patch release skips the close-out and stays on its release's branch. Closing out doesn't open a pull request, which can wait.
+A release isn't done until it's closed out. The next minor or major release starts by closing out the previous one, unless the owner says its work carries over. A patch release skips the close-out and stays on its release's branch. Closing out ends by pushing the branch releases build on to the remote, so the remote holds the release record. It doesn't open a pull request, which can wait.
 
 Closing out moves the finished milestone from `ROADMAP.md` to `docs/history.md`, so the roadmap holds only planned work, and the release `README.md` holds the record of what the milestone delivered.
 
