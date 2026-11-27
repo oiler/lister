@@ -28,6 +28,13 @@ Lister is one service that serves three interfaces from one SQLite database:
 - A user's own edits appear in the browser at once and save in the background. They reach the user's other devices within seconds.
 - Changes from shared users appear when the list refreshes. It refreshes every few seconds and when the user returns to the tab.
 
+## Addresses
+
+- **App:** `https://li.uselister.com`, which is `LISTER_BASE_URL` in production. Sign-in links and invite emails point here. The `li` subdomain is a nod to the HTML list-item element.
+- **Domain root:** `uselister.com` is kept for a marketing site, which runs separately from the app.
+- **Cookies stay on the app's host.** Outside dev mode, cookies use the `__Host-` prefix, so the browser keeps them on `li.uselister.com`, the marketing site can't read them, and no other subdomain can set them.
+- **HSTS from the app covers only `li.uselister.com` and anything under it.** The domain root sets its own HSTS when the marketing site goes live.
+
 ## Agents, after v1
 
 - Agents sign in with OAuth, as the MCP spec requires. The email link-and-code sign-in is the login page for that flow.

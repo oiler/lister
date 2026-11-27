@@ -22,3 +22,4 @@ Finished milestones, and a dated log of what happened along the way. `ROADMAP.md
 - 2026-11-26: M4 finished. The owner ruled that shared people see each other's checks and that each item has one check state. D97 asks about the reverse takeover.
 - 2026-11-26: The owner moved M5, the MCP server, from v1 to the backlog as the first thing after v1: people first, then agents.
 - 2026-11-26: The owner accepted D96 (send invite emails) and D97 (the reverse takeover, as documented).
+- 2026-11-27: The owner bought `uselister.com` (D99). The app runs at `li.uselister.com`, and the domain root is kept for a marketing site.
