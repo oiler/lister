@@ -4,7 +4,7 @@ Created: 2026-11-27 07:55
 
 Milestone M6. Lister runs on the internet at `https://li.uselister.com`, on Fly.io, with Resend sending email, after a security review. It also takes the two backlog items marked for M6: per-IP limits behind a proxy, and an invite opt-out.
 
-Rulings: D98 (Fly.io hosting, nightly backups to object storage), D99 (`uselister.com`), D100 (Resend, free tier). Open: D101 (email budget or a paid tier), D102 (Fly region).
+Rulings: D98 (Fly.io hosting, nightly backups to object storage), D99 (`uselister.com`), D100 (Resend, free tier). D101 (stay on the free tier with the M6 caps), D102 (`iad`, app `uselister`).
 
 ## This folder
 
@@ -111,7 +111,7 @@ Each step needs the owner's accounts. Steps 1 to 3 are one-time.
 
     `fly storage create` makes a private Tigris bucket and sets `BUCKET_NAME`, `AWS_ENDPOINT_URL_S3`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, and `AWS_REGION` as secrets.
 3. **Address:** `fly certs add li.uselister.com --app uselister`, then add the DNS records it prints, a CNAME to `uselister.fly.dev` or the A and AAAA records.
-4. **Deploy:** `fly deploy`. Then `fly logs` shows Litestream starting and `listening`, and `curl https://li.uselister.com/healthz` answers `ok`.
+4. **Deploy:** `fly deploy`. On 2026-11-27, Fly's remote builder failed to push the image with a 403, so the first deploy built locally: `DOCKER_HOST=unix://$HOME/.colima/default/docker.sock fly deploy --local-only`. flyctl doesn't follow Docker's active context, so it needs `DOCKER_HOST` set for Colima. Then `fly logs` shows Litestream starting and `listening`, and `curl https://li.uselister.com/healthz` answers `ok`.
 5. **Alerts:** in Fly's dashboard, add an alert on the volume's disk use above 80%. Watch the log for `daily sign-in email budget spent`, and Resend's dashboard for the bounce rate.
 
 ## Human test
@@ -129,6 +129,12 @@ Each step needs the owner's accounts. Steps 1 to 3 are one-time.
 Record the result under "Results".
 
 ## Results
+
+### Deploy, 2026-11-27
+
+- **Run by:** Claude, with the owner's Fly account; the owner set the Resend key and DNS.
+- **Result:** the machine runs in `iad`. `https://uselister.fly.dev/healthz` answers 200 with HSTS and the CSP. The log shows Litestream replicating to `uselister-backups` and its first snapshot, and lister listening in production mode with base `https://li.uselister.com`.
+- **Addresses:** shared IPv4 `66.241.125.16`, dedicated IPv6 `2a09:8280:1::228:94c5:0`.
 
 ### Machine-led tests, 2026-11-27
 
