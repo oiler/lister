@@ -464,8 +464,8 @@ func TestOptionsAreOwnerOnlyAndPartlyPrivate(t *testing.T) {
 		t.Errorf("shared person set options: got %v", err)
 	}
 	l, _ := s.Get(ctx, bo, id(1))
-	if l.Options != (Options{CheckedLast: true}) {
-		t.Errorf("shared person sees options %+v, want only checkedLast", l.Options)
+	if l.Options != (Options{HideSharedChecks: true, CheckedLast: true}) {
+		t.Errorf("shared person sees options %+v, want hideSharedChecks and checkedLast", l.Options)
 	}
 	l, _ = s.Get(ctx, ana, id(1))
 	if l.Options != (Options{HideSharedChecks: true, HideOwnerChecks: true, CheckedLast: true}) {
@@ -615,7 +615,7 @@ func TestChristmasNeedsHideSharedChecks(t *testing.T) {
 	if l, _ := s.Get(ctx, ana, id(1)); !l.Options.Christmas {
 		t.Error("owner doesn't see christmas")
 	}
-	if l, _ := s.Get(ctx, bo, id(1)); l.Options != (Options{Christmas: true}) {
-		t.Errorf("shared person sees options %+v, want only christmas", l.Options)
+	if l, _ := s.Get(ctx, bo, id(1)); l.Options != (Options{HideSharedChecks: true, Christmas: true}) {
+		t.Errorf("shared person sees options %+v, want hideSharedChecks and christmas", l.Options)
 	}
 }

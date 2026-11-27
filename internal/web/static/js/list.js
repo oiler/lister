@@ -199,17 +199,35 @@ function applyRole() {
 	add.disabled = sharedView;
 	/** @type {HTMLButtonElement} */ ($("options")).disabled = sharedView;
 	/** @type {HTMLButtonElement} */ ($("share")).disabled = sharedView;
-	const by = $("shared-by");
-	by.textContent = sharedView ? `Shared by ${sync.owner}. You can check items off.` : "";
-	by.hidden = !sharedView;
+	showSharedBy();
 	for (const li of rows.values()) {
 		/** @type {HTMLTextAreaElement} */ (li.querySelector(".item__text")).readOnly = sharedView;
 		/** @type {HTMLButtonElement} */ (li.querySelector(".item__delete")).hidden = sharedView;
 	}
 }
 
+/**
+ * Tells a shared person who shared the list, and, when the owner hides
+ * shared people's checks, that the owner won't see theirs.
+ */
+function showSharedBy() {
+	const by = $("shared-by");
+	const sharedView = sync.role === "shared";
+	let text = sharedView ? `Shared by ${sync.owner}. You can check items off.` : "";
+	// "Which items" rather than "what": the owner can sometimes tell an item
+	// was taken (D97), just not who took it or when.
+	if (sharedView && sync.options.hideSharedChecks) {
+		text += sync.options.christmas
+			? ` ${sync.owner} won't see which items you check, so you can pick a gift without spoiling the surprise. Anyone else this list is shared with can, so you won't pick the same thing.`
+			: ` ${sync.owner} won't see which items you check. Anyone else this list is shared with can.`;
+	}
+	if (by.textContent !== text) by.textContent = text;
+	by.hidden = !sharedView;
+}
+
 function render() {
 	if (loaded && sync.role !== shownRole) applyRole();
+	showSharedBy();
 	document.documentElement.classList.toggle("christmas", !!sync.options.christmas);
 	// A focused field still takes remote changes, unless it has its own unsent edit.
 	if (document.activeElement !== title || !sync.isPending("list", "name")) setValue(title, sync.name);

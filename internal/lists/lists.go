@@ -235,10 +235,10 @@ func (s *Service) Get(ctx context.Context, a Actor, listID string) (List, error)
 	seesChecked := ownerSeesChecked
 	if role == RoleShared {
 		l.Owner = owner
-		// Shared people don't learn which checks the owner hides. Christmas
-		// mode is visible to them, and only exists with HideSharedChecks on;
-		// the owner accepted that it tells them their checks are hidden.
-		l.Options = Options{CheckedLast: l.Options.CheckedLast, Christmas: l.Options.Christmas}
+		// Shared people learn that the owner can't see their checks, so the
+		// page can tell them (the owner's call, v0.6.0). They don't learn
+		// whether the owner hides their own checks.
+		l.Options = Options{HideSharedChecks: l.Options.HideSharedChecks, CheckedLast: l.Options.CheckedLast, Christmas: l.Options.Christmas}
 		seesChecked = sharedSeesChecked
 	}
 	rows, err := s.DB.QueryContext(ctx,
