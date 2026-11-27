@@ -32,4 +32,11 @@ The owner and one other person each use lister in their phones' browsers for a r
 
 ## Milestones
 
-None planned. v1 is complete. `BACKLOG.md` lists what's next, starting with the MCP server.
+v1 is complete. `BACKLOG.md` lists what's next after these, starting with the MCP server.
+
+- **M7: Christmas mode.** For testing with family over the holidays.
+    - The owner turns on **Christmas mode** for a list in its **Options** dialog. Off by default.
+    - When it's on, everyone who opens that list sees a Christmas look: holiday colors in light and dark mode, and decorative art along the sides of the page.
+    - The art is original SVG drawn for lister and served from the app, so there are no license questions or outside requests, and the Content Security Policy stays as it is.
+    - On a phone, the art shrinks or moves so the list keeps its full width.
+    - Only the look changes. Items, checks, and the hide options work the same.
