@@ -2,6 +2,7 @@
 // The list page: renders a ListSync and turns input into edits.
 import { ListSync } from "./sync.js";
 import { send } from "./api.js";
+import { firstLink } from "./links.js";
 
 const POLL_MS = 3000;
 const LEAVE_WAIT_MS = 3000;
@@ -119,6 +120,8 @@ function makeRow(id) {
 	text.addEventListener("input", () => {
 		const v = clean(text.value);
 		if (v !== text.value) setValue(text, v);
+		// Show or hide the link first: it changes the text's width, and so its height.
+		showLink(li, v);
 		grow(text);
 		sync.setText(id, v);
 	});
@@ -137,6 +140,15 @@ function makeRow(id) {
 		}
 	});
 
+	// Opens the item's web address. The text stays plain and editable, so
+	// the address gets its own button.
+	const link = document.createElement("a");
+	link.className = "item__link";
+	link.target = "_blank";
+	link.rel = "noopener noreferrer";
+	link.textContent = "↗";
+	link.hidden = true;
+
 	const del = document.createElement("button");
 	del.type = "button";
 	del.className = "item__delete";
@@ -145,8 +157,26 @@ function makeRow(id) {
 	del.addEventListener("click", () => sync.deleteItem(id));
 	del.hidden = sync.role === "shared";
 
-	li.append(box, text, del);
+	li.append(box, text, link, del);
 	return li;
+}
+
+/** Shows the open-link button when the item's text holds a web address. @param {HTMLLIElement} li @param {string} text */
+function showLink(li, text) {
+	const a = /** @type {HTMLAnchorElement} */ (li.querySelector(".item__link"));
+	const url = firstLink(text);
+	if ((a.getAttribute("href") ?? "") !== url) {
+		if (url) {
+			a.href = url;
+			// Name the site, so people can see where it goes before they tap.
+			const host = new URL(url).host;
+			a.title = host;
+			a.setAttribute("aria-label", `Open ${host} in a new tab`);
+		} else {
+			a.removeAttribute("href");
+		}
+	}
+	a.hidden = !url;
 }
 
 /** @param {HTMLTextAreaElement | HTMLInputElement} el */
@@ -201,6 +231,7 @@ function render() {
 		// Checked items stay in place, faded and struck through.
 		li.classList.toggle("item--checked", item.checked);
 		const changed = (document.activeElement !== text || !sync.isPending(item.id, "text")) && setValue(text, item.text);
+		showLink(li, text.value);
 		order.push(li);
 		if (fresh || changed) requestAnimationFrame(() => grow(text));
 	}

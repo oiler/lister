@@ -2,7 +2,7 @@
 
 Created: 2026-11-27 09:15
 
-Milestone M7. On a gift list, the owner turns on a holiday look, styled like a department-store window, for everyone who opens the list. Patch-sized, for testing with family today.
+Milestone M7. On a gift list, the owner turns on a holiday look, styled like a department-store window, for everyone who opens the list. Patch-sized, for testing with family today. The owner added one follow-up: an open-link button on items that hold a web address.
 
 ## What the release changes
 
@@ -13,6 +13,7 @@ Milestone M7. On a gift list, the owner turns on a holiday look, styled like a d
 | `internal/web/templates/list.html`, `static/js/` | The sub-option in **Options**, and the `christmas` class on the page |
 | `internal/web/static/app.css`, `static/xmas/` | The holiday colors and the window-frame art |
 | `DESIGN.md` | Christmas mode as the one exception to the quiet look |
+| `internal/web/static/js/links.js`, `test/js/links.test.js` | Finds the web address in an item's text |
 
 ## Design
 
@@ -22,6 +23,15 @@ Milestone M7. On a gift list, the owner turns on a holiday look, styled like a d
 
 - **First paint:** the server renders the `christmas` class on the list page, so the page doesn't flash the normal colors before the list loads.
 
+### Links in items
+
+- Item text stays plain and editable. When it holds an `http` or `https` address, the row shows an open-link button (↗) between the text and the delete button, for the owner and shared people. It opens the address in a new tab, with `noopener noreferrer`.
+- The first address in the text is used. Sentence punctuation after it, such as a period or a closing parenthesis that isn't part of the address, is left out.
+- Long addresses wrap anywhere, so they fit on a phone.
+- Pasting a description and an address on two lines already worked: the line break becomes a space.
+- The button's label and tooltip name the site, such as "Open arcteryx.com in a new tab", so people can see where it goes before they tap.
+- An agent review found no way for item text to make an unsafe link. It found a clipped textarea when the button first appeared, a slow punctuation trim that crafted text could use to freeze shared viewers' tabs, curly quotes and brackets kept in the address, a function older iPhones lack, and an unnamed button. All are fixed and tested.
+
 ## Human test
 
 1. As the owner, open a list shared with a second address. In **Options**, **Christmas mode** is greyed out.
@@ -30,6 +40,8 @@ Milestone M7. On a gift list, the owner turns on a holiday look, styled like a d
 4. As the shared person, on a phone, open the list. It shows the same look within a few seconds, and the list keeps its full width.
 5. Check an item, and use **Share**, **Options**, and the add-item row. The art doesn't block anything.
 6. As the owner, turn off **Hide what others check from me**. **Christmas mode** turns off, and both views return to normal.
+
+7. Paste `arc'teryx gamma mx jacket mens - small, black` and the jacket's address on the next line into the add-item row. The item shows on one line with the address wrapped, and a ↗ button. Tapping it opens the jacket page in a new tab. As the shared person, the button shows and works too.
 
 Record the result under "Results".
 

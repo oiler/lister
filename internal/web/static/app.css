@@ -262,9 +262,25 @@ form > button[type="submit"]:not(.button) {
 	border: 0;
 	resize: none;
 	overflow: hidden;
+	/* Long web addresses wrap instead of running off a phone screen. */
+	overflow-wrap: anywhere;
 }
 
 .item__text:focus-visible { outline: none; }
+
+.item__link {
+	flex: none;
+	display: grid;
+	place-items: center;
+	width: 2.75rem;
+	height: 3rem;
+	color: var(--accent);
+	font-size: 1.25rem;
+	text-decoration: none;
+	border-radius: 0.5rem;
+}
+
+.item__link:hover { background: var(--hover); }
 
 .item__delete {
 	flex: none;
