@@ -32,11 +32,4 @@ The owner and one other person each use lister in their phones' browsers for a r
 
 ## Milestones
 
-v1 is complete. `BACKLOG.md` lists what's next after these, starting with the MCP server.
-
-- **M7: Christmas mode.** For testing with family over the holidays.
-    - **Christmas mode** is a sub-option of **Hide what others check from me** in a list's **Options** dialog, because that option marks a gift list. Off by default, and off whenever its parent is off.
-    - When it's on, everyone who opens that list sees it styled like a department-store holiday window: holiday colors in light and dark mode, and art around the edges, such as a garland, snowflakes, and snow.
-    - The art is original SVG drawn for lister and served from the app, so there are no license questions or outside requests, and the Content Security Policy stays as it is.
-    - On a phone, the side art drops away so the list keeps its full width.
-    - Only the look changes. Items, checks, and the hide options work the same. Shared people can tell from the look that the owner hides their checks, which suits a gift list.
+None planned. v1 is complete. `BACKLOG.md` lists what's next, starting with the MCP server.

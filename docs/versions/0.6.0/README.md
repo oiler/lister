@@ -1,6 +1,7 @@
 # v0.6.0: Christmas mode
 
 Created: 2026-11-27 09:15
+Last modified: 2026-11-27 10:52
 
 Milestone M7. On a gift list, the owner turns on a holiday look, styled like a department-store window, for everyone who opens the list. Patch-sized, for testing with family today. The owner added two follow-ups: an open-link button on items that hold a web address, and a note telling shared people when the owner can't see their checks.
 
@@ -55,6 +56,13 @@ Record the result under "Results".
 
 ## Results
 
+### Human test, 2026-11-27
+
+- **Run by:** oiler
+- **Result:** pass, by the owner's close-out. The owner said Christmas mode looks great on the live site, and closed out the release without reporting the other steps one by one.
+- **Found:** two follow-ups, both shipped in this release: the open-link button, and the note for shared people, which moved below the list because it was long.
+- **Changed:** nothing more.
+
 ### Machine-led tests, 2026-11-27
 
 - **Run by:** Claude
@@ -64,7 +72,7 @@ Record the result under "Results".
 
 ## Close-out
 
-- [ ] The human test recorded under "Results"
-- [ ] The version added to `CHANGELOG.md`
-- [ ] The milestone's row and log entry added to `docs/history.md`
-- [ ] The milestone removed from `ROADMAP.md`
+- [x] The human test recorded under "Results"
+- [x] The version added to `CHANGELOG.md`
+- [x] The milestone's row and log entry added to `docs/history.md`
+- [x] The milestone removed from `ROADMAP.md`
