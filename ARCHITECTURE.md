@@ -28,6 +28,11 @@ Lister is one service that serves three interfaces from one SQLite database:
 - A user's own edits appear in the browser at once and save in the background. They reach the user's other devices within seconds.
 - Changes from shared users appear when the list refreshes. It refreshes every few seconds and when the user returns to the tab.
 
+## Hosting and email
+
+- **Hosting:** Fly.io, with one machine and a 1 GB volume for the SQLite file, plus nightly backups of the database to object storage (D98).
+- **Email:** Resend, on its free tier, which allows 3,000 emails a month and 100 a day (D100). The mail sender is one small piece of code, so switching providers later is cheap.
+
 ## Addresses
 
 - **App:** `https://li.uselister.com`, which is `LISTER_BASE_URL` in production. Sign-in links and invite emails point here. The `li` subdomain is a nod to the HTML list-item element.
