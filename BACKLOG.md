@@ -18,7 +18,7 @@ Everything not promised yet.
 - **Home screen icon on iPhone:** add PNG icons and `apple-touch-icon`; iOS ignores the SVG manifest icon.
 - **Insert and reorder items:** Enter on an item adds the next item below it, and drag to reorder. Sized on 2026-11-27 at about a day: the server and position numbers are small; touch dragging on phones needs a grip handle and pointer events, a move must sync like a text edit, and keyboard users need Alt+↑ and Alt+↓.
 - **Empty untitled lists:** remove a list that ends up with no title and no items.
-- **Move checked items to the end:** a list setting, chosen by the owner, that moves checked items into a "Checked" section below the others. Checked items stay in place by default.
+- **"Checked" heading:** with "Move checked items to the end" on, which shipped in v0.4.0, show the checked items under a "Checked" heading.
 - **Turn invites back on:** an address that stopped invites can't turn them on again.
 - **International email addresses:** accept non-ASCII addresses safely, which sign-in and sharing reject.
 - **Leave a shared list:** let a shared person remove a list from their index.
