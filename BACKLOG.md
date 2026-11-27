@@ -22,6 +22,7 @@ Everything not promised yet.
 - **Turn invites back on:** an address that stopped invites can't turn them on again.
 - **International email addresses:** accept non-ASCII addresses safely, which sign-in and sharing reject.
 - **Leave a shared list:** let a shared person remove a list from their index.
+- **Copy list link:** a button that copies the list's URL to the clipboard, so the owner can send it to someone themselves, such as when no invite was sent.
 - **Code lockout against a victim:** anyone can request sign-ins for an address and enter 10 wrong codes, pausing codes for that address for a day, and can keep it from getting sign-in emails. Links still work. From the M6 security review.
 - **Per-user write limit:** a signed-in script can send writes in a loop, and every request needs the one database connection. From the M6 security review.
 - **Redirect other hostnames:** the app also answers at `uselister.fly.dev`. Redirect any host other than `LISTER_BASE_URL`'s, except for the health check.
