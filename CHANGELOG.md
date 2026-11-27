@@ -4,6 +4,8 @@ What shipped, for someone who uses it. The format is based on [Keep a Changelog]
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-11-27
+
 ### Added
 
 - **Sign out everywhere**, at the bottom of your lists, signs you out on every device.

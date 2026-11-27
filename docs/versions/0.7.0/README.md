@@ -1,7 +1,7 @@
 # v0.7.0: hardening
 
 Created: 2026-11-27 11:11
-Last modified: 2026-11-27 11:22
+Last modified: 2026-11-27 13:46
 
 Milestone M8. Lister is public, so this release closes the open items from the M6 security review (`docs/versions/0.5.0/reviews/2026-11-27-security-review.md`, items 7, 8, 10, 13, and 16 to 19) before agents arrive in M10.
 
@@ -100,9 +100,25 @@ Record the result under "Results".
 
 ## Results
 
+### Human test, 2026-11-27
+
+- **Run by:** oiler
+- **Result:** pass for steps 1 to 5, after setting `LISTER_LOG_KEY` and deploying. Step 6, reading the `security event` lines in `fly logs`, was skipped.
+- **Found:** nothing reported.
+- **Changed:** nothing.
+- **Open:** step 6 is unchecked, so no one has yet seen in production that the log holds hashes and no plain addresses. `TestSecurityEventsHashAddresses` covers it in tests.
+
+### Machine-led tests, 2026-11-27
+
+- **Run by:** Claude
+- **Result:** pass. `go vet`, `go test`, 36 `node --test` tests, and `tsc` are clean. Each new guard, and each fix from the review, was checked with a mutation that turned a named test red.
+- **Found:** the agent review found two important bugs and six smaller ones. See `reviews/2026-11-27-code-review.md`.
+- **Changed:** all eight are fixed.
+
 ## Close-out
 
-- [ ] Every file in this folder listed under "This folder", and the human test recorded under "Results"
-- [ ] The version added to `CHANGELOG.md`
-- [ ] The milestone's row and log entry added to `docs/history.md`
-- [ ] The milestone removed from `ROADMAP.md`, so the next milestone is first in its list
+- [x] Every file in this folder listed under "This folder", and the human test recorded under "Results"
+- [x] The version added to `CHANGELOG.md`
+- [x] The milestone's row and log entry added to `docs/history.md`
+- [x] The milestone removed from `ROADMAP.md`, so the next milestone is first in its list
+- Release branch, tag, and next-branch steps don't apply: the project works on `master` and doesn't tag releases yet.

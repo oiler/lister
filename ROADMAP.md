@@ -34,14 +34,6 @@ The owner and one other person each use lister in their phones' browsers for a r
 
 v1 is complete. The order below is D104, from 2026-11-27: small back-end and front-end milestones around the two large ones.
 
-- **M8: Hardening.** Lister is public, so close the M6 security review's open items before agents arrive.
-    - Redirect any host other than `li.uselister.com`, such as `uselister.fly.dev`, except for the health check.
-    - No directory listing under `/static/`, and a `Permissions-Policy` header.
-    - Security event logging: rate-limit hits, code lockouts, and failed sign-ins, with addresses hashed. Keep addresses out of error logs, such as the share-removal path.
-    - A per-user write limit, since every request needs the one database connection.
-    - A site-wide brake on wrong codes, and a fix for locking a victim out of codes and sign-in emails.
-    - "That code expired" on the sign-in page instead of a blank form.
-    - Sign out everywhere, and delete my account.
 - **M9: Everyday polish.** Quick wins from the first family use.
     - Copy list link.
     - Home screen icon on iPhone: PNG icons and `apple-touch-icon`.
