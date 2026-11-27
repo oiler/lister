@@ -95,4 +95,4 @@ Record the result under "Results".
 - [x] The milestone's row and log entry added to `docs/history.md`
 - [x] The milestone removed from `ROADMAP.md`, so the next milestone is first in its list
 - Release branch, tag, and next-branch steps don't apply: the project works on `master` and doesn't tag releases yet.
-- Open: D96, whether to send invite emails, is in the Decision Queue. The release sends them.
+- D96, whether to send invite emails: the owner accepted sending them, on 2026-11-26.

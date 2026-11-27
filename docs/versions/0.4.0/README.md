@@ -37,7 +37,7 @@ Rulings from the owner, 2026-11-26:
 - What a viewer sees:
     - **The owner:** an item is checked unless a shared person checked it and the owner hides shared people's checks.
     - **A shared person:** an item is checked unless the owner checked it and the owner hides their own checks.
-- Checking an item sets `checked_by` to the person who checked it, even if it was already checked. This is the cost of one check state, which the owner accepted. It works in both directions, and D97 asks whether to keep it:
+- Checking an item sets `checked_by` to the person who checked it, even if it was already checked. This is the cost of one check state, which the owner accepted. It works in both directions, which the owner accepted in D97:
     - If the owner hides shared people's checks and checks an item a family member already picked, the check becomes the owner's.
     - If the owner hides both their own and shared people's checks, and a family member checks an item the owner checked, the check becomes the family member's and disappears from the owner's view. The owner can tell someone took that item.
     - Checking and then clearing an item that looked unchecked to you also clears the other person's real check.
@@ -99,4 +99,4 @@ Record the result under "Results".
 - [x] The milestone's row and log entry added to `docs/history.md`
 - [x] The milestone removed from `ROADMAP.md`, so the next milestone is first in its list
 - Release branch, tag, and next-branch steps don't apply: the project works on `master` and doesn't tag releases yet.
-- Open: D97, the reverse takeover, is in the Decision Queue.
+- D97, the reverse takeover: the owner accepted it as documented, on 2026-11-26.
