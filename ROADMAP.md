@@ -32,4 +32,4 @@ The owner and one other person each use lister in their phones' browsers for a r
 
 ## Milestones
 
-- **M6: Deploy.** Lister runs on the internet with real email delivery, after a security review. M5, the MCP server, moved to `BACKLOG.md` as the first thing after v1.
+None planned. v1 is complete. `BACKLOG.md` lists what's next, starting with the MCP server.

@@ -10,6 +10,7 @@ Finished milestones, and a dated log of what happened along the way. `ROADMAP.md
 | M2: Lists and items | 0.2.0 | 2026-11-26 | `docs/versions/0.2.0/` |
 | M3: Sharing | 0.3.0 | 2026-11-26 | `docs/versions/0.3.0/` |
 | M4: Owner options and export | 0.4.0 | 2026-11-26 | `docs/versions/0.4.0/` |
+| M6: Deploy | 0.5.0 | 2026-11-27 | `docs/versions/0.5.0/` |
 
 ## Log
 
@@ -24,3 +25,4 @@ Finished milestones, and a dated log of what happened along the way. `ROADMAP.md
 - 2026-11-26: The owner accepted D96 (send invite emails) and D97 (the reverse takeover, as documented).
 - 2026-11-27: The owner bought `uselister.com` (D99). The app runs at `li.uselister.com`, and the domain root is kept for a marketing site.
 - 2026-11-27: Recorded D98 (Fly.io hosting) and D100 (Resend for email), which the owner answered on 2026-11-26.
+- 2026-11-27: M6 finished. Lister runs at `https://li.uselister.com` on Fly.io in `iad`, with Resend email and Litestream backups to Tigris. A pre-deploy security review led to site-wide email caps, proxy-aware limits, and a per-user item cap. The owner accepted D101 (stay on Resend's free tier) and D102 (`iad`). The human test, including the v1 check, passed. Google Safe Browsing flagged the new domain; the owner requested a review.

@@ -1,6 +1,7 @@
 # v0.5.0: deploy
 
 Created: 2026-11-27 07:55
+Last modified: 2026-11-27 08:47
 
 Milestone M6. Lister runs on the internet at `https://li.uselister.com`, on Fly.io, with Resend sending email, after a security review. It also takes the two backlog items marked for M6: per-IP limits behind a proxy, and an invite opt-out.
 
@@ -130,6 +131,16 @@ Record the result under "Results".
 
 ## Results
 
+### Human test, 2026-11-27
+
+- **Run by:** oiler
+- **Result:** pass. The owner confirmed steps 1 to 9 at `https://li.uselister.com`, including the v1 check in step 9. Step 8's Litestream listing showed every change from 13:40 to 13:45 UTC, transactions 6 to 22, reaching the bucket within seconds.
+- **Found:**
+    - Chrome showed a "Dangerous site" warning for `li.uselister.com`. It comes from Google Safe Browsing, likely flagging a new domain with an email sign-in, not from the certificate. The owner is requesting a review through Google Search Console.
+    - The certificate took a few minutes to issue after DNS was added, and the site refused TLS connections until then.
+    - DNS uses Cloudflare in DNS-only mode, because its proxy would hide the client's IP from the per-IP limits.
+- **Changed:** nothing in code.
+
 ### Deploy, 2026-11-27
 
 - **Run by:** Claude, with the owner's Fly account; the owner set the Resend key and DNS.
@@ -145,8 +156,8 @@ Record the result under "Results".
 
 ## Close-out
 
-- [ ] Every file in this folder listed under "This folder", and the human test recorded under "Results"
-- [ ] The version added to `CHANGELOG.md`
-- [ ] The milestone's row and log entry added to `docs/history.md`
-- [ ] The milestone removed from `ROADMAP.md`, so the next milestone is first in its list
+- [x] Every file in this folder listed under "This folder", and the human test recorded under "Results"
+- [x] The version added to `CHANGELOG.md`
+- [x] The milestone's row and log entry added to `docs/history.md`
+- [x] The milestone removed from `ROADMAP.md`. No milestone follows: M6 was v1's last.
 - Release branch, tag, and next-branch steps don't apply: the project works on `master` and doesn't tag releases yet.
