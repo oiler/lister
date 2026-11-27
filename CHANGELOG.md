@@ -4,6 +4,8 @@ What shipped, for someone who uses it. The format is based on [Keep a Changelog]
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-11-27
+
 ### Added
 
 - **Copy link** in a list's share dialog.

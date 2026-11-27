@@ -1,7 +1,7 @@
 # v0.8.0: everyday polish
 
 Created: 2026-11-27 14:05
-Last modified: 2026-11-27 15:05
+Last modified: 2026-11-27 16:47
 
 Milestone M9. Quick wins from the first family use: copy a list's link, a proper home screen icon on iPhone, leave a shared list, turn invites back on, clear away empty lists, show when a list was created and edited, and match the browser bar to Christmas mode.
 
@@ -85,9 +85,24 @@ Record the result under "Results".
 
 ## Results
 
+### Human test, 2026-11-27
+
+- **Run by:** oiler, on `https://li.uselister.com`
+- **Result:** pass. All 8 steps confirmed.
+- **Found:** two requests while testing: move **Copy link** to the bottom left of the share dialog, and a way to stop invites without an invite email, since the test's email was gone.
+- **Changed:** both shipped in this release, with steps 4 and 5 rewritten for the footer button, before the steps were finished.
+
+### Machine-led tests, 2026-11-27
+
+- **Run by:** Claude
+- **Result:** pass. `go vet`, `go test`, 43 `node --test` tests, and `tsc` are clean. The new list and sync guards, and the dates text, were checked with mutations that turned a named test red. The page controls had no browser test before the human test.
+- **Found:** the agent review found three important bugs and four smaller ones, and the follow-up review four small items. See `reviews/2026-11-27-code-review.md`.
+- **Changed:** all are fixed.
+
 ## Close-out
 
-- [ ] Every file in this folder listed under "This folder", and the human test recorded under "Results"
-- [ ] The version added to `CHANGELOG.md`
-- [ ] The milestone's row and log entry added to `docs/history.md`
-- [ ] The milestone removed from `ROADMAP.md`, so the next milestone is first in its list
+- [x] Every file in this folder listed under "This folder", and the human test recorded under "Results"
+- [x] The version added to `CHANGELOG.md`
+- [x] The milestone's row and log entry added to `docs/history.md`
+- [x] The milestone removed from `ROADMAP.md`, so the next milestone is first in its list
+- Release branch, tag, and next-branch steps don't apply: the project works on `master` and doesn't tag releases yet.

@@ -34,13 +34,6 @@ The owner and one other person each use lister in their phones' browsers for a r
 
 v1 is complete. The order below is D104, from 2026-11-27: small back-end and front-end milestones around the two large ones.
 
-- **M9: Everyday polish.** Quick wins from the first family use.
-    - Copy list link.
-    - Home screen icon on iPhone: PNG icons and `apple-touch-icon`.
-    - Leave a shared list, and turn invites back on after stopping them.
-    - Remove a list that ends up with no title and no items.
-    - Show when a list was created and last changed.
-    - In Christmas mode, match the phone browser bar's color to the page.
 - **M10: MCP server.** Agents such as Claude read lists, create lists, add items, and check items off, with the permissions of the person who connected them.
     - An MCP server on the same service, built on the API, using the official Go MCP SDK.
     - Agents sign in through OAuth, with the email sign-in as the login page.

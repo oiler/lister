@@ -13,6 +13,7 @@ Finished milestones, and a dated log of what happened along the way. `ROADMAP.md
 | M6: Deploy | 0.5.0 | 2026-11-27 | `docs/versions/0.5.0/` |
 | M7: Christmas mode | 0.6.0 | 2026-11-27 | `docs/versions/0.6.0/` |
 | M8: Hardening | 0.7.0 | 2026-11-27 | `docs/versions/0.7.0/` |
+| M9: Everyday polish | 0.8.0 | 2026-11-27 | `docs/versions/0.8.0/` |
 
 ## Log
 
@@ -38,3 +39,4 @@ Finished milestones, and a dated log of what happened along the way. `ROADMAP.md
     - `c2b65e7` is now `b7fa97a`
 - 2026-11-27: The owner set the order of the next milestones, M8 to M13 (D104), and chose tags over folders (D105).
 - 2026-11-27: M8 finished. It closed the M6 security review's open items: a host redirect, no `/static/` listings, security event logging with keyed hashes, a per-user write limit, a site-wide wrong-code brake, known-device cookies against sign-in lockouts, sign out everywhere, and account deletion. An agent review found two important bugs, both fixed. The human test passed except step 6, the log check, which was skipped. The owner accepted D106 (known devices) and D107 (keyed hashes), which the release had built as recommended.
+- 2026-11-27: M9 finished. Copy link, PNG home screen icons, leaving a shared list, turning invites off and on from the index, discarding empty lists, created and edited dates that ignore checks, and a Christmas browser bar. The owner moved Copy link and asked for the footer invite button during the human test, which passed.
