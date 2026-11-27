@@ -5,7 +5,7 @@ Last modified: 2026-11-27 13:46
 
 Milestone M8. Lister is public, so this release closes the open items from the M6 security review (`docs/versions/0.5.0/reviews/2026-11-27-security-review.md`, items 7, 8, 10, 13, and 16 to 19) before agents arrive in M10.
 
-Rulings: D104 (milestone order). D106 (known-device cookie) and D107 (keyed hashes in logs) are open in the Decision Queue; this release builds their recommendations.
+Rulings: D104 (milestone order), D106 (known-device cookie), and D107 (keyed hashes in logs). The owner accepted D106 and D107 on 2026-11-27, after the release was built to their recommendations.
 
 ## This folder
 
