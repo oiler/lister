@@ -71,6 +71,16 @@ var migrations = []string{
 	ALTER TABLE lists ADD COLUMN hide_owner_checks INTEGER NOT NULL DEFAULT 0;
 	ALTER TABLE lists ADD COLUMN checked_last INTEGER NOT NULL DEFAULT 0;
 	ALTER TABLE items ADD COLUMN checked_by INTEGER REFERENCES users (id) ON DELETE SET NULL;`,
+	`CREATE TABLE invite_blocks (
+		email      TEXT    PRIMARY KEY,
+		created_at INTEGER NOT NULL
+	);
+	CREATE TABLE optout_tokens (
+		token_hash BLOB    PRIMARY KEY,
+		email      TEXT    NOT NULL,
+		created_at INTEGER NOT NULL
+	);
+	CREATE INDEX optout_tokens_created ON optout_tokens (created_at);`,
 }
 
 // Open opens the database at path and brings its schema up to date.

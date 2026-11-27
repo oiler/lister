@@ -10,4 +10,8 @@ Lister needs Go 1.27 or later.
 LISTER_DEV=1 go run ./cmd/lister
 ```
 
-Then open `http://localhost:8080`. Dev mode writes sign-in emails to the terminal instead of sending them. Without `LISTER_DEV=1`, the service refuses to start until a mail provider exists. `docs/versions/0.1.0/README.md` lists the other settings.
+Then open `http://localhost:8080`. Dev mode writes sign-in emails to the terminal instead of sending them.
+
+## How to deploy it
+
+Lister runs on Fly.io at `https://li.uselister.com`, with Resend for email. `docs/versions/0.5.0/README.md` lists the production settings and the deploy steps. After the first deploy, `fly deploy` ships a new version.

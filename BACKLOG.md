@@ -12,13 +12,20 @@ Everything not promised yet.
 - **Markdown import:** create a list from a Markdown checklist.
 - **App store wrapper:** wrap the browser app for app stores, if browser installation proves too limited.
 - **Offline use:** edit lists without a connection, and sync when it returns.
-- **Per-IP limits for M6:** take the client IP from a trusted proxy header, and replace the fixed window with a sliding window or token bucket. Phone carriers share one IP among many users, so the per-IP limits need checking against real traffic.
+- **Check per-IP limits against real traffic:** phone carriers share one IP among many users. M6 allows 10 sign-in requests per IP refilling over 6 hours; watch for real people hitting it.
 - **Site-wide brake on wrong codes:** an attacker with many IPs can spread code guesses across many addresses. Consider a global limit on failed codes, or longer codes per D95.
 - **Expired code message:** when a code request has expired, show "That code expired" on the sign-in page instead of a blank form.
 - **Home screen icon on iPhone:** add PNG icons and `apple-touch-icon`; iOS ignores the SVG manifest icon.
 - **Insert and reorder items:** Enter on an item adds the next item below it, and drag to reorder.
 - **Empty untitled lists:** remove a list that ends up with no title and no items.
 - **Move checked items to the end:** a list setting, chosen by the owner, that moves checked items into a "Checked" section below the others. Checked items stay in place by default.
-- **Invite opt-out:** an unsubscribe or "block invites" link in invite emails, before a real mail provider goes live in M6.
+- **Turn invites back on:** an address that stopped invites can't turn them on again.
 - **International email addresses:** accept non-ASCII addresses safely, which sign-in and sharing reject.
 - **Leave a shared list:** let a shared person remove a list from their index.
+- **Code lockout against a victim:** anyone can request sign-ins for an address and enter 10 wrong codes, pausing codes for that address for a day, and can keep it from getting sign-in emails. Links still work. From the M6 security review.
+- **Per-user write limit:** a signed-in script can send writes in a loop, and every request needs the one database connection. From the M6 security review.
+- **Redirect other hostnames:** the app also answers at `uselister.fly.dev`. Redirect any host other than `LISTER_BASE_URL`'s, except for the health check.
+- **Sign out everywhere, and delete my account.** From the M6 security review.
+- **Security event logging:** log rate-limit hits, code lockouts, and failed sign-ins, with the address hashed. Keep email addresses out of error logs, such as the share-removal path. From the M6 security review.
+- **No directory listing under `/static/`.** From the M6 security review.
+- **`Permissions-Policy` header.** From the M6 security review.

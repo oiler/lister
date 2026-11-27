@@ -1,0 +1,77 @@
+package main
+
+import (
+	"strings"
+	"testing"
+
+	"lister/internal/mail"
+)
+
+func envOf(m map[string]string) func(string) string {
+	return func(k string) string { return m[k] }
+}
+
+func TestConfigDevUsesLogMailer(t *testing.T) {
+	c, err := loadConfig(envOf(map[string]string{"LISTER_DEV": "1"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := c.mailer.(mail.Log); !ok {
+		t.Fatalf("mailer = %T", c.mailer)
+	}
+}
+
+func TestConfigProductionNeedsResend(t *testing.T) {
+	_, err := loadConfig(envOf(map[string]string{"LISTER_BASE_URL": "https://li.uselister.com"}))
+	if err == nil || !strings.Contains(err.Error(), "LISTER_RESEND_API_KEY") {
+		t.Fatalf("err = %v", err)
+	}
+}
+
+func TestConfigProductionNeedsHTTPSOrigin(t *testing.T) {
+	for _, base := range []string{"", "http://li.uselister.com", "https://", "https://li.uselister.com/app", "https://u@li.uselister.com"} {
+		_, err := loadConfig(envOf(map[string]string{"LISTER_BASE_URL": base, "LISTER_RESEND_API_KEY": "k", "LISTER_MAIL_FROM": "a@example.com"}))
+		if err == nil || !strings.Contains(err.Error(), "LISTER_BASE_URL") {
+			t.Errorf("base %q: err = %v", base, err)
+		}
+	}
+}
+
+func TestConfigProduction(t *testing.T) {
+	c, err := loadConfig(envOf(map[string]string{
+		"LISTER_BASE_URL": "https://li.uselister.com/", "LISTER_RESEND_API_KEY": "k",
+		"LISTER_MAIL_FROM": "lister <signin@uselister.com>", "LISTER_CLIENT_IP_HEADER": "Fly-Client-IP",
+	}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	r, ok := c.mailer.(*mail.Resend)
+	if !ok || r.APIKey != "k" || c.baseURL != "https://li.uselister.com" || c.clientIPHeader != "Fly-Client-IP" {
+		t.Fatalf("config = %+v", c)
+	}
+}
+
+func TestConfigRejectsNewlineInFrom(t *testing.T) {
+	_, err := loadConfig(envOf(map[string]string{
+		"LISTER_BASE_URL": "https://li.uselister.com", "LISTER_RESEND_API_KEY": "k", "LISTER_MAIL_FROM": "a@example.com\r\nBcc: x@example.com",
+	}))
+	if err == nil {
+		t.Fatal("accepted a newline")
+	}
+}
+
+func TestConfigRefusesDevOnFly(t *testing.T) {
+	_, err := loadConfig(envOf(map[string]string{"LISTER_DEV": "1", "FLY_APP_NAME": "lister"}))
+	if err == nil {
+		t.Fatal("dev mode allowed on Fly")
+	}
+}
+
+func TestConfigFlyNeedsClientIPHeader(t *testing.T) {
+	_, err := loadConfig(envOf(map[string]string{
+		"FLY_APP_NAME": "uselister", "LISTER_BASE_URL": "https://li.uselister.com", "LISTER_RESEND_API_KEY": "k", "LISTER_MAIL_FROM": "a@example.com",
+	}))
+	if err == nil || !strings.Contains(err.Error(), "LISTER_CLIENT_IP_HEADER") {
+		t.Fatalf("err = %v", err)
+	}
+}

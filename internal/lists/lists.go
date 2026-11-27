@@ -18,12 +18,16 @@ import (
 const (
 	MaxNameRunes           = 200
 	MaxTextRunes           = 1000
-	MaxItems               = 1000 // per list
+	MaxItems               = 1000  // per list
+	MaxItemsPerUser        = 10000 // across a user's lists, so one account can't fill the disk
 	MaxListsOwned          = 500
 	MaxShares              = 20 // people per list
-	MaxInvitesPerDay       = 30 // invite emails per owner
+	MaxInvitesPerDay       = 20 // invite emails per owner
 	MaxInvitesPerRecipient = 3  // invite emails to one address, across owners
-	inviteWindow           = 24 * time.Hour
+	// MaxInvitesSiteWide keeps invites to a share of the mail provider's
+	// daily quota, so sign-in emails always have room. See auth.MaxSignInEmailsPerDay.
+	MaxInvitesSiteWide = 25
+	inviteWindow       = 24 * time.Hour
 )
 
 var (
@@ -339,6 +343,16 @@ func (s *Service) PutItem(ctx context.Context, a Actor, listID, itemID string, p
 			if n >= MaxItems {
 				return ErrLimit
 			}
+			// Only the owner creates items, so this counts the caller's own.
+			var total int
+			if err := tx.QueryRowContext(ctx,
+				`SELECT count(*) FROM items JOIN lists ON lists.id = items.list_id WHERE lists.owner_id = ?`,
+				a.ID).Scan(&total); err != nil {
+				return err
+			}
+			if total >= MaxItemsPerUser {
+				return ErrLimit
+			}
 			if _, err := tx.ExecContext(ctx,
 				`INSERT INTO items (id, list_id, text, checked, checked_by, position, created_at, updated_at)
 				 VALUES (?, ?, coalesce(?, ''), coalesce(?, 0), ?, ?, ?, ?)`,
@@ -461,8 +475,9 @@ func (s *Service) Shares(ctx context.Context, a Actor, listID string) ([]string,
 }
 
 // AddShare shares a list the caller owns with email. It reports whether to
-// send an invite: not if the owner hit the daily invite limit, or already
-// invited this address to this list in the last day.
+// send an invite: not if the owner hit the daily invite limit, already
+// invited this address to this list in the last day, or the address turned
+// invites off.
 func (s *Service) AddShare(ctx context.Context, a Actor, listID, email string) (bool, error) {
 	email, err := auth.NormalizeEmail(email)
 	if err != nil {
@@ -517,6 +532,22 @@ func (s *Service) AddShare(ctx context.Context, a Actor, listID, email string) (
 			return err
 		}
 		if sent >= MaxInvitesPerDay || repeat > 0 || received >= MaxInvitesPerRecipient {
+			return nil
+		}
+		var siteWide int
+		if err := tx.QueryRowContext(ctx,
+			`SELECT count(*) FROM invites WHERE created_at > ?`, since).Scan(&siteWide); err != nil {
+			return err
+		}
+		if siteWide >= MaxInvitesSiteWide {
+			return nil
+		}
+		var blocked int
+		if err := tx.QueryRowContext(ctx,
+			`SELECT count(*) FROM invite_blocks WHERE email = ?`, email).Scan(&blocked); err != nil {
+			return err
+		}
+		if blocked > 0 {
 			return nil
 		}
 		invite = true

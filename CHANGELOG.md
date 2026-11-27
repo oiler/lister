@@ -4,6 +4,16 @@ What shipped, for someone who uses it. The format is based on [Keep a Changelog]
 
 ## [Unreleased]
 
+### Added
+
+- Lister runs at `https://li.uselister.com`, and sends real email.
+- Invite emails have a link to stop all list invites to your address, and mail apps show an unsubscribe button for them. Lists already shared with you still work.
+
+### Changed
+
+- To stay within the daily email allowance, lister sends at most 10 sign-in emails a day to one address, and an owner sends at most 20 invites a day, down from 30. If lister has sent all the email it can for the day, the sign-in page says so.
+- One account holds at most 10,000 items across its lists.
+
 ## [0.4.0] - 2026-11-26
 
 ### Added

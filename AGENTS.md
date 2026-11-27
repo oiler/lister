@@ -13,6 +13,9 @@
 - `DESIGN.md`: the browser app's visual system: colors, type, components, and layout. Evergreen.
 - `PATHWAYS.md`: files to add as the project grows.
 - `.gitignore`: keeps local and secret files out of git.
+- `Dockerfile`, `.dockerignore`: the production image.
+- `fly.toml`: the Fly.io app. Secrets stay in Fly, never here.
+- `deploy/`: the image's entrypoint and Litestream's backup config.
 - `docs/context/`: background, such as kickoff notes, research, and briefs. Artifacts.
 - `docs/history.md`: finished milestones, and a dated log. Artifact.
 - `docs/versions/`: one folder per release, with its record, specs, plans, and reviews. Its `README.md` explains the layout and the close-out. superpowers writes specs to `docs/versions/<version>/specs/` and plans to `docs/versions/<version>/plans/`, not to `docs/superpowers/`.

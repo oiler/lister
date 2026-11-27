@@ -1,0 +1,17 @@
+# Streams /data/lister.db to the Tigris bucket that `fly storage create`
+# attaches. It sets BUCKET_NAME, AWS_ENDPOINT_URL_S3, and the AWS keys as secrets.
+
+# A full snapshot each night, kept for 14 days, so a mistake found a week
+# later can be undone. Changes between snapshots stream continuously.
+snapshot:
+  interval: 24h
+  retention: 336h
+
+dbs:
+  - path: /data/lister.db
+    replica:
+      type: s3
+      bucket: ${BUCKET_NAME}
+      path: lister.db
+      endpoint: ${AWS_ENDPOINT_URL_S3}
+      region: auto

@@ -517,3 +517,86 @@ func TestClearingACheckClearsWhoChecked(t *testing.T) {
 		t.Errorf("checked_by is %d after clearing", by.Int64)
 	}
 }
+
+func TestInviteSiteWideCap(t *testing.T) {
+	s, ana, bo := newService(t)
+	sent := 0
+	for i := 0; i < MaxInvitesSiteWide; i++ {
+		owner := ana
+		if i%2 == 1 {
+			owner = bo
+		}
+		list := id(100 + i)
+		s.PutList(ctx, owner, list, "", true)
+		invite, err := s.AddShare(ctx, owner, list, fmt.Sprintf("p%d@example.com", i))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if invite {
+			sent++
+		}
+	}
+	if sent != MaxInvitesSiteWide {
+		t.Fatalf("sent %d invites before the cap", sent)
+	}
+	s.PutList(ctx, bo, id(999), "", true)
+	invite, err := s.AddShare(ctx, bo, id(999), "late@example.com")
+	if err != nil || invite {
+		t.Fatalf("past the site-wide cap: invite %v, err %v; want a share with no invite", invite, err)
+	}
+}
+
+func TestBlockInvites(t *testing.T) {
+	s, ana, _ := newService(t)
+	token, err := s.OptOutToken(ctx, "Cy@Example.com")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if email, err := s.OptOutEmail(ctx, token); err != nil || email != "cy@example.com" {
+		t.Fatalf("token email: %q, %v", email, err)
+	}
+	if _, err := s.BlockInvites(ctx, "wrong"); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("wrong token: %v", err)
+	}
+	for range 2 { // blocking twice is fine
+		if _, err := s.BlockInvites(ctx, token); err != nil {
+			t.Fatal(err)
+		}
+	}
+	s.PutList(ctx, ana, id(1), "", true)
+	invite, err := s.AddShare(ctx, ana, id(1), "cy@example.com")
+	if err != nil || invite {
+		t.Fatalf("blocked address: invite %v, err %v; want a share with no invite", invite, err)
+	}
+	if emails, _ := s.Shares(ctx, ana, id(1)); len(emails) != 1 {
+		t.Fatalf("share not kept: %v", emails)
+	}
+}
+
+func TestOptOutTokenExpires(t *testing.T) {
+	s, _, _ := newService(t)
+	token, _ := s.OptOutToken(ctx, "cy@example.com")
+	later := time.Unix(1_800_000_000, 0).Add(optoutTTL + time.Hour)
+	s.Now = func() time.Time { return later }
+	if _, err := s.BlockInvites(ctx, token); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("expired token: %v", err)
+	}
+}
+
+func TestItemsPerUserCap(t *testing.T) {
+	s, ana, bo := newService(t)
+	s.PutList(ctx, ana, id(1), "", true)
+	s.PutList(ctx, ana, id(2), "", true)
+	if _, err := s.DB.Exec(`WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < ?)
+		INSERT INTO items (id, list_id, position, created_at, updated_at) SELECT 'x' || i, ?, i, 0, 0 FROM n`,
+		MaxItemsPerUser, id(1)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.PutItem(ctx, ana, id(2), id(20), ItemPatch{Text: ptr("one more"), Create: true}); !errors.Is(err, ErrLimit) {
+		t.Fatalf("over the per-user cap: %v", err)
+	}
+	s.PutList(ctx, bo, id(3), "", true)
+	if _, err := s.PutItem(ctx, bo, id(3), id(30), ItemPatch{Text: ptr("mine"), Create: true}); err != nil {
+		t.Fatalf("another user's cap: %v", err)
+	}
+}

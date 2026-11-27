@@ -2,16 +2,16 @@
 package web
 
 import (
+	"context"
 	"crypto/rand"
 	"embed"
 	"errors"
 	"fmt"
 	"html/template"
+	"io"
 	"log/slog"
 	"mime"
-	"net"
 	"net/http"
-	"sync"
 	"time"
 
 	"lister/internal/auth"
@@ -30,9 +30,10 @@ var pages = template.Must(template.ParseFS(files, "templates/*.html"))
 const (
 	sessionCookie     = "lister_session"
 	pendingCookie     = "lister_pending"
-	MaxIPRequests     = 20       // sign-in requests per IP per auth.RequestTTL window
-	MaxIPCodeAttempts = 10       // code attempts per IP per auth.RequestTTL window
-	maxBodyBytes      = 16 << 10 // fits a 1,000-character item in JSON
+	MaxIPRequests     = 10            // sign-in requests per IP at once, refilling over ipRequestWindow
+	ipRequestWindow   = 6 * time.Hour // so one IP sends at most 40 sign-in emails a day
+	MaxIPCodeAttempts = 10            // code attempts per IP, refilling over auth.RequestTTL
+	maxBodyBytes      = 16 << 10      // fits a 1,000-character item in JSON
 )
 
 type Server struct {
@@ -40,15 +41,22 @@ type Server struct {
 	Lists *lists.Service
 	Dev   bool // turns off the Secure cookie flag and HSTS for http://localhost
 	Log   *slog.Logger
+	// ClientIPHeader names the header a trusted proxy sets to the client's
+	// address, such as Fly-Client-IP. Set it only behind that proxy, since
+	// anyone can send the header to a service that's reached directly.
+	ClientIPHeader string
+	// Ping reports whether the database answers, for the health check.
+	Ping func(context.Context) error
 
-	ipLimit   fixedWindow
-	codeLimit fixedWindow
+	ipLimit   tokenBucket
+	codeLimit tokenBucket
 }
 
 // Handler returns the server's routes wrapped in security middleware.
 func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.Handle("GET /static/", http.FileServerFS(files))
+	mux.HandleFunc("GET /healthz", s.healthz)
 	mux.HandleFunc("GET /{$}", s.home)
 	mux.HandleFunc("GET /signin", s.signinForm)
 	mux.HandleFunc("POST /signin", s.signin)
@@ -57,6 +65,8 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /signin/link", s.linkConfirm)
 	mux.HandleFunc("POST /signin/link", s.signinLink)
 	mux.HandleFunc("POST /signout", s.signout)
+	mux.HandleFunc("GET /invites/stop", s.stopInvitesForm)
+	mux.HandleFunc("POST /invites/stop", s.stopInvites)
 	mux.HandleFunc("GET /lists/new", s.newList)
 	mux.HandleFunc("GET /lists/{list}", s.listPage)
 	s.apiRoutes(mux)
@@ -72,12 +82,26 @@ func (s *Server) headers(next http.Handler) http.Handler {
 		h.Set("X-Frame-Options", "DENY")
 		// Keeps the sign-in link token out of Referer headers.
 		h.Set("Referrer-Policy", "no-referrer")
+		h.Set("Cross-Origin-Opener-Policy", "same-origin")
 		if !s.Dev {
 			h.Set("Strict-Transport-Security", "max-age=63072000; includeSubDomains")
 		}
 		r.Body = http.MaxBytesReader(w, r.Body, maxBodyBytes)
 		next.ServeHTTP(w, r)
 	})
+}
+
+// healthz answers the proxy's health check without touching sessions.
+func (s *Server) healthz(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "no-store")
+	if s.Ping != nil {
+		if err := s.Ping(r.Context()); err != nil {
+			s.Log.Error("health check", "err", err)
+			http.Error(w, "unavailable", http.StatusServiceUnavailable)
+			return
+		}
+	}
+	io.WriteString(w, "ok\n")
 }
 
 func (s *Server) home(w http.ResponseWriter, r *http.Request) {
@@ -133,8 +157,8 @@ func (s *Server) signinForm(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) signin(w http.ResponseWriter, r *http.Request) {
-	if !s.ipLimit.allow(clientIP(r), MaxIPRequests, auth.RequestTTL) {
-		s.render(w, http.StatusTooManyRequests, "signin.html", map[string]any{"Error": "Too many sign-in requests. Try again in 15 minutes."})
+	if !s.ipLimit.allow(s.clientIP(r), MaxIPRequests, ipRequestWindow) {
+		s.render(w, http.StatusTooManyRequests, "signin.html", map[string]any{"Error": "Too many sign-in requests from this network. Try again in an hour."})
 		return
 	}
 	if err := r.ParseForm(); err != nil {
@@ -148,7 +172,11 @@ func (s *Server) signin(w http.ResponseWriter, r *http.Request) {
 		s.render(w, http.StatusBadRequest, "signin.html", map[string]any{"Error": "Enter a valid email address.", "Email": email})
 		return
 	case errors.Is(err, auth.ErrRateLimited):
-		s.render(w, http.StatusTooManyRequests, "signin.html", map[string]any{"Error": "Too many sign-in requests. Try again in 15 minutes."})
+		s.render(w, http.StatusTooManyRequests, "signin.html", map[string]any{"Error": "Too many sign-in requests for this address. Try again later, or use the last email you got."})
+		return
+	case errors.Is(err, auth.ErrEmailBudget):
+		s.Log.Warn("daily sign-in email budget spent")
+		s.render(w, http.StatusServiceUnavailable, "signin.html", map[string]any{"Error": "Lister has sent all the sign-in emails it can for today. Try again tomorrow."})
 		return
 	case err != nil:
 		s.fail(w, err)
@@ -186,7 +214,7 @@ var codeErrors = map[string]string{
 }
 
 func (s *Server) signinCode(w http.ResponseWriter, r *http.Request) {
-	if !s.codeLimit.allow(clientIP(r), MaxIPCodeAttempts, auth.RequestTTL) {
+	if !s.codeLimit.allow(s.clientIP(r), MaxIPCodeAttempts, auth.RequestTTL) {
 		http.Redirect(w, r, "/signin/code?e=limit", http.StatusSeeOther)
 		return
 	}
@@ -242,6 +270,39 @@ func (s *Server) signinLink(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.startSession(w, r, token)
+}
+
+// stopInvitesForm shows a button, because email scanners open links. The
+// address is shown so the reader knows which one they're turning invites off for.
+func (s *Server) stopInvitesForm(w http.ResponseWriter, r *http.Request) {
+	token := r.URL.Query().Get("t")
+	email, err := s.Lists.OptOutEmail(r.Context(), token)
+	if errors.Is(err, lists.ErrNotFound) {
+		s.render(w, http.StatusNotFound, "stop.html", map[string]any{"Error": "That link has expired. Invites are still on."})
+		return
+	}
+	if err != nil {
+		s.fail(w, err)
+		return
+	}
+	s.render(w, http.StatusOK, "stop.html", map[string]any{"Token": token, "Email": email})
+}
+
+// stopInvites turns invites off for the token's address. It takes the token
+// from the form, or from the query string for a mail app's one-click
+// unsubscribe (RFC 8058), which posts to the List-Unsubscribe URL.
+func (s *Server) stopInvites(w http.ResponseWriter, r *http.Request) {
+	token := r.FormValue("t")
+	email, err := s.Lists.BlockInvites(r.Context(), token)
+	if errors.Is(err, lists.ErrNotFound) {
+		s.render(w, http.StatusNotFound, "stop.html", map[string]any{"Error": "That link has expired. Invites are still on."})
+		return
+	}
+	if err != nil {
+		s.fail(w, err)
+		return
+	}
+	s.render(w, http.StatusOK, "stop.html", map[string]any{"Done": true, "Email": email})
 }
 
 func (s *Server) signout(w http.ResponseWriter, r *http.Request) {
@@ -317,37 +378,4 @@ func (s *Server) render(w http.ResponseWriter, status int, page string, data any
 func (s *Server) fail(w http.ResponseWriter, err error) {
 	s.Log.Error("request failed", "err", err)
 	http.Error(w, "Something went wrong. Try again.", http.StatusInternalServerError)
-}
-
-// clientIP uses the connection's address. Behind a proxy this becomes the
-// proxy's address; M6 must set it from a trusted header.
-func clientIP(r *http.Request) string {
-	host, _, err := net.SplitHostPort(r.RemoteAddr)
-	if err != nil {
-		return r.RemoteAddr
-	}
-	return host
-}
-
-// fixedWindow counts events per key and forgets every key when the window
-// ends, so memory stays bounded by one window's traffic.
-type fixedWindow struct {
-	mu     sync.Mutex
-	start  time.Time
-	counts map[string]int
-}
-
-func (f *fixedWindow) allow(key string, limit int, window time.Duration) bool {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	now := time.Now()
-	if f.counts == nil || now.Sub(f.start) >= window {
-		f.start = now
-		f.counts = map[string]int{}
-	}
-	if f.counts[key] >= limit {
-		return false
-	}
-	f.counts[key]++
-	return true
 }

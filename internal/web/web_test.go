@@ -18,10 +18,14 @@ import (
 	"lister/internal/store"
 )
 
-type captureMailer struct{ last string }
+type captureMailer struct {
+	last    string
+	headers map[string]string
+}
 
-func (m *captureMailer) Send(_ context.Context, _, _, body string) error {
-	m.last = body
+func (m *captureMailer) Send(_ context.Context, e auth.Email) error {
+	m.last = e.Body
+	m.headers = e.Headers
 	return nil
 }
 

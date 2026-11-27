@@ -196,15 +196,29 @@ func (s *Server) apiAddShare(w http.ResponseWriter, r *http.Request, u auth.User
 }
 
 // sendInvite emails a link to the list. The list's name stays out of the
-// subject, and the body names only the owner's address.
+// subject, and the body names only the owner's address. Every invite carries
+// a link, and List-Unsubscribe headers, that stop further invites.
 func (s *Server) sendInvite(r *http.Request, owner auth.User, listID, email string) error {
 	to, err := auth.NormalizeEmail(email)
 	if err != nil {
 		return err
 	}
-	body := fmt.Sprintf("%s shared a list with you on lister.\n\nOpen it here:\n%s/lists/%s\n\nYou'll sign in with this email address. If you weren't expecting this, you can ignore it.\n",
-		owner.Email, s.Auth.BaseURL, listID)
-	return s.Auth.Mailer.Send(r.Context(), to, "A list was shared with you on lister", body)
+	token, err := s.Lists.OptOutToken(r.Context(), to)
+	if err != nil {
+		return err
+	}
+	stop := s.Auth.BaseURL + "/invites/stop?t=" + token
+	body := fmt.Sprintf("%s shared a list with you on lister.\n\nOpen it here:\n%s/lists/%s\n\nYou'll sign in with this email address. If you weren't expecting this, you can ignore it.\n\nTo stop all list invites to this address:\n%s\n",
+		owner.Email, s.Auth.BaseURL, listID, stop)
+	return s.Auth.Mailer.Send(r.Context(), auth.Email{
+		To:      to,
+		Subject: "A list was shared with you on lister",
+		Body:    body,
+		Headers: map[string]string{
+			"List-Unsubscribe":      "<" + stop + ">",
+			"List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
+		},
+	})
 }
 
 func (s *Server) apiRemoveShare(w http.ResponseWriter, r *http.Request, u auth.User) error {

@@ -5,12 +5,14 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"regexp"
 	"strings"
 	"testing"
 )
 
 const (
 	listA = "00000000-0000-4000-8000-000000000001"
+	listB = "00000000-0000-4000-8000-000000000002"
 	itemA = "00000000-0000-4000-8000-000000000010"
 )
 
@@ -304,5 +306,56 @@ func TestDispositionEncodesUnicodeNames(t *testing.T) {
 	want := `attachment; filename="list.md"; filename*=UTF-8''Liste%20f%C3%BCr%20Weihnacht.md`
 	if got := disposition("Liste für Weihnacht.md"); got != want {
 		t.Errorf("Unicode: got %q, want %q", got, want)
+	}
+}
+
+var stopRe = regexp.MustCompile(`/invites/stop\?t=([A-Za-z0-9_-]+)`)
+
+func TestInviteCarriesStopLink(t *testing.T) {
+	ts, mail := newServer(t)
+	ana := signInClient(t, ts.URL, mail, "ana@example.com")
+	base := ts.URL + "/api/lists/" + listA
+	body(t, send(t, ana, "PUT", base, "application/json", `{"name":"Wishlist","create":true}`))
+	body(t, send(t, ana, "POST", base+"/shares", "application/json", `{"email":"bo@example.com"}`))
+	m := stopRe.FindStringSubmatch(mail.last)
+	if m == nil {
+		t.Fatalf("no stop link: %s", mail.last)
+	}
+	if mail.headers["List-Unsubscribe"] != "<http://test/invites/stop?t="+m[1]+">" ||
+		mail.headers["List-Unsubscribe-Post"] != "List-Unsubscribe=One-Click" {
+		t.Fatalf("headers: %v", mail.headers)
+	}
+
+	// The GET only shows a button.
+	stranger := newClient(t)
+	resp := send(t, stranger, "GET", ts.URL+"/invites/stop?t="+m[1], "", "")
+	if got := body(t, resp); resp.StatusCode != 200 || !strings.Contains(got, "bo@example.com") || !strings.Contains(got, `name="t"`) {
+		t.Fatalf("stop page: %d %s", resp.StatusCode, got)
+	}
+	// A mail app's one-click POST carries the token in the URL, and no Origin.
+	resp = send(t, stranger, "POST", ts.URL+"/invites/stop?t="+m[1], "application/x-www-form-urlencoded", "List-Unsubscribe=One-Click")
+	if got := body(t, resp); resp.StatusCode != 200 || !strings.Contains(got, "won't send") {
+		t.Fatalf("one-click stop: %d %s", resp.StatusCode, got)
+	}
+
+	// The next share to bo sends no invite.
+	other := ts.URL + "/api/lists/" + listB
+	body(t, send(t, ana, "PUT", other, "application/json", `{"name":"Groceries","create":true}`))
+	resp = send(t, ana, "POST", other+"/shares", "application/json", `{"email":"bo@example.com"}`)
+	if got := body(t, resp); !strings.Contains(got, `"invited":false`) {
+		t.Fatalf("share after stop: %s", got)
+	}
+
+	resp = send(t, stranger, "POST", ts.URL+"/invites/stop", "application/x-www-form-urlencoded", "t=wrong")
+	if body(t, resp); resp.StatusCode != 404 {
+		t.Fatalf("wrong token: %d", resp.StatusCode)
+	}
+}
+
+func TestHealthz(t *testing.T) {
+	ts, _ := newServer(t)
+	resp := send(t, newClient(t), "GET", ts.URL+"/healthz", "", "")
+	if got := body(t, resp); resp.StatusCode != 200 || got != "ok\n" {
+		t.Fatalf("healthz: %d %q", resp.StatusCode, got)
 	}
 }

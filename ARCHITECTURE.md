@@ -30,8 +30,10 @@ Lister is one service that serves three interfaces from one SQLite database:
 
 ## Hosting and email
 
-- **Hosting:** Fly.io, with one machine and a 1 GB volume for the SQLite file, plus nightly backups of the database to object storage (D98).
-- **Email:** Resend, on its free tier, which allows 3,000 emails a month and 100 a day (D100). The mail sender is one small piece of code, so switching providers later is cheap.
+- **Hosting:** Fly.io, with one machine and a 1 GB volume for the SQLite file (D98). SQLite lives on one volume, so there's never a second machine.
+- **Backups:** Litestream streams every change to a private Tigris bucket and takes a nightly snapshot, kept for 14 days. This goes beyond D98's nightly backups. A new, empty volume restores from the bucket at start.
+- **Email:** Resend, on its free tier, which allows 3,000 emails a month and 100 a day (D100). The sender is `internal/mail`, one small piece of code, so switching providers later is cheap. Site-wide daily caps keep sign-ins and invites inside the quota, with room kept for sign-ins.
+- **Behind a proxy:** Fly's proxy terminates TLS. Per-IP limits read the client's address from `Fly-Client-IP`, which the proxy sets, and only when `LISTER_CLIENT_IP_HEADER` says to.
 
 ## Addresses
 

@@ -1,0 +1,13 @@
+{{template "top" "Stop invites"}}
+<h1>Stop list invites</h1>
+{{template "error" .}}
+{{if .Done}}
+<p>Lister won't send list invites to {{.Email}} any more. Lists already shared with you still work when you sign in.</p>
+{{else if .Token}}
+<p>This turns off emails about lists people share with {{.Email}}. Lists already shared with you still work when you sign in.</p>
+<form method="post" action="/invites/stop">
+	<input type="hidden" name="t" value="{{.Token}}">
+	<button type="submit">Stop invites to {{.Email}}</button>
+</form>
+{{end}}
+{{template "bottom"}}

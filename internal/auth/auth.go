@@ -22,7 +22,12 @@ const (
 	MaxCodeAttempts      = 5  // per sign-in request
 	MaxEmailRequests     = 5  // per address per RequestTTL
 	MaxFailedCodesPerDay = 10 // per address, across requests; links still work after
-	recordTTL            = 24 * time.Hour
+	MaxEmailRequestsDay  = 10 // per address per day
+	// MaxSignInEmailsPerDay keeps sign-in emails, site-wide, inside the mail
+	// provider's daily quota (Resend's free tier allows 100), with room left
+	// for invites. See lists.MaxInvitesSiteWide.
+	MaxSignInEmailsPerDay = 70
+	recordTTL             = 24 * time.Hour
 )
 
 var (
@@ -31,6 +36,8 @@ var (
 	ErrInvalid     = errors.New("auth: invalid or expired")
 	ErrBadEmail    = errors.New("auth: not a valid email address")
 	ErrRateLimited = errors.New("auth: too many requests")
+	// ErrEmailBudget means lister sent all the sign-in emails it can today.
+	ErrEmailBudget = errors.New("auth: daily email budget spent")
 	// ErrCodesLocked means the address hit MaxFailedCodesPerDay. Links still work.
 	ErrCodesLocked = errors.New("auth: codes paused for this address")
 
@@ -38,9 +45,18 @@ var (
 	errWrongCode = errors.New("auth: wrong code")
 )
 
+// Email is one plain-text message. Headers holds extra headers, such as
+// List-Unsubscribe; senders set From, To, and Subject themselves.
+type Email struct {
+	To      string
+	Subject string
+	Body    string
+	Headers map[string]string
+}
+
 // Mailer sends one plain-text email.
 type Mailer interface {
-	Send(ctx context.Context, to, subject, body string) error
+	Send(ctx context.Context, m Email) error
 }
 
 type User struct {
@@ -112,14 +128,18 @@ func (s *Service) RequestSignIn(ctx context.Context, email string) (string, erro
 			`DELETE FROM login_requests WHERE created_at <= ?`, now.Add(-recordTTL).Unix()); err != nil {
 			return err
 		}
-		var recent int
+		// Rows older than a day are gone, so these counts cover the last day.
+		var recent, today, siteWide int
 		if err := tx.QueryRowContext(ctx,
-			`SELECT count(*) FROM login_requests WHERE email = ? AND created_at > ?`,
-			email, now.Add(-RequestTTL).Unix()).Scan(&recent); err != nil {
+			`SELECT coalesce(sum(email = ? AND created_at > ?), 0), coalesce(sum(email = ?), 0), count(*) FROM login_requests`,
+			email, now.Add(-RequestTTL).Unix(), email).Scan(&recent, &today, &siteWide); err != nil {
 			return err
 		}
-		if recent >= MaxEmailRequests {
+		if recent >= MaxEmailRequests || today >= MaxEmailRequestsDay {
 			return ErrRateLimited
+		}
+		if siteWide >= MaxSignInEmailsPerDay {
+			return ErrEmailBudget
 		}
 		_, err := tx.ExecContext(ctx,
 			`INSERT INTO login_requests (id, email, link_hash, code_hash, created_at, expires_at)
@@ -133,7 +153,7 @@ func (s *Service) RequestSignIn(ctx context.Context, email string) (string, erro
 
 	body := fmt.Sprintf("Your lister sign-in code is %s\n\nOr open this link to sign in:\n%s/signin/link?t=%s\n\nThe code and link expire in 15 minutes. If you didn't ask to sign in, ignore this email.\n",
 		code, s.BaseURL, link)
-	if err := s.Mailer.Send(ctx, email, "Sign in to lister", body); err != nil {
+	if err := s.Mailer.Send(ctx, Email{To: email, Subject: "Sign in to lister", Body: body}); err != nil {
 		return "", err
 	}
 	return id, nil

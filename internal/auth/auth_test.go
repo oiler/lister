@@ -3,6 +3,7 @@ package auth
 import (
 	"context"
 	"errors"
+	"fmt"
 	"path/filepath"
 	"regexp"
 	"sync"
@@ -17,10 +18,10 @@ type captureMailer struct {
 	last string
 }
 
-func (m *captureMailer) Send(_ context.Context, _, _, body string) error {
+func (m *captureMailer) Send(_ context.Context, e Email) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	m.last = body
+	m.last = e.Body
 	return nil
 }
 
@@ -221,4 +222,32 @@ func TestLinkEmail(t *testing.T) {
 	if _, err := f.svc.LinkEmail(context.Background(), "bogus"); !errors.Is(err, ErrInvalid) {
 		t.Fatalf("bogus token: got %v", err)
 	}
+}
+
+func TestEmailDailyLimitPerAddress(t *testing.T) {
+	f := newFixture(t)
+	for i := 0; i < MaxEmailRequestsDay; i++ {
+		if i > 0 && i%MaxEmailRequests == 0 {
+			f.now = f.now.Add(RequestTTL) // past the 15-minute limit
+		}
+		f.request(t, "ana@example.com")
+	}
+	f.now = f.now.Add(RequestTTL)
+	if _, err := f.svc.RequestSignIn(context.Background(), "ana@example.com"); !errors.Is(err, ErrRateLimited) {
+		t.Fatalf("past the daily limit: %v", err)
+	}
+	f.now = f.now.Add(recordTTL)
+	f.request(t, "ana@example.com") // a day later, it works again
+}
+
+func TestSignInEmailBudget(t *testing.T) {
+	f := newFixture(t)
+	for i := 0; i < MaxSignInEmailsPerDay; i++ {
+		f.request(t, fmt.Sprintf("p%d@example.com", i))
+	}
+	if _, err := f.svc.RequestSignIn(context.Background(), "late@example.com"); !errors.Is(err, ErrEmailBudget) {
+		t.Fatalf("past the site-wide budget: %v", err)
+	}
+	f.now = f.now.Add(recordTTL)
+	f.request(t, "late@example.com")
 }
