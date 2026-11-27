@@ -8,7 +8,7 @@ Lister is one service that serves three interfaces from one SQLite database:
 
 - **Browser app:** a progressive web app that runs in any browser and installs to a phone's home screen. No app store in v1.
 - **HTTP API:** a documented JSON API that the browser app uses.
-- **MCP server, after v1:** a Model Context Protocol server on the same service, built on the API, so agents can read and change lists with the permissions of the person they act for. It's the first item in `BACKLOG.md`.
+- **MCP server, M10:** a Model Context Protocol server on the same service, built on the API, so agents can read and change lists with the permissions of the person they act for. It's milestone M10 in `ROADMAP.md`.
 
 ## Stack
 

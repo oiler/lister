@@ -35,3 +35,4 @@ Finished milestones, and a dated log of what happened along the way. `ROADMAP.md
     - `759c39e` is now `e87072c`
     - `8c7d637` is now `fbc484f`
     - `c2b65e7` is now `b7fa97a`
+- 2026-11-27: The owner set the order of the next milestones, M8 to M13 (D104), and chose tags over folders (D105).
