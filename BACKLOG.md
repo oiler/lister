@@ -6,7 +6,7 @@ Everything not promised yet.
 
 - **MCP server, first after v1:** an MCP server on the same service, so agents such as Claude can read lists, create lists, add items, and check items off, with the permissions of the person who connected them. Agents sign in through OAuth, with the email sign-in as the login page. This was milestone M5; it moved out of v1 so people use lister before agents do.
 - **Tags:** tag a list, and view lists by tag. From the kickoff notes.
-- **Shared users edit items:** let shared users add and edit items, for the shared grocery list. After v1, per D91.
+- **Shared users edit items:** let shared users add and edit items, for the shared grocery list. After v1, per D91. The owner asked for this again on 2026-11-27 as "collab mode": a per-list option that lets shared people edit.
 - **Live updates:** show another person's changes instantly instead of on refresh.
 - **WebMCP:** expose the browser app's actions to agents in the browser through WebMCP, once browsers support it without a flag.
 - **Markdown import:** create a list from a Markdown checklist.
@@ -31,3 +31,10 @@ Everything not promised yet.
 - **No directory listing under `/static/`.** From the M6 security review.
 - **`Permissions-Policy` header.** From the M6 security review.
 - **Christmas browser bar color:** in Christmas mode, set `theme-color` to match the page, so the phone browser bar isn't off-white or grey above the red valance.
+- **Custom list address:** let the owner choose a readable slug for a list's URL instead of its ID. Access checks stay the same; old links must keep working.
+- **Account colors:** let a user pick custom colors that apply to all their lists.
+- **Archive lists:** hide a list from the index without deleting it, and delete from the index too. Deleting a list exists today, in its **Options** dialog.
+- **Bulk actions on the index:** select several lists to archive, delete, or move at once.
+- **Folders:** group lists into folders. Overlaps with tags; pick one before building.
+- **Filter and sort the index:** by name, last change, or date created.
+- **Show dates:** when a list was created and last changed. Both are already stored.
