@@ -4,6 +4,17 @@ What shipped, for someone who uses it. The format is based on [Keep a Changelog]
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-11-26
+
+### Added
+
+- List options, for the owner: hide what others check from you, hide what you check from others, and move checked items to the end. Items always stay visible.
+- Export a list as a Markdown file.
+
+### Changed
+
+- **Delete list** moved into the **Options** dialog.
+
 ## [0.3.0] - 2026-11-26
 
 ### Added

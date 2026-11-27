@@ -77,3 +77,26 @@ Rulings from the owner, 2026-11-26:
 Record the result under "Results".
 
 ## Results
+
+### Human test, 2026-11-26
+
+- **Run by:** oiler
+- **Result:** pass. The owner confirmed steps 1 to 8 in Chrome and Safari on one Mac.
+- **Found:** nothing.
+- **Changed:** nothing.
+
+### Machine-led tests, 2026-11-26
+
+- **Run by:** Claude
+- **Result:** pass. `go vet`, `go test`, 28 `node --test` sync tests, and `tsc` are clean. Every option, masking, and export rule has a mutation that turns its named test red.
+- **Found:** an agent review over three rounds found two medium issues about hidden checks: old checks counting as the owner's, and the reverse takeover. It also found several low ones.
+- **Changed:** old checks are never hidden. The reverse takeover is documented, and D97 asks whether to keep it. The rest is fixed in `c2b65e7`.
+
+## Close-out
+
+- [x] Every file in this folder listed under "This folder", and the human test recorded under "Results"
+- [x] The version added to `CHANGELOG.md`
+- [x] The milestone's row and log entry added to `docs/history.md`
+- [x] The milestone removed from `ROADMAP.md`, so the next milestone is first in its list
+- Release branch, tag, and next-branch steps don't apply: the project works on `master` and doesn't tag releases yet.
+- Open: D97, the reverse takeover, is in the Decision Queue.

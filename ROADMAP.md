@@ -34,9 +34,5 @@ The owner and one other person each use lister in their phones' browsers for a r
 
 ## Milestones
 
-- **M4: Owner options and export.** Per-list owner settings, and a list exports as Markdown. Items always stay visible; the settings hide only whether an item is checked.
-    - Hide shared people's checks from the owner, so the owner of a wishlist doesn't see what others picked.
-    - Hide the owner's checks from shared people.
-    - Move checked items to the end, below the others.
 - **M5: MCP server.** An agent connects through OAuth and works with lists.
 - **M6: Deploy.** Lister runs on the internet with real email delivery, after a security review.
