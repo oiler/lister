@@ -52,6 +52,11 @@
 		<form method="post" action="/signout/all">
 			<button class="button button--quiet" type="submit">Sign out everywhere</button>
 		</form>
+		{{if not .InvitesOff}}
+		<form method="post" action="/invites/off">
+			<button class="button button--quiet" type="submit">Stop invite emails</button>
+		</form>
+		{{end}}
 		<a class="button button--quiet" href="/account/delete">Delete account</a>
 	</div>
 </footer>

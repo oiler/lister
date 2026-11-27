@@ -15,3 +15,7 @@ An agent ran `/code-review high` on the uncommitted M9 change. Read-only. It ran
 | 5 | The Leave error was overwritten by the next poll within seconds | Fixed: the dialog reopens with the error |
 | 6 | A link copied from a new, empty list broke when the owner left and the list was discarded | Fixed: Copy link asks for a title or an item first |
 | 7 | The page that turns invites back on was headed "Stop list invites" | Fixed: it's headed "List invites" |
+
+## Follow-up review, 2026-11-27
+
+After the owner asked, during the human test, to move **Copy link** to the bottom left of the share dialog and to add **Stop invite emails** to the index footer, an agent ran `/code-review medium` on that change. It found no bugs and four small items: the new test didn't turn invites back on or rule out other reasons for no invite, the changelog left out the new button, and human test step 5 didn't set up its second owner. All four are fixed.

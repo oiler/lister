@@ -89,6 +89,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /invites/stop", s.stopInvites)
 	mux.HandleFunc("POST /invites/start", s.startInvites)
 	mux.HandleFunc("POST /invites/on", s.invitesOn)
+	mux.HandleFunc("POST /invites/off", s.invitesOff)
 	mux.HandleFunc("GET /lists/new", s.newList)
 	mux.HandleFunc("GET /lists/{list}", s.listPage)
 	s.apiRoutes(mux)
@@ -416,6 +417,21 @@ func (s *Server) startInvites(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.render(w, http.StatusOK, "stop.html", map[string]any{"Started": true, "Email": email})
+}
+
+// invitesOff turns invites off for the signed-in person's address, for
+// someone who no longer has an invite email's stop link.
+func (s *Server) invitesOff(w http.ResponseWriter, r *http.Request) {
+	user, ok := s.currentUser(r)
+	if !ok {
+		http.Redirect(w, r, "/signin", http.StatusSeeOther)
+		return
+	}
+	if err := s.Lists.BlockInvitesTo(r.Context(), user.Email); err != nil {
+		s.fail(w, err)
+		return
+	}
+	http.Redirect(w, r, "/", http.StatusSeeOther)
 }
 
 // invitesOn turns invites back on for the signed-in person's address.

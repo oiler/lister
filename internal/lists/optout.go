@@ -60,9 +60,15 @@ func (s *Service) BlockInvites(ctx context.Context, token string) (string, error
 	if err != nil {
 		return "", err
 	}
-	_, err = s.DB.ExecContext(ctx,
+	return email, s.BlockInvitesTo(ctx, email)
+}
+
+// BlockInvitesTo stops invite emails to the address, for a signed-in
+// person turning their own invites off. Blocking twice is fine.
+func (s *Service) BlockInvitesTo(ctx context.Context, email string) error {
+	_, err := s.DB.ExecContext(ctx,
 		`INSERT INTO invite_blocks (email, created_at) VALUES (?, ?) ON CONFLICT (email) DO NOTHING`, email, s.now())
-	return email, err
+	return err
 }
 
 // UnblockInvites turns invite emails back on for the address.

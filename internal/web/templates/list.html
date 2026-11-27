@@ -65,7 +65,6 @@
 	<h2 id="share-heading">Share this list</h2>
 	<p>People you add can see the list and check items off. They sign in with their email address.</p>
 	<ul class="share__people" id="share-people"></ul>
-	<p class="share__copy"><button class="button button--quiet" id="copy-link" type="button">Copy link</button></p>
 	<form class="share__add" id="share-form">
 		<label for="share-email">Email address</label>
 		<input id="share-email" name="email" type="email" autocomplete="email" required>
@@ -73,6 +72,7 @@
 	</form>
 	<p class="share__note" id="share-note" role="status"></p>
 	<form method="dialog" class="confirm__actions">
+		<button class="button button--quiet confirm__start" id="copy-link" type="button">Copy link</button>
 		<button class="button button--quiet" value="close">Done</button>
 	</form>
 </dialog>

@@ -493,3 +493,34 @@ func TestHomeScreenIcons(t *testing.T) {
 		}
 	}
 }
+
+func TestInvitesOffAndOnFromIndex(t *testing.T) {
+	ts, mail := newServer(t)
+	bo := signInClient(t, ts.URL, mail, "bo@example.com")
+	if got := body(t, send(t, bo, "GET", ts.URL+"/", "", "")); !strings.Contains(got, `action="/invites/off"`) {
+		t.Fatalf("index lacks the stop button: %s", got)
+	}
+	body(t, send(t, bo, "POST", ts.URL+"/invites/off", "application/x-www-form-urlencoded", ""))
+	got := body(t, send(t, bo, "GET", ts.URL+"/", "", ""))
+	if !strings.Contains(got, "Invite emails are off") || strings.Contains(got, `action="/invites/off"`) {
+		t.Fatalf("index after stopping: %s", got)
+	}
+	ana := signInClient(t, ts.URL, mail, "ana@example.com")
+	base := ts.URL + "/api/lists/" + listA
+	body(t, send(t, ana, "PUT", base, "application/json", `{"name":"Wishlist","create":true}`))
+	if got := body(t, send(t, ana, "POST", base+"/shares", "application/json", `{"email":"bo@example.com"}`)); !strings.Contains(got, `"invited":false`) {
+		t.Fatalf("share after stopping: %s", got)
+	}
+	// The same share to an address with invites on sends one, so the block is what stopped bo's.
+	if got := body(t, send(t, ana, "POST", base+"/shares", "application/json", `{"email":"cy@example.com"}`)); !strings.Contains(got, `"invited":true`) {
+		t.Fatalf("share to an unblocked address: %s", got)
+	}
+	body(t, send(t, bo, "POST", ts.URL+"/invites/on", "application/x-www-form-urlencoded", ""))
+	got = body(t, send(t, bo, "GET", ts.URL+"/", "", ""))
+	if strings.Contains(got, "Invite emails are off") || !strings.Contains(got, `action="/invites/off"`) {
+		t.Fatalf("index after turning invites on: %s", got)
+	}
+	if resp := send(t, newClient(t), "POST", ts.URL+"/invites/off", "application/x-www-form-urlencoded", ""); resp.Request.URL.Path != "/signin" {
+		t.Fatalf("signed out: landed on %s", resp.Request.URL.Path)
+	}
+}

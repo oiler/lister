@@ -1,7 +1,7 @@
 # v0.8.0: everyday polish
 
 Created: 2026-11-27 14:05
-Last modified: 2026-11-27 14:20
+Last modified: 2026-11-27 15:05
 
 Milestone M9. Quick wins from the first family use: copy a list's link, a proper home screen icon on iPhone, leave a shared list, turn invites back on, clear away empty lists, show when a list was created and edited, and match the browser bar to Christmas mode.
 
@@ -29,7 +29,7 @@ Rulings: D104 (milestone order).
 
 ### Copy list link
 
-- The share dialog gains a quiet **Copy link** button under the people list. It copies `https://li.uselister.com/lists/<id>` and says "Link copied." A list that isn't saved yet is saved first, the same way sharing does.
+- The share dialog gains a quiet **Copy link** button at the bottom left, across from **Done**, where the owner asked for it. It copies `https://li.uselister.com/lists/<id>` and says "Link copied." A list that isn't saved yet is saved first, the same way sharing does.
 - When the clipboard is refused, the note shows the link as selectable text instead.
 - A list with no title and no items asks for one first, because leaving it would discard the list and break the link.
 - When no invite is sent, the note says "No invite was sent this time, so copy the link and send it yourself."
@@ -51,6 +51,7 @@ Rulings: D104 (milestone order).
 
 - After **Stop invites**, the stop page offers **Turn invites back on**, which posts the same token to `POST /invites/start`.
 - A signed-in person whose address has invites off sees "Invite emails are off for this address." in the index footer, with a quiet **Turn invites on** button that posts to `POST /invites/on`.
+- With invites on, the footer has a quiet **Stop invite emails** button that posts to `POST /invites/off`, so a person who no longer has an invite email can still turn them off. The owner asked for it during the human test.
 
 ### Empty lists
 
@@ -74,8 +75,8 @@ Rulings: D104 (milestone order).
 1. As the owner, open a list, select **Share**, then **Copy link**. Paste it into a message: it's the list's address.
 2. On an iPhone, open lister in Safari, then **Share**, **Add to Home Screen**. The icon is the blue check list, with no black corners.
 3. As a shared person, open a list shared with you. Select **Leave**, then confirm. The index no longer shows it. As the owner, the share dialog no longer lists that person.
-4. From a test invite, open the stop link and select **Stop invites**, then **Turn invites back on**. Share another list with that address: the invite arrives.
-5. Stop invites again for the spare address, sign in as it, and select **Turn invites on** in the index footer. The note goes away.
+4. If a test invite email is at hand, open its stop link and select **Stop invites**, then **Turn invites back on**. Otherwise skip to step 5.
+5. Sign in as a spare address and select **Stop invite emails** in the index footer. The footer says invite emails are off. As owner A, share a list with the spare address: no invite arrives. As the spare address, select **Turn invites on**. As a different owner B, share a list with the spare address: the invite arrives. A second share from A wouldn't send one, because an owner invites an address at most once a day.
 6. Select **New list**, type an item, delete it, and select the back arrow. The index shows no "Untitled" row.
 7. Open a list and edit an item. The line below the list says "Edited today at" the current time. Check an item as a shared person; the owner's line doesn't change.
 8. On a phone, open a list in Christmas mode. The browser bar matches the cream page, or the deep green in dark mode. Turn Christmas mode off; the bar goes back.
