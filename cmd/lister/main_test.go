@@ -49,6 +49,28 @@ func TestConfigProduction(t *testing.T) {
 	if !ok || r.APIKey != "k" || c.baseURL != "https://li.uselister.com" || c.clientIPHeader != "Fly-Client-IP" {
 		t.Fatalf("config = %+v", c)
 	}
+	if c.canonicalHost != "li.uselister.com" {
+		t.Fatalf("canonical host = %q", c.canonicalHost)
+	}
+}
+
+func TestConfigDevHasNoCanonicalHost(t *testing.T) {
+	c, _ := loadConfig(envOf(map[string]string{"LISTER_DEV": "1"}))
+	if c.canonicalHost != "" {
+		t.Fatalf("canonical host = %q", c.canonicalHost)
+	}
+}
+
+func TestConfigLogKey(t *testing.T) {
+	c, _ := loadConfig(envOf(map[string]string{"LISTER_DEV": "1", "LISTER_LOG_KEY": "secret"}))
+	if string(c.logKey) != "secret" {
+		t.Fatalf("log key = %q", c.logKey)
+	}
+	a, _ := loadConfig(envOf(map[string]string{"LISTER_DEV": "1"}))
+	b, _ := loadConfig(envOf(map[string]string{"LISTER_DEV": "1"}))
+	if len(a.logKey) != 32 || string(a.logKey) == string(b.logKey) {
+		t.Fatalf("a missing key isn't random: %x, %x", a.logKey, b.logKey)
+	}
 }
 
 func TestConfigRejectsNewlineInFrom(t *testing.T) {

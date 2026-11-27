@@ -39,8 +39,14 @@
 
 <footer class="page-foot">
 	<p>Signed in as {{.Email}}.</p>
-	<form method="post" action="/signout">
-		<button class="button button--quiet" type="submit">Sign out</button>
-	</form>
+	<div class="page-foot__actions">
+		<form method="post" action="/signout">
+			<button class="button button--quiet" type="submit">Sign out</button>
+		</form>
+		<form method="post" action="/signout/all">
+			<button class="button button--quiet" type="submit">Sign out everywhere</button>
+		</form>
+		<a class="button button--quiet" href="/account/delete">Delete account</a>
+	</div>
 </footer>
 {{template "end"}}

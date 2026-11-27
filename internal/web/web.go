@@ -12,6 +12,7 @@ import (
 	"log/slog"
 	"mime"
 	"net/http"
+	"strings"
 	"time"
 
 	"lister/internal/auth"
@@ -30,10 +31,18 @@ var pages = template.Must(template.ParseFS(files, "templates/*.html"))
 const (
 	sessionCookie     = "lister_session"
 	pendingCookie     = "lister_pending"
+	deviceCookie      = "lister_device"
 	MaxIPRequests     = 10            // sign-in requests per IP at once, refilling over ipRequestWindow
 	ipRequestWindow   = 6 * time.Hour // so one IP sends at most 40 sign-in emails a day
 	MaxIPCodeAttempts = 10            // code attempts per IP, refilling over auth.RequestTTL
 	maxBodyBytes      = 16 << 10      // fits a 1,000-character item in JSON
+	// MaxSiteWrongCodes is the site-wide brake: wrong codes from browsers
+	// that aren't known devices, refilling over an hour.
+	MaxSiteWrongCodes = 50
+	brakeKey          = "site"
+	// MaxUserWrites is the API writes one user makes at once, refilling over a
+	// minute. Every write takes the one database connection.
+	MaxUserWrites = 120
 )
 
 type Server struct {
@@ -47,15 +56,23 @@ type Server struct {
 	ClientIPHeader string
 	// Ping reports whether the database answers, for the health check.
 	Ping func(context.Context) error
+	// CanonicalHost is the host every other host redirects to, such as
+	// li.uselister.com. Empty turns the redirect off, as in dev mode.
+	CanonicalHost string
+	// LogKey keys the hashes of addresses in security events.
+	LogKey []byte
 
-	ipLimit   tokenBucket
-	codeLimit tokenBucket
+	ipLimit    tokenBucket
+	codeLimit  tokenBucket
+	codeBrake  tokenBucket
+	writeLimit tokenBucket
+	writeLog   tokenBucket // one write_limited event per user a minute
 }
 
 // Handler returns the server's routes wrapped in security middleware.
 func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
-	mux.Handle("GET /static/", http.FileServerFS(files))
+	mux.Handle("GET /static/", noListings(http.FileServerFS(files)))
 	mux.HandleFunc("GET /healthz", s.healthz)
 	mux.HandleFunc("GET /{$}", s.home)
 	mux.HandleFunc("GET /signin", s.signinForm)
@@ -65,13 +82,41 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /signin/link", s.linkConfirm)
 	mux.HandleFunc("POST /signin/link", s.signinLink)
 	mux.HandleFunc("POST /signout", s.signout)
+	mux.HandleFunc("POST /signout/all", s.signoutAll)
+	mux.HandleFunc("GET /account/delete", s.deleteAccountForm)
+	mux.HandleFunc("POST /account/delete", s.deleteAccount)
 	mux.HandleFunc("GET /invites/stop", s.stopInvitesForm)
 	mux.HandleFunc("POST /invites/stop", s.stopInvites)
 	mux.HandleFunc("GET /lists/new", s.newList)
 	mux.HandleFunc("GET /lists/{list}", s.listPage)
 	s.apiRoutes(mux)
 
-	return s.headers(http.NewCrossOriginProtection().Handler(mux))
+	return s.canonicalHost(s.headers(http.NewCrossOriginProtection().Handler(mux)))
+}
+
+// canonicalHost sends a request for any other host, such as uselister.fly.dev,
+// to the same path on CanonicalHost. The health check is exempt, because
+// the proxy calls the machine directly.
+func (s *Server) canonicalHost(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if s.CanonicalHost == "" || strings.EqualFold(r.Host, s.CanonicalHost) || r.URL.Path == "/healthz" {
+			next.ServeHTTP(w, r)
+			return
+		}
+		http.Redirect(w, r, "https://"+s.CanonicalHost+r.URL.RequestURI(), http.StatusPermanentRedirect)
+	})
+}
+
+// noListings answers 404 for a folder, so /static/ never lists its files.
+// The file server redirects a folder without its slash to one with it.
+func noListings(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasSuffix(r.URL.Path, "/") {
+			http.NotFound(w, r)
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
 }
 
 func (s *Server) headers(next http.Handler) http.Handler {
@@ -83,6 +128,7 @@ func (s *Server) headers(next http.Handler) http.Handler {
 		// Keeps the sign-in link token out of Referer headers.
 		h.Set("Referrer-Policy", "no-referrer")
 		h.Set("Cross-Origin-Opener-Policy", "same-origin")
+		h.Set("Permissions-Policy", "accelerometer=(), camera=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), payment=(), usb=()")
 		if !s.Dev {
 			h.Set("Strict-Transport-Security", "max-age=63072000; includeSubDomains")
 		}
@@ -165,6 +211,7 @@ func (s *Server) signinForm(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) signin(w http.ResponseWriter, r *http.Request) {
 	if !s.ipLimit.allow(s.clientIP(r), MaxIPRequests, ipRequestWindow) {
+		s.event(r, "signin_ip_limited", "")
 		s.render(w, http.StatusTooManyRequests, "signin.html", map[string]any{"Error": "Too many sign-in requests from this network. Try again in an hour."})
 		return
 	}
@@ -173,23 +220,24 @@ func (s *Server) signin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	email := r.PostFormValue("email")
-	id, err := s.Auth.RequestSignIn(r.Context(), email)
+	id, err := s.Auth.RequestSignIn(r.Context(), email, s.cookie(r, deviceCookie))
 	switch {
 	case errors.Is(err, auth.ErrBadEmail):
 		s.render(w, http.StatusBadRequest, "signin.html", map[string]any{"Error": "Enter a valid email address.", "Email": email})
 		return
 	case errors.Is(err, auth.ErrRateLimited):
+		s.event(r, "signin_address_limited", normalized(email))
 		s.render(w, http.StatusTooManyRequests, "signin.html", map[string]any{"Error": "Too many sign-in requests for this address. Try again later, or use the last email you got."})
 		return
 	case errors.Is(err, auth.ErrEmailBudget):
-		s.Log.Warn("daily sign-in email budget spent")
+		s.event(r, "signin_budget_spent", normalized(email))
 		s.render(w, http.StatusServiceUnavailable, "signin.html", map[string]any{"Error": "Lister has sent all the sign-in emails it can for today. Try again tomorrow."})
 		return
 	case err != nil:
 		s.fail(w, err)
 		return
 	}
-	s.setCookie(w, pendingCookie, id, auth.RequestTTL)
+	s.setCookie(w, pendingCookie, id, auth.PendingTTL)
 	// Redirect so a phone that reloads the tab shows the code form again
 	// instead of resubmitting the email and sending a second code.
 	http.Redirect(w, r, "/signin/code", http.StatusSeeOther)
@@ -201,7 +249,7 @@ func (s *Server) codeForm(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/signin", http.StatusSeeOther)
 		return
 	}
-	email, err := s.Auth.RequestEmail(r.Context(), c.Value)
+	p, err := s.Auth.Pending(r.Context(), c.Value)
 	if errors.Is(err, auth.ErrInvalid) {
 		http.Redirect(w, r, "/signin", http.StatusSeeOther)
 		return
@@ -210,18 +258,28 @@ func (s *Server) codeForm(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, err)
 		return
 	}
+	if p.Used {
+		s.render(w, http.StatusOK, "signin.html", map[string]any{"Error": "That sign-in was already used. To sign in here, request a new code.", "Email": p.Email})
+		return
+	}
+	if !p.Open {
+		s.render(w, http.StatusOK, "signin.html", map[string]any{"Error": "That code expired. Request a new one.", "Email": p.Email})
+		return
+	}
 	// The error comes from a fixed list, never from the query string itself.
-	s.render(w, http.StatusOK, "code.html", map[string]any{"Email": email, "Error": codeErrors[r.URL.Query().Get("e")]})
+	s.render(w, http.StatusOK, "code.html", map[string]any{"Email": p.Email, "Error": codeErrors[r.URL.Query().Get("e")]})
 }
 
 var codeErrors = map[string]string{
 	"wrong":  "That code didn't work. Check it, or request a new one.",
 	"locked": "Codes are paused for this address after too many wrong tries. Use the link in the email instead.",
 	"limit":  "Too many attempts. Try again in 15 minutes, or use the link in the email.",
+	"brake":  "Codes are paused for a while after too many wrong tries across lister. Use the link in the email instead.",
 }
 
 func (s *Server) signinCode(w http.ResponseWriter, r *http.Request) {
 	if !s.codeLimit.allow(s.clientIP(r), MaxIPCodeAttempts, auth.RequestTTL) {
+		s.event(r, "code_ip_limited", "")
 		http.Redirect(w, r, "/signin/code?e=limit", http.StatusSeeOther)
 		return
 	}
@@ -230,14 +288,36 @@ func (s *Server) signinCode(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/signin", http.StatusSeeOther)
 		return
 	}
+	// A missing request falls through to VerifyCode, which refuses it.
+	p, err := s.Auth.Pending(r.Context(), c.Value)
+	if err != nil && !errors.Is(err, auth.ErrInvalid) {
+		s.fail(w, err)
+		return
+	}
+	// Known devices skip the brake: an attacker can't start their requests.
+	// A try takes a token up front, so tries sent together can't pass the
+	// brake at once, and a right code gives it back.
+	braked := p.Open && !p.Known
+	if braked && !s.codeBrake.allow(brakeKey, MaxSiteWrongCodes, time.Hour) {
+		s.event(r, "code_brake", p.Email)
+		http.Redirect(w, r, "/signin/code?e=brake", http.StatusSeeOther)
+		return
+	}
 	token, err := s.Auth.VerifyCode(r.Context(), c.Value, r.PostFormValue("code"))
+	if braked && !errors.Is(err, auth.ErrInvalid) {
+		s.codeBrake.giveBack(brakeKey, MaxSiteWrongCodes)
+	}
 	// Redirect on failure too, so a reload doesn't resubmit a wrong code and
 	// use up the address's daily allowance.
 	if errors.Is(err, auth.ErrCodesLocked) {
+		s.event(r, "code_locked", p.Email)
 		http.Redirect(w, r, "/signin/code?e=locked", http.StatusSeeOther)
 		return
 	}
 	if errors.Is(err, auth.ErrInvalid) {
+		if p.Open {
+			s.event(r, "code_wrong", p.Email)
+		}
 		http.Redirect(w, r, "/signin/code?e=wrong", http.StatusSeeOther)
 		return
 	}
@@ -269,6 +349,7 @@ func (s *Server) linkConfirm(w http.ResponseWriter, r *http.Request) {
 func (s *Server) signinLink(w http.ResponseWriter, r *http.Request) {
 	token, err := s.Auth.VerifyLink(r.Context(), r.PostFormValue("t"))
 	if errors.Is(err, auth.ErrInvalid) {
+		s.event(r, "link_invalid", "")
 		s.render(w, http.StatusUnauthorized, "signin.html", map[string]any{"Error": "That sign-in link has expired or was already used. Request a new one."})
 		return
 	}
@@ -323,6 +404,57 @@ func (s *Server) signout(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, "/signin", http.StatusSeeOther)
 }
 
+// signoutAll ends every session the user has and forgets their known
+// devices, for a lost or shared device.
+func (s *Server) signoutAll(w http.ResponseWriter, r *http.Request) {
+	if user, ok := s.currentUser(r); ok {
+		if err := s.Auth.SignOutEverywhere(r.Context(), user.ID); err != nil {
+			s.fail(w, err)
+			return
+		}
+		s.event(r, "signout_everywhere", user.Email)
+	}
+	s.setCookie(w, sessionCookie, "", -1)
+	s.setCookie(w, deviceCookie, "", -1)
+	http.Redirect(w, r, "/signin", http.StatusSeeOther)
+}
+
+// deleteAccountForm says what deleting the account removes, with a button.
+func (s *Server) deleteAccountForm(w http.ResponseWriter, r *http.Request) {
+	user, ok := s.currentUser(r)
+	if !ok {
+		http.Redirect(w, r, "/signin", http.StatusSeeOther)
+		return
+	}
+	owned, err := s.Lists.Index(r.Context(), actor(user))
+	if err != nil {
+		s.fail(w, err)
+		return
+	}
+	shared, err := s.Lists.Shared(r.Context(), actor(user))
+	if err != nil {
+		s.fail(w, err)
+		return
+	}
+	s.render(w, http.StatusOK, "delete.html", map[string]any{"Email": user.Email, "Owned": len(owned), "Shared": len(shared)})
+}
+
+func (s *Server) deleteAccount(w http.ResponseWriter, r *http.Request) {
+	user, ok := s.currentUser(r)
+	if !ok {
+		http.Redirect(w, r, "/signin", http.StatusSeeOther)
+		return
+	}
+	if err := s.Auth.DeleteAccount(r.Context(), user.ID); err != nil {
+		s.fail(w, err)
+		return
+	}
+	s.event(r, "account_deleted", user.Email)
+	s.setCookie(w, sessionCookie, "", -1)
+	s.setCookie(w, deviceCookie, "", -1)
+	http.Redirect(w, r, "/signin", http.StatusSeeOther)
+}
+
 func (s *Server) startSession(w http.ResponseWriter, r *http.Request, token string) {
 	// The new session already exists, so a failed revoke is logged rather
 	// than leaving the user signed out with an orphaned session.
@@ -333,6 +465,14 @@ func (s *Server) startSession(w http.ResponseWriter, r *http.Request, token stri
 	}
 	s.setCookie(w, pendingCookie, "", -1)
 	s.setCookie(w, sessionCookie, token, auth.SessionTTL)
+	// The session works without a device cookie, so a failure here is logged.
+	if u, err := s.Auth.SessionUser(r.Context(), token); err != nil {
+		s.Log.Error("look up new session", "err", err)
+	} else if device, err := s.Auth.AddDevice(r.Context(), u.Email, s.cookie(r, deviceCookie)); err != nil {
+		s.Log.Error("add device", "err", err)
+	} else {
+		s.setCookie(w, deviceCookie, device, auth.DeviceTTL)
+	}
 	http.Redirect(w, r, "/", http.StatusSeeOther)
 }
 
@@ -343,6 +483,20 @@ func (s *Server) currentUser(r *http.Request) (auth.User, bool) {
 	}
 	u, err := s.Auth.SessionUser(r.Context(), c.Value)
 	return u, err == nil
+}
+
+// cookie returns the named cookie's value, or empty.
+func (s *Server) cookie(r *http.Request, base string) string {
+	if c, err := r.Cookie(s.name(base)); err == nil {
+		return c.Value
+	}
+	return ""
+}
+
+// normalized returns the address for a security event, or empty if it isn't one.
+func normalized(email string) string {
+	e, _ := auth.NormalizeEmail(email)
+	return e
 }
 
 // name adds the __Host- prefix outside dev mode, so the browser rejects the

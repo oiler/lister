@@ -1,7 +1,10 @@
 package web
 
 import (
+	"bytes"
 	"context"
+	"database/sql"
+	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
@@ -12,6 +15,7 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+	"time"
 
 	"lister/internal/auth"
 	"lister/internal/lists"
@@ -41,6 +45,12 @@ func newServer(t *testing.T) (*httptest.Server, *captureMailer) {
 
 func newServerMode(t *testing.T, dev bool) (*httptest.Server, *captureMailer) {
 	t.Helper()
+	return newServerWith(t, dev, nil)
+}
+
+// newServerWith lets a test change the server before it starts.
+func newServerWith(t *testing.T, dev bool, configure func(*Server, *sql.DB)) (*httptest.Server, *captureMailer) {
+	t.Helper()
 	db, err := store.Open(filepath.Join(t.TempDir(), "test.db"))
 	if err != nil {
 		t.Fatal(err)
@@ -52,6 +62,9 @@ func newServerMode(t *testing.T, dev bool) (*httptest.Server, *captureMailer) {
 		Lists: &lists.Service{DB: db},
 		Dev:   dev,
 		Log:   slog.New(slog.NewTextHandler(io.Discard, nil)),
+	}
+	if configure != nil {
+		configure(srv, db)
 	}
 	ts := httptest.NewServer(srv.Handler())
 	t.Cleanup(ts.Close)
@@ -163,7 +176,7 @@ func TestSecurityHeaders(t *testing.T) {
 	ts, _ := newServer(t)
 	resp, _ := http.Get(ts.URL + "/signin")
 	body(t, resp)
-	for _, h := range []string{"Content-Security-Policy", "X-Content-Type-Options", "Referrer-Policy"} {
+	for _, h := range []string{"Content-Security-Policy", "X-Content-Type-Options", "Referrer-Policy", "Permissions-Policy"} {
 		if resp.Header.Get(h) == "" {
 			t.Errorf("missing %s", h)
 		}
@@ -277,5 +290,269 @@ func TestWrongCodeRedirectsToForm(t *testing.T) {
 	resp, _ = c.Get(ts.URL + resp.Header.Get("Location"))
 	if got := body(t, resp); !strings.Contains(got, "That code didn") {
 		t.Fatalf("code page after wrong code: %s", got)
+	}
+}
+
+func TestHostRedirect(t *testing.T) {
+	ts, _ := newServerWith(t, false, func(s *Server, _ *sql.DB) {
+		s.CanonicalHost = "li.example.com"
+	})
+	c := noRedirect(&http.Client{})
+	resp, _ := c.Get(ts.URL + "/signin?x=1")
+	body(t, resp)
+	if resp.StatusCode != http.StatusPermanentRedirect || resp.Header.Get("Location") != "https://li.example.com/signin?x=1" {
+		t.Fatalf("got %d to %q", resp.StatusCode, resp.Header.Get("Location"))
+	}
+	resp, _ = c.Get(ts.URL + "/healthz")
+	if got := body(t, resp); resp.StatusCode != http.StatusOK || got != "ok\n" {
+		t.Fatalf("healthz: got %d %q", resp.StatusCode, got)
+	}
+	req, _ := http.NewRequest("GET", ts.URL+"/signin", nil)
+	req.Host = "LI.example.com"
+	resp, _ = c.Do(req)
+	body(t, resp)
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("canonical host: got %d", resp.StatusCode)
+	}
+}
+
+func TestStaticHasNoListings(t *testing.T) {
+	ts, _ := newServer(t)
+	for _, p := range []string{"/static/", "/static/xmas/", "/static/xmas", "/static/js/"} {
+		resp, _ := http.Get(ts.URL + p)
+		got := body(t, resp)
+		if resp.StatusCode != http.StatusNotFound || strings.Contains(got, "href") {
+			t.Errorf("%s: got %d %q", p, resp.StatusCode, got)
+		}
+	}
+	resp, _ := http.Get(ts.URL + "/static/app.css")
+	body(t, resp)
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("app.css: got %d", resp.StatusCode)
+	}
+}
+
+// logTo sends the server's log to a buffer.
+func logTo(buf *bytes.Buffer) func(*Server, *sql.DB) {
+	return func(s *Server, _ *sql.DB) {
+		s.Log = slog.New(slog.NewTextHandler(buf, nil))
+		s.LogKey = []byte("test key")
+	}
+}
+
+func TestSecurityEventsHashAddresses(t *testing.T) {
+	var buf bytes.Buffer
+	ts, _ := newServerWith(t, true, logTo(&buf))
+	c := noRedirect(newClient(t))
+	resp, _ := c.PostForm(ts.URL+"/signin", url.Values{"email": {"ana@example.com"}})
+	body(t, resp)
+	resp, _ = c.PostForm(ts.URL+"/signin/code", url.Values{"code": {"000000"}})
+	body(t, resp)
+	resp, _ = c.PostForm(ts.URL+"/signin/link", url.Values{"t": {"bogus"}})
+	body(t, resp)
+	log := buf.String()
+	for _, want := range []string{"event=code_wrong", "event=link_invalid", "email=" + hashed([]byte("test key"), "ana@example.com")} {
+		if !strings.Contains(log, want) {
+			t.Errorf("log lacks %q:\n%s", want, log)
+		}
+	}
+	if strings.Contains(log, "ana@example.com") || strings.Contains(log, "127.0.0.1") {
+		t.Fatalf("log holds a plain address:\n%s", log)
+	}
+}
+
+func TestAPIErrorLogOmitsPath(t *testing.T) {
+	var buf bytes.Buffer
+	var db *sql.DB
+	ts, mail := newServerWith(t, true, func(s *Server, d *sql.DB) {
+		logTo(&buf)(s, d)
+		db = d
+	})
+	c := signInClient(t, ts.URL, mail, "ana@example.com")
+	listURL := ts.URL + "/api/lists/0b9f4b3a-2d7c-4e8a-9a51-6f0c2b1d3e4f"
+	body(t, send(t, c, "PUT", listURL, "application/json", `{"name":"x","create":true}`))
+	// Sessions still check out, but writes to shares fail.
+	if _, err := db.Exec(`DROP TABLE shares`); err != nil {
+		t.Fatal(err)
+	}
+	resp := send(t, c, "DELETE", listURL+"/shares/secret%40example.com", "", "")
+	body(t, resp)
+	if resp.StatusCode != http.StatusInternalServerError {
+		t.Fatalf("got %d, want 500", resp.StatusCode)
+	}
+	if strings.Contains(buf.String(), "secret") || !strings.Contains(buf.String(), "{email}") {
+		t.Fatalf("log:\n%s", buf.String())
+	}
+}
+
+func TestWriteLimitPerUser(t *testing.T) {
+	ts, mail := newServer(t)
+	c := signInClient(t, ts.URL, mail, "ana@example.com")
+	listURL := ts.URL + "/api/lists/0b9f4b3a-2d7c-4e8a-9a51-6f0c2b1d3e4f"
+	var last int
+	for range MaxUserWrites + 1 {
+		resp := send(t, c, "PUT", listURL, "application/json", `{"name":"x","create":true}`)
+		body(t, resp)
+		last = resp.StatusCode
+	}
+	if last != http.StatusTooManyRequests {
+		t.Fatalf("got %d, want 429", last)
+	}
+	resp := send(t, c, "GET", listURL, "", "")
+	body(t, resp)
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("read after the write limit: got %d", resp.StatusCode)
+	}
+	other := signInClient(t, ts.URL, mail, "bo@example.com")
+	resp = send(t, other, "PUT", ts.URL+"/api/lists/1b9f4b3a-2d7c-4e8a-9a51-6f0c2b1d3e4f", "application/json", `{"name":"x","create":true}`)
+	body(t, resp)
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("another user: got %d", resp.StatusCode)
+	}
+}
+
+func TestWrongCodeBrake(t *testing.T) {
+	var srv *Server
+	ts, mail := newServerWith(t, true, func(s *Server, _ *sql.DB) { srv = s })
+	known := signInClient(t, ts.URL, mail, "ana@example.com")
+	for range MaxSiteWrongCodes {
+		srv.codeBrake.allow(brakeKey, MaxSiteWrongCodes, time.Hour)
+	}
+	stranger := noRedirect(newClient(t))
+	resp, _ := stranger.PostForm(ts.URL+"/signin", url.Values{"email": {"ana@example.com"}})
+	body(t, resp)
+	code := codeRe.FindStringSubmatch(mail.last)[1]
+	resp, _ = stranger.PostForm(ts.URL+"/signin/code", url.Values{"code": {code}})
+	body(t, resp)
+	if loc := resp.Header.Get("Location"); loc != "/signin/code?e=brake" {
+		t.Fatalf("unknown browser: redirect to %q, want the brake", loc)
+	}
+	// The browser that signed in before is a known device, so the brake doesn't apply.
+	noRedirect(known)
+	resp, _ = known.PostForm(ts.URL+"/signin", url.Values{"email": {"ana@example.com"}})
+	body(t, resp)
+	code = codeRe.FindStringSubmatch(mail.last)[1]
+	resp, _ = known.PostForm(ts.URL+"/signin/code", url.Values{"code": {code}})
+	body(t, resp)
+	if loc := resp.Header.Get("Location"); loc != "/" {
+		t.Fatalf("known device: redirect to %q, want /", loc)
+	}
+}
+
+func TestExpiredCodeSaysSo(t *testing.T) {
+	now := time.Now()
+	ts, _ := newServerWith(t, true, func(s *Server, _ *sql.DB) {
+		s.Auth.Now = func() time.Time { return now }
+	})
+	c := newClient(t)
+	resp, _ := c.PostForm(ts.URL+"/signin", url.Values{"email": {"ana@example.com"}})
+	body(t, resp)
+	// The pending cookie outlives the request, so the page can say it expired.
+	for _, ck := range resp.Request.Response.Cookies() {
+		if ck.Name == pendingCookie && ck.MaxAge < int(auth.PendingTTL.Seconds()) {
+			t.Fatalf("pending cookie lasts %ds", ck.MaxAge)
+		}
+	}
+	now = now.Add(auth.RequestTTL + time.Minute)
+	resp, _ = c.Get(ts.URL + "/signin/code")
+	got := body(t, resp)
+	if !strings.Contains(got, "That code expired") || !strings.Contains(got, `value="ana@example.com"`) {
+		t.Fatalf("code page after expiry: %s", got)
+	}
+}
+
+func TestSignOutEverywhereEndsOtherSessions(t *testing.T) {
+	ts, mail := newServer(t)
+	phone := signInClient(t, ts.URL, mail, "ana@example.com")
+	laptop := signInClient(t, ts.URL, mail, "ana@example.com")
+	resp, _ := laptop.PostForm(ts.URL+"/signout/all", nil)
+	if got := body(t, resp); !strings.Contains(got, "Sign in to lister") {
+		t.Fatalf("after sign-out everywhere: %s", got)
+	}
+	resp, _ = phone.Get(ts.URL + "/")
+	if got := body(t, resp); !strings.Contains(got, "Sign in to lister") {
+		t.Fatalf("other device still signed in: %s", got)
+	}
+}
+
+func TestDeleteAccount(t *testing.T) {
+	ts, mail := newServer(t)
+	ana := signInClient(t, ts.URL, mail, "ana@example.com")
+	bo := signInClient(t, ts.URL, mail, "bo@example.com")
+	for _, id := range []string{"0b9f4b3a-2d7c-4e8a-9a51-6f0c2b1d3e4f", "1b9f4b3a-2d7c-4e8a-9a51-6f0c2b1d3e4f"} {
+		body(t, send(t, ana, "PUT", ts.URL+"/api/lists/"+id, "application/json", `{"name":"x","create":true}`))
+	}
+	body(t, send(t, ana, "POST", ts.URL+"/api/lists/0b9f4b3a-2d7c-4e8a-9a51-6f0c2b1d3e4f/shares", "application/json", `{"email":"bo@example.com"}`))
+
+	resp, _ := ana.Get(ts.URL + "/account/delete")
+	if got := body(t, resp); !strings.Contains(got, "your 2 lists") || strings.Contains(got, "shared with you") {
+		t.Fatalf("confirm page: %s", got)
+	}
+	resp, _ = ana.PostForm(ts.URL+"/account/delete", nil)
+	if got := body(t, resp); !strings.Contains(got, "Sign in to lister") {
+		t.Fatalf("after delete: %s", got)
+	}
+	resp, _ = bo.Get(ts.URL + "/")
+	if got := body(t, resp); strings.Contains(got, "Shared with you") {
+		t.Fatalf("deleted owner's list still shared: %s", got)
+	}
+	resp, _ = http.Get(ts.URL + "/account/delete")
+	body(t, resp)
+	if resp.Request.URL.Path != "/signin" {
+		t.Fatalf("signed out: landed on %s", resp.Request.URL.Path)
+	}
+}
+
+func TestUsedCodePageSaysSo(t *testing.T) {
+	ts, mail := newServer(t)
+	laptop := newClient(t)
+	resp, _ := laptop.PostForm(ts.URL+"/signin", url.Values{"email": {"ana@example.com"}})
+	body(t, resp)
+	link := linkRe.FindStringSubmatch(mail.last)[1]
+	resp, _ = newClient(t).PostForm(ts.URL+"/signin/link", url.Values{"t": {link}})
+	body(t, resp)
+	resp, _ = laptop.Get(ts.URL + "/signin/code")
+	if got := body(t, resp); !strings.Contains(got, "already used") || strings.Contains(got, "expired") {
+		t.Fatalf("code page after the link was used: %s", got)
+	}
+}
+
+func TestDeletePagePluralizes(t *testing.T) {
+	ts, mail := newServer(t)
+	ana := signInClient(t, ts.URL, mail, "ana@example.com")
+	body(t, send(t, ana, "PUT", ts.URL+"/api/lists/0b9f4b3a-2d7c-4e8a-9a51-6f0c2b1d3e4f", "application/json", `{"name":"x","create":true}`))
+	resp, _ := ana.Get(ts.URL + "/account/delete")
+	if got := body(t, resp); !strings.Contains(got, "your 1 list and") || strings.Contains(got, "shared with you") {
+		t.Fatalf("confirm page: %s", got)
+	}
+}
+
+func TestWriteLimitLogsOncePerMinute(t *testing.T) {
+	var buf bytes.Buffer
+	ts, mail := newServerWith(t, true, logTo(&buf))
+	c := signInClient(t, ts.URL, mail, "ana@example.com")
+	for range MaxUserWrites + 5 {
+		body(t, send(t, c, "PUT", ts.URL+"/api/lists/0b9f4b3a-2d7c-4e8a-9a51-6f0c2b1d3e4f", "application/json", `{"name":"x","create":true}`))
+	}
+	if n := strings.Count(buf.String(), "event=write_limited"); n != 1 {
+		t.Fatalf("%d write_limited lines, want 1", n)
+	}
+}
+
+func TestRightCodeGivesBrakeTokenBack(t *testing.T) {
+	var srv *Server
+	ts, mail := newServerWith(t, true, func(s *Server, _ *sql.DB) { srv = s })
+	for range MaxSiteWrongCodes - 1 {
+		srv.codeBrake.allow(brakeKey, MaxSiteWrongCodes, time.Hour)
+	}
+	for i := range 2 { // one token left, and each right code gives it back
+		c := noRedirect(newClient(t))
+		resp, _ := c.PostForm(ts.URL+"/signin", url.Values{"email": {fmt.Sprintf("p%d@example.com", i)}})
+		body(t, resp)
+		resp, _ = c.PostForm(ts.URL+"/signin/code", url.Values{"code": {codeRe.FindStringSubmatch(mail.last)[1]}})
+		body(t, resp)
+		if loc := resp.Header.Get("Location"); loc != "/" {
+			t.Fatalf("sign-in %d: redirect to %q, want /", i, loc)
+		}
 	}
 }

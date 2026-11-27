@@ -133,6 +133,8 @@ button, input, textarea { font: inherit; color: inherit; }
 
 form { display: grid; gap: 0.5rem; margin-block: 1rem; }
 .page-foot form { display: block; margin: 0.5rem 0 0; }
+.page-foot__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0 0.25rem; }
+.page-foot__actions > a { margin-top: 0.5rem; }
 
 input[type="email"], input[inputmode="numeric"] {
 	padding: 0.6rem 0.75rem;

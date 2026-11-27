@@ -30,6 +30,26 @@ type bucket struct {
 func (l *tokenBucket) allow(key string, burst int, window time.Duration) bool {
 	l.mu.Lock()
 	defer l.mu.Unlock()
+	b := l.refill(key, burst, window)
+	if b == nil || b.tokens < 1 {
+		return false
+	}
+	b.tokens--
+	return true
+}
+
+// giveBack returns a token that allow took, up to burst.
+func (l *tokenBucket) giveBack(key string, burst int) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if b, ok := l.buckets[key]; ok {
+		b.tokens = min(float64(burst), b.tokens+1)
+	}
+}
+
+// refill returns key's bucket brought up to date, or nil when the limiter
+// is full and key is new. The caller holds l.mu.
+func (l *tokenBucket) refill(key string, burst int, window time.Duration) *bucket {
 	now := time.Now()
 	if l.now != nil {
 		now = l.now()
@@ -51,18 +71,14 @@ func (l *tokenBucket) allow(key string, burst int, window time.Duration) bool {
 	b, ok := l.buckets[key]
 	if !ok {
 		if len(l.buckets) >= maxLimiterKeys {
-			return false
+			return nil
 		}
 		b = &bucket{tokens: float64(burst), last: now}
 		l.buckets[key] = b
 	}
 	b.tokens = min(float64(burst), b.tokens+now.Sub(b.last).Seconds()*rate)
 	b.last = now
-	if b.tokens < 1 {
-		return false
-	}
-	b.tokens--
-	return true
+	return b
 }
 
 // clientIP returns the key that per-IP limits count against. Behind a proxy,

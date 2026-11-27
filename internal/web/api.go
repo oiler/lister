@@ -9,6 +9,8 @@ import (
 	"net/http"
 	"net/url"
 	"regexp"
+	"strconv"
+	"time"
 
 	"lister/internal/auth"
 	"lister/internal/lists"
@@ -39,6 +41,14 @@ func (s *Server) api(h apiHandler) http.HandlerFunc {
 			writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "sign in"})
 			return
 		}
+		key := strconv.FormatInt(user.ID, 10)
+		if r.Method != http.MethodGet && !s.writeLimit.allow(key, MaxUserWrites, time.Minute) {
+			if s.writeLog.allow(key, 1, time.Minute) {
+				s.event(r, "write_limited", user.Email)
+			}
+			writeJSON(w, http.StatusTooManyRequests, map[string]string{"error": "slow down"})
+			return
+		}
 		err := h(w, r, user)
 		switch {
 		case err == nil:
@@ -55,7 +65,8 @@ func (s *Server) api(h apiHandler) http.HandlerFunc {
 		case errors.Is(err, lists.ErrLimit):
 			writeJSON(w, http.StatusConflict, map[string]string{"error": "limit reached"})
 		default:
-			s.Log.Error("api", "path", r.URL.Path, "err", err)
+			// The route pattern, not the path, which can hold an address.
+			s.Log.Error("api", "route", r.Pattern, "err", err)
 			writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "something went wrong"})
 		}
 	}

@@ -51,7 +51,7 @@ func newFixture(t *testing.T) *fixture {
 // request starts a sign-in and returns the request ID, code, and link token.
 func (f *fixture) request(t *testing.T, email string) (id, code, link string) {
 	t.Helper()
-	id, err := f.svc.RequestSignIn(context.Background(), email)
+	id, err := f.svc.RequestSignIn(context.Background(), email, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -153,7 +153,7 @@ func TestEmailRateLimit(t *testing.T) {
 	for range MaxEmailRequests {
 		f.request(t, "a@example.com")
 	}
-	if _, err := f.svc.RequestSignIn(context.Background(), "a@example.com"); !errors.Is(err, ErrRateLimited) {
+	if _, err := f.svc.RequestSignIn(context.Background(), "a@example.com", ""); !errors.Is(err, ErrRateLimited) {
 		t.Fatalf("got %v, want ErrRateLimited", err)
 	}
 	f.now = f.now.Add(RequestTTL)
@@ -178,7 +178,7 @@ func TestEmailRateLimitHoldsUnderConcurrency(t *testing.T) {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			if _, err := f.svc.RequestSignIn(context.Background(), "a@example.com"); err == nil {
+			if _, err := f.svc.RequestSignIn(context.Background(), "a@example.com", ""); err == nil {
 				mu.Lock()
 				ok++
 				mu.Unlock()
@@ -233,7 +233,7 @@ func TestEmailDailyLimitPerAddress(t *testing.T) {
 		f.request(t, "ana@example.com")
 	}
 	f.now = f.now.Add(RequestTTL)
-	if _, err := f.svc.RequestSignIn(context.Background(), "ana@example.com"); !errors.Is(err, ErrRateLimited) {
+	if _, err := f.svc.RequestSignIn(context.Background(), "ana@example.com", ""); !errors.Is(err, ErrRateLimited) {
 		t.Fatalf("past the daily limit: %v", err)
 	}
 	f.now = f.now.Add(recordTTL)
@@ -245,9 +245,264 @@ func TestSignInEmailBudget(t *testing.T) {
 	for i := 0; i < MaxSignInEmailsPerDay; i++ {
 		f.request(t, fmt.Sprintf("p%d@example.com", i))
 	}
-	if _, err := f.svc.RequestSignIn(context.Background(), "late@example.com"); !errors.Is(err, ErrEmailBudget) {
+	if _, err := f.svc.RequestSignIn(context.Background(), "late@example.com", ""); !errors.Is(err, ErrEmailBudget) {
 		t.Fatalf("past the site-wide budget: %v", err)
 	}
 	f.now = f.now.Add(recordTTL)
 	f.request(t, "late@example.com")
+}
+
+// device signs in as email and returns the browser's new device token.
+func (f *fixture) device(t *testing.T, email string) string {
+	t.Helper()
+	id, code, _ := f.request(t, email)
+	if _, err := f.svc.VerifyCode(context.Background(), id, code); err != nil {
+		t.Fatal(err)
+	}
+	d, err := f.svc.AddDevice(context.Background(), email, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return d
+}
+
+func TestKnownDeviceHasItsOwnEmailAllowance(t *testing.T) {
+	f := newFixture(t)
+	dev := f.device(t, "ana@example.com")
+	// An attacker uses up the address's daily sign-in emails from an unknown browser.
+	for i := 1; i < MaxEmailRequestsDay; i++ {
+		if i%MaxEmailRequests == 0 {
+			f.now = f.now.Add(RequestTTL)
+		}
+		f.request(t, "ana@example.com")
+	}
+	f.now = f.now.Add(RequestTTL)
+	if _, err := f.svc.RequestSignIn(context.Background(), "ana@example.com", ""); !errors.Is(err, ErrRateLimited) {
+		t.Fatalf("unknown browser: got %v, want ErrRateLimited", err)
+	}
+	if _, err := f.svc.RequestSignIn(context.Background(), "ana@example.com", dev); err != nil {
+		t.Fatalf("known device: got %v, want success", err)
+	}
+	// A device token for another address doesn't count as known.
+	other := f.device(t, "bo@example.com")
+	if _, err := f.svc.RequestSignIn(context.Background(), "ana@example.com", other); !errors.Is(err, ErrRateLimited) {
+		t.Fatalf("other address's device: got %v, want ErrRateLimited", err)
+	}
+}
+
+func TestKnownDeviceSkipsCodeLockout(t *testing.T) {
+	f := newFixture(t)
+	dev := f.device(t, "ana@example.com")
+	for failed := 0; failed < MaxFailedCodesPerDay; {
+		id, code, _ := f.request(t, "ana@example.com")
+		for range MaxCodeAttempts - 1 {
+			if failed == MaxFailedCodesPerDay {
+				break
+			}
+			f.svc.VerifyCode(context.Background(), id, wrongCode(code))
+			failed++
+		}
+		f.now = f.now.Add(RequestTTL)
+	}
+	id, err := f.svc.RequestSignIn(context.Background(), "ana@example.com", dev)
+	if err != nil {
+		t.Fatal(err)
+	}
+	code := codeRe.FindStringSubmatch(f.mail.last)[1]
+	if _, err := f.svc.VerifyCode(context.Background(), id, code); err != nil {
+		t.Fatalf("known device after lockout: got %v, want success", err)
+	}
+}
+
+func TestDeviceExpires(t *testing.T) {
+	f := newFixture(t)
+	dev := f.device(t, "ana@example.com")
+	f.now = f.now.Add(DeviceTTL)
+	id, _ := f.svc.RequestSignIn(context.Background(), "ana@example.com", dev)
+	if p, err := f.svc.Pending(context.Background(), id); err != nil || p.Known {
+		t.Fatalf("expired device: got %+v, %v, want unknown", p, err)
+	}
+}
+
+func TestDevicesCappedPerAddress(t *testing.T) {
+	f := newFixture(t)
+	first := f.device(t, "ana@example.com")
+	for range MaxDevices {
+		f.now = f.now.Add(time.Second)
+		if _, err := f.svc.AddDevice(context.Background(), "ana@example.com", ""); err != nil {
+			t.Fatal(err)
+		}
+	}
+	id, _ := f.svc.RequestSignIn(context.Background(), "ana@example.com", first)
+	if p, _ := f.svc.Pending(context.Background(), id); p.Known {
+		t.Fatal("the oldest device is still known past the cap")
+	}
+}
+
+func TestPending(t *testing.T) {
+	f := newFixture(t)
+	id, code, _ := f.request(t, "ana@example.com")
+	p, err := f.svc.Pending(context.Background(), id)
+	if err != nil || p != (Pending{Email: "ana@example.com", Open: true}) {
+		t.Fatalf("open: got %+v, %v", p, err)
+	}
+	f.svc.VerifyCode(context.Background(), id, code)
+	if p, err := f.svc.Pending(context.Background(), id); err != nil || p.Open || !p.Used || p.Email != "ana@example.com" {
+		t.Fatalf("used: got %+v, %v", p, err)
+	}
+	id, _, _ = f.request(t, "ana@example.com")
+	f.now = f.now.Add(RequestTTL)
+	if p, err := f.svc.Pending(context.Background(), id); err != nil || p.Open || p.Used {
+		t.Fatalf("expired: got %+v, %v", p, err)
+	}
+	if _, err := f.svc.Pending(context.Background(), "bogus"); !errors.Is(err, ErrInvalid) {
+		t.Fatalf("bogus: got %v", err)
+	}
+}
+
+func TestSignOutEverywhere(t *testing.T) {
+	f := newFixture(t)
+	one := f.signIn(t)
+	two := f.signIn(t)
+	dev, _ := f.svc.AddDevice(context.Background(), "a@example.com", "")
+	other := f.device(t, "b@example.com")
+	u, _ := f.svc.SessionUser(context.Background(), one)
+	if err := f.svc.SignOutEverywhere(context.Background(), u.ID); err != nil {
+		t.Fatal(err)
+	}
+	for _, tok := range []string{one, two} {
+		if _, err := f.svc.SessionUser(context.Background(), tok); !errors.Is(err, ErrInvalid) {
+			t.Fatalf("session after sign-out everywhere: got %v", err)
+		}
+	}
+	id, _ := f.svc.RequestSignIn(context.Background(), "a@example.com", dev)
+	if p, _ := f.svc.Pending(context.Background(), id); p.Known {
+		t.Fatal("device still known after sign-out everywhere")
+	}
+	id, _ = f.svc.RequestSignIn(context.Background(), "b@example.com", other)
+	if p, _ := f.svc.Pending(context.Background(), id); !p.Known {
+		t.Fatal("another user's device was removed")
+	}
+}
+
+func TestDeleteAccount(t *testing.T) {
+	f := newFixture(t)
+	ctx := context.Background()
+	tok := f.signIn(t)
+	u, _ := f.svc.SessionUser(ctx, tok)
+	f.svc.AddDevice(ctx, u.Email, "")
+	bo := f.signInAs(t, "b@example.com")
+	db := f.svc.DB
+	exec := func(q string, args ...any) {
+		t.Helper()
+		if _, err := db.Exec(q, args...); err != nil {
+			t.Fatal(err)
+		}
+	}
+	exec(`INSERT INTO lists (id, owner_id, created_at, updated_at) VALUES ('mine', ?, 0, 0), ('bos', ?, 0, 0)`, u.ID, bo.ID)
+	exec(`INSERT INTO items (id, list_id, position, created_at, updated_at, checked, checked_by) VALUES ('i1', 'mine', 1, 0, 0, 0, NULL), ('i2', 'bos', 1, 0, 0, 1, ?)`, u.ID)
+	exec(`INSERT INTO shares (list_id, email, created_at) VALUES ('mine', 'b@example.com', 0), ('bos', ?, 0)`, u.Email)
+	exec(`INSERT INTO invite_blocks (email, created_at) VALUES (?, 0)`, u.Email)
+	exec(`INSERT INTO invites (owner_id, list_id, email, created_at) VALUES (?, 'mine', 'b@example.com', 0)`, u.ID)
+	exec(`INSERT INTO optout_tokens (token_hash, email, created_at) VALUES (x'00', ?, 0)`, u.Email)
+
+	if err := f.svc.DeleteAccount(ctx, u.ID); err != nil {
+		t.Fatal(err)
+	}
+	count := func(q string, args ...any) int {
+		t.Helper()
+		var n int
+		if err := db.QueryRow(q, args...).Scan(&n); err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+	for q, want := range map[string]int{
+		`SELECT count(*) FROM users WHERE email = 'a@example.com'`:                          0,
+		`SELECT count(*) FROM sessions`:                                                     1, // b's
+		`SELECT count(*) FROM devices WHERE email = 'a@example.com'`:                        0,
+		`SELECT count(*) FROM login_requests WHERE email = 'a@example.com'`:                 1, // still count toward the day's limits
+		`SELECT count(*) FROM invites WHERE owner_id IS NULL`:                               1, // still counts toward the invite caps
+		`SELECT count(*) FROM optout_tokens`:                                                0,
+		`SELECT count(*) FROM invite_blocks`:                                                1,
+		`SELECT count(*) FROM lists`:                                                        1, // b's
+		`SELECT count(*) FROM items WHERE list_id = 'mine'`:                                 0,
+		`SELECT count(*) FROM shares`:                                                       0,
+		`SELECT count(*) FROM items WHERE id = 'i2' AND checked = 1 AND checked_by IS NULL`: 1,
+	} {
+		if got := count(q); got != want {
+			t.Errorf("%s: got %d, want %d", q, got, want)
+		}
+	}
+	if _, err := f.svc.SessionUser(ctx, tok); !errors.Is(err, ErrInvalid) {
+		t.Fatalf("session after delete: got %v", err)
+	}
+}
+
+func (f *fixture) signInAs(t *testing.T, email string) User {
+	t.Helper()
+	id, code, _ := f.request(t, email)
+	tok, err := f.svc.VerifyCode(context.Background(), id, code)
+	if err != nil {
+		t.Fatal(err)
+	}
+	u, _ := f.svc.SessionUser(context.Background(), tok)
+	return u
+}
+
+func TestKnownDeviceHasItsOwnShortAllowance(t *testing.T) {
+	f := newFixture(t)
+	dev := f.device(t, "ana@example.com")
+	f.now = f.now.Add(RequestTTL)
+	for range MaxEmailRequests {
+		f.request(t, "ana@example.com")
+	}
+	if _, err := f.svc.RequestSignIn(context.Background(), "ana@example.com", dev); err != nil {
+		t.Fatalf("known device: got %v, want success", err)
+	}
+}
+
+func TestDeleteAccountTwice(t *testing.T) {
+	f := newFixture(t)
+	u := f.signInAs(t, "a@example.com")
+	f.svc.DeleteAccount(context.Background(), u.ID)
+	if err := f.svc.DeleteAccount(context.Background(), u.ID); err != nil {
+		t.Fatalf("second delete: got %v, want nil", err)
+	}
+}
+
+func TestAddDeviceReplacesTheBrowsersOldToken(t *testing.T) {
+	f := newFixture(t)
+	laptop := f.device(t, "ana@example.com")
+	phone := f.device(t, "ana@example.com")
+	for range MaxDevices + 1 {
+		f.now = f.now.Add(time.Second)
+		var err error
+		if phone, err = f.svc.AddDevice(context.Background(), "ana@example.com", phone); err != nil {
+			t.Fatal(err)
+		}
+	}
+	id, _ := f.svc.RequestSignIn(context.Background(), "ana@example.com", laptop)
+	if p, _ := f.svc.Pending(context.Background(), id); !p.Known {
+		t.Fatal("repeated sign-ins on one browser pushed out another")
+	}
+	var n int
+	f.svc.DB.QueryRow(`SELECT count(*) FROM devices`).Scan(&n)
+	if n != 2 {
+		t.Fatalf("%d device rows, want 2", n)
+	}
+}
+
+func TestSignOutEverywhereClosesOpenRequests(t *testing.T) {
+	f := newFixture(t)
+	u := f.signInAs(t, "a@example.com")
+	id, code, _ := f.request(t, "a@example.com")
+	f.svc.SignOutEverywhere(context.Background(), u.ID)
+	if _, err := f.svc.VerifyCode(context.Background(), id, code); !errors.Is(err, ErrInvalid) {
+		t.Fatalf("code after sign-out everywhere: got %v", err)
+	}
+	_, _, link := f.request(t, "a@example.com")
+	if _, err := f.svc.VerifyLink(context.Background(), link); err != nil {
+		t.Fatalf("a new request after sign-out everywhere: got %v", err)
+	}
 }

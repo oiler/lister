@@ -102,6 +102,7 @@ None in M2.
 
 - **Top bar:** "lister" on the left links to the index. A back arrow replaces it on a list page. No hamburger menu.
 - **Delete list:** a quiet button at the end of the list page's top bar. It opens a confirm dialog.
+- **Index footer:** "Signed in as", then **Sign out**, **Sign out everywhere**, and **Delete account** as quiet buttons in a row that wraps on a phone. **Delete account** opens its own page, which says what goes and ends with a danger button.
 
 ### Image treatment
 

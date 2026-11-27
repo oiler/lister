@@ -28,6 +28,12 @@ const (
 	// for invites. See lists.MaxInvitesSiteWide.
 	MaxSignInEmailsPerDay = 70
 	recordTTL             = 24 * time.Hour
+	// PendingTTL is how long the browser keeps a sign-in request's ID, so the
+	// code page can say a code expired instead of showing a blank form.
+	PendingTTL = recordTTL
+	// DeviceTTL is how long a browser that signed in stays a known device.
+	DeviceTTL  = 365 * 24 * time.Hour
+	MaxDevices = 10 // per address; the oldest goes first
 )
 
 var (
@@ -104,7 +110,10 @@ func NormalizeEmail(input string) (string, error) {
 
 // RequestSignIn creates a sign-in request for email and sends the link and
 // code. It returns the request ID, which the browser keeps to submit the code.
-func (s *Service) RequestSignIn(ctx context.Context, email string) (string, error) {
+// device is the browser's device token, or empty. A request from a known
+// device for the same address counts against its own per-address limits, so
+// someone else can't use them up.
+func (s *Service) RequestSignIn(ctx context.Context, email, device string) (string, error) {
 	email, err := NormalizeEmail(email)
 	if err != nil {
 		return "", err
@@ -128,11 +137,16 @@ func (s *Service) RequestSignIn(ctx context.Context, email string) (string, erro
 			`DELETE FROM login_requests WHERE created_at <= ?`, now.Add(-recordTTL).Unix()); err != nil {
 			return err
 		}
+		known, err := s.knownDevice(ctx, tx, device, email)
+		if err != nil {
+			return err
+		}
 		// Rows older than a day are gone, so these counts cover the last day.
 		var recent, today, siteWide int
 		if err := tx.QueryRowContext(ctx,
-			`SELECT coalesce(sum(email = ? AND created_at > ?), 0), coalesce(sum(email = ?), 0), count(*) FROM login_requests`,
-			email, now.Add(-RequestTTL).Unix(), email).Scan(&recent, &today, &siteWide); err != nil {
+			`SELECT coalesce(sum(email = ? AND known = ? AND created_at > ?), 0),
+			        coalesce(sum(email = ? AND known = ?), 0), count(*) FROM login_requests`,
+			email, known, now.Add(-RequestTTL).Unix(), email, known).Scan(&recent, &today, &siteWide); err != nil {
 			return err
 		}
 		if recent >= MaxEmailRequests || today >= MaxEmailRequestsDay {
@@ -141,10 +155,10 @@ func (s *Service) RequestSignIn(ctx context.Context, email string) (string, erro
 		if siteWide >= MaxSignInEmailsPerDay {
 			return ErrEmailBudget
 		}
-		_, err := tx.ExecContext(ctx,
-			`INSERT INTO login_requests (id, email, link_hash, code_hash, created_at, expires_at)
-			 VALUES (?, ?, ?, ?, ?, ?)`,
-			id, email, hash(link), hash(code), now.Unix(), now.Add(RequestTTL).Unix())
+		_, err = tx.ExecContext(ctx,
+			`INSERT INTO login_requests (id, email, link_hash, code_hash, created_at, expires_at, known)
+			 VALUES (?, ?, ?, ?, ?, ?, ?)`,
+			id, email, hash(link), hash(code), now.Unix(), now.Add(RequestTTL).Unix(), known)
 		return err
 	})
 	if err != nil {
@@ -159,21 +173,47 @@ func (s *Service) RequestSignIn(ctx context.Context, email string) (string, erro
 	return id, nil
 }
 
-// RequestEmail returns the address of an open sign-in request.
-func (s *Service) RequestEmail(ctx context.Context, requestID string) (string, error) {
-	return s.openRequestEmail(ctx, `id = ?`, requestID)
+func (s *Service) knownDevice(ctx context.Context, q interface {
+	QueryRowContext(context.Context, string, ...any) *sql.Row
+}, device, email string) (bool, error) {
+	if device == "" {
+		return false, nil
+	}
+	var n int
+	err := q.QueryRowContext(ctx,
+		`SELECT count(*) FROM devices WHERE token_hash = ? AND email = ? AND expires_at > ?`,
+		hash(device), email, s.now().Unix()).Scan(&n)
+	return n > 0, err
+}
+
+// Pending describes a sign-in request from the last day.
+type Pending struct {
+	Email string
+	Known bool // started from a known device for Email
+	Used  bool // a code or link already signed in with it
+	Open  bool // not used and not expired
+}
+
+// Pending returns the sign-in request with this ID, or ErrInvalid if there's
+// none from the last day.
+func (s *Service) Pending(ctx context.Context, requestID string) (Pending, error) {
+	var p Pending
+	now := s.now().Unix()
+	err := s.DB.QueryRowContext(ctx,
+		`SELECT email, known, used_at IS NOT NULL, used_at IS NULL AND expires_at > ? FROM login_requests WHERE id = ? AND created_at > ?`,
+		now, requestID, now-int64(recordTTL.Seconds())).Scan(&p.Email, &p.Known, &p.Used, &p.Open)
+	if errors.Is(err, sql.ErrNoRows) {
+		return Pending{}, ErrInvalid
+	}
+	return p, err
 }
 
 // LinkEmail returns the address a link token signs in, without using it up.
 func (s *Service) LinkEmail(ctx context.Context, token string) (string, error) {
-	return s.openRequestEmail(ctx, `link_hash = ?`, hash(token))
-}
-
-func (s *Service) openRequestEmail(ctx context.Context, where string, arg any) (string, error) {
 	var email string
 	err := s.DB.QueryRowContext(ctx,
-		`SELECT email FROM login_requests WHERE `+where+` AND used_at IS NULL AND expires_at > ?`,
-		arg, s.now().Unix()).Scan(&email)
+		`SELECT email FROM login_requests WHERE link_hash = ? AND used_at IS NULL AND expires_at > ?`,
+		hash(token), s.now().Unix()).Scan(&email)
 	if errors.Is(err, sql.ErrNoRows) {
 		return "", ErrInvalid
 	}
@@ -187,8 +227,9 @@ func (s *Service) VerifyCode(ctx context.Context, requestID, code string) (strin
 	err := s.inTx(ctx, func(tx *sql.Tx) error {
 		var codeHash []byte
 		var email string
+		var known bool
 		err := tx.QueryRowContext(ctx,
-			`SELECT code_hash, email FROM login_requests WHERE id = ?`, requestID).Scan(&codeHash, &email)
+			`SELECT code_hash, email, known FROM login_requests WHERE id = ?`, requestID).Scan(&codeHash, &email, &known)
 		if errors.Is(err, sql.ErrNoRows) {
 			return ErrInvalid
 		}
@@ -197,10 +238,11 @@ func (s *Service) VerifyCode(ctx context.Context, requestID, code string) (strin
 		}
 		// Count failed attempts across the address's requests for the last
 		// day, so starting new requests doesn't give an attacker fresh guesses.
+		// Known devices count apart, so an attacker can't pause their codes.
 		var failed int
 		if err := tx.QueryRowContext(ctx,
-			`SELECT coalesce(sum(attempts), 0) FROM login_requests WHERE email = ? AND created_at > ?`,
-			email, s.now().Add(-recordTTL).Unix()).Scan(&failed); err != nil {
+			`SELECT coalesce(sum(attempts), 0) FROM login_requests WHERE email = ? AND known = ? AND created_at > ?`,
+			email, known, s.now().Add(-recordTTL).Unix()).Scan(&failed); err != nil {
 			return err
 		}
 		if failed >= MaxFailedCodesPerDay {
@@ -322,6 +364,87 @@ func (s *Service) SessionUser(ctx context.Context, token string) (User, error) {
 func (s *Service) SignOut(ctx context.Context, token string) error {
 	_, err := s.DB.ExecContext(ctx, `DELETE FROM sessions WHERE token_hash = ?`, hash(token))
 	return err
+}
+
+// AddDevice records the browser that just signed in as email as a known
+// device, and returns the token for its cookie. current is the browser's
+// old device token, or empty; it's replaced, so signing in again on one
+// browser doesn't push out others. An address keeps its MaxDevices newest
+// devices.
+func (s *Service) AddDevice(ctx context.Context, email, current string) (string, error) {
+	token, err := randomToken()
+	if err != nil {
+		return "", err
+	}
+	now := s.now()
+	err = s.inTx(ctx, func(tx *sql.Tx) error {
+		if _, err := tx.ExecContext(ctx,
+			`DELETE FROM devices WHERE expires_at <= ? OR token_hash = ?`, now.Unix(), hash(current)); err != nil {
+			return err
+		}
+		if _, err := tx.ExecContext(ctx,
+			`INSERT INTO devices (token_hash, email, created_at, expires_at) VALUES (?, ?, ?, ?)`,
+			hash(token), email, now.Unix(), now.Add(DeviceTTL).Unix()); err != nil {
+			return err
+		}
+		_, err := tx.ExecContext(ctx,
+			`DELETE FROM devices WHERE email = ? AND token_hash NOT IN
+			 (SELECT token_hash FROM devices WHERE email = ? ORDER BY created_at DESC, rowid DESC LIMIT ?)`,
+			email, email, MaxDevices)
+		return err
+	})
+	return token, err
+}
+
+// SignOutEverywhere ends all the user's sessions, forgets their devices, and
+// closes their open sign-in requests, so a code someone else holds stops working.
+func (s *Service) SignOutEverywhere(ctx context.Context, userID int64) error {
+	return s.inTx(ctx, func(tx *sql.Tx) error {
+		if _, err := tx.ExecContext(ctx,
+			`DELETE FROM devices WHERE email = (SELECT email FROM users WHERE id = ?)`, userID); err != nil {
+			return err
+		}
+		if _, err := tx.ExecContext(ctx,
+			`UPDATE login_requests SET used_at = ? WHERE used_at IS NULL AND email = (SELECT email FROM users WHERE id = ?)`,
+			s.now().Unix(), userID); err != nil {
+			return err
+		}
+		_, err := tx.ExecContext(ctx, `DELETE FROM sessions WHERE user_id = ?`, userID)
+		return err
+	})
+}
+
+// DeleteAccount removes the user and what's tied to their address: their
+// sessions, devices, opt-out tokens, their lists, and shares to them. Their
+// checks on others' lists stay, with no checker. Rows that daily limits count
+// stay until they age out in a day, so deleting and signing up again doesn't
+// reset them: sign-in requests, and invites they sent, which lose their
+// owner. An invite block stays, because it's the person's choice about their
+// address, not their account. Deleting an account that's already gone is a
+// no-op, for a double-submitted form.
+func (s *Service) DeleteAccount(ctx context.Context, userID int64) error {
+	return s.inTx(ctx, func(tx *sql.Tx) error {
+		var email string
+		err := tx.QueryRowContext(ctx, `SELECT email FROM users WHERE id = ?`, userID).Scan(&email)
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		for _, q := range []string{
+			`DELETE FROM shares WHERE email = ?`,
+			`DELETE FROM devices WHERE email = ?`,
+			`DELETE FROM optout_tokens WHERE email = ?`,
+		} {
+			if _, err := tx.ExecContext(ctx, q, email); err != nil {
+				return err
+			}
+		}
+		// Cascades to sessions, and lists with their items and shares.
+		_, err = tx.ExecContext(ctx, `DELETE FROM users WHERE id = ?`, userID)
+		return err
+	})
 }
 
 func hash(s string) []byte {

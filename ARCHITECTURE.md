@@ -33,11 +33,13 @@ Lister is one service that serves three interfaces from one SQLite database:
 - **Hosting:** Fly.io, with one machine and a 1 GB volume for the SQLite file (D98). SQLite lives on one volume, so there's never a second machine.
 - **Backups:** Litestream streams every change to a private Tigris bucket and takes a nightly snapshot, kept for 14 days. This goes beyond D98's nightly backups. A new, empty volume restores from the bucket at start.
 - **Email:** Resend, on its free tier, which allows 3,000 emails a month and 100 a day (D100). The sender is `internal/mail`, one small piece of code, so switching providers later is cheap. Site-wide daily caps keep sign-ins and invites inside the quota, with room kept for sign-ins.
+- **Security events:** rate-limit hits, wrong codes, code lockouts, and other sign-in failures log one `security event` line each. Email and IP addresses in them are HMAC-SHA-256 hashes keyed by `LISTER_LOG_KEY`, a Fly secret, so the log holds no plain addresses.
 - **Behind a proxy:** Fly's proxy terminates TLS. Per-IP limits read the client's address from `Fly-Client-IP`, which the proxy sets, and only when `LISTER_CLIENT_IP_HEADER` says to.
 
 ## Addresses
 
 - **App:** `https://li.uselister.com`, which is `LISTER_BASE_URL` in production. Sign-in links and invite emails point here. The `li` subdomain is a nod to the HTML list-item element.
+- **One host:** outside dev mode, a request for any other host, such as `uselister.fly.dev`, redirects to the same path on `LISTER_BASE_URL`'s host. Fly's health check on `/healthz` is exempt.
 - **Domain root:** `uselister.com` is kept for a marketing site, which runs separately from the app.
 - **Cookies stay on the app's host.** Outside dev mode, cookies use the `__Host-` prefix, so the browser keeps them on `li.uselister.com`, the marketing site can't read them, and no other subdomain can set them.
 - **HSTS from the app covers only `li.uselister.com` and anything under it.** The domain root sets its own HSTS when the marketing site goes live.

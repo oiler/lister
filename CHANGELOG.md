@@ -4,6 +4,17 @@ What shipped, for someone who uses it. The format is based on [Keep a Changelog]
 
 ## [Unreleased]
 
+### Added
+
+- **Sign out everywhere**, at the bottom of your lists, signs you out on every device.
+- **Delete account** removes your account and your lists, after a page that says what goes.
+
+### Changed
+
+- A browser you've signed in on keeps working for sign-in even if someone else requests codes for your address or guesses at them.
+- If you come back to the code page after the code expired, the sign-in page says so, with your address filled in.
+- Lister only answers at `li.uselister.com`; other addresses redirect there.
+
 ## [0.6.0] - 2026-11-27
 
 ### Added

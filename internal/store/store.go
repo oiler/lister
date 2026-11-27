@@ -82,6 +82,27 @@ var migrations = []string{
 	);
 	CREATE INDEX optout_tokens_created ON optout_tokens (created_at);`,
 	`ALTER TABLE lists ADD COLUMN christmas INTEGER NOT NULL DEFAULT 0;`,
+	`CREATE TABLE devices (
+		token_hash BLOB    PRIMARY KEY,
+		email      TEXT    NOT NULL,
+		created_at INTEGER NOT NULL,
+		expires_at INTEGER NOT NULL
+	);
+	CREATE INDEX devices_email ON devices (email, created_at);
+	ALTER TABLE login_requests ADD COLUMN known INTEGER NOT NULL DEFAULT 0;
+	-- Invites outlive a deleted account, so deleting and signing up again
+	-- doesn't reset the site-wide and per-recipient invite caps.
+	CREATE TABLE invites_new (
+		owner_id   INTEGER REFERENCES users (id) ON DELETE SET NULL,
+		list_id    TEXT    NOT NULL,
+		email      TEXT    NOT NULL,
+		created_at INTEGER NOT NULL
+	);
+	INSERT INTO invites_new SELECT owner_id, list_id, email, created_at FROM invites;
+	DROP TABLE invites;
+	ALTER TABLE invites_new RENAME TO invites;
+	CREATE INDEX invites_owner ON invites (owner_id, created_at);
+	CREATE INDEX invites_email ON invites (email, created_at);`,
 }
 
 // Open opens the database at path and brings its schema up to date.

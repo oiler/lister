@@ -3,6 +3,7 @@ package main
 
 import (
 	"context"
+	"crypto/rand"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -35,6 +36,9 @@ type config struct {
 	dbPath         string
 	clientIPHeader string
 	mailer         auth.Mailer
+	canonicalHost  string // empty in dev mode
+	logKey         []byte
+	logKeyRandom   bool // LISTER_LOG_KEY was unset
 }
 
 // loadConfig reads settings from the environment. Outside dev mode it refuses
@@ -55,6 +59,14 @@ func loadConfig(getenv func(string) string) (config, error) {
 		dbPath:         get("LISTER_DB", "lister.db"),
 		clientIPHeader: getenv("LISTER_CLIENT_IP_HEADER"),
 	}
+	c.logKey = []byte(getenv("LISTER_LOG_KEY"))
+	if len(c.logKey) == 0 {
+		// Hashes in security events then match only until the next restart.
+		c.logKey, c.logKeyRandom = make([]byte, 32), true
+		if _, err := rand.Read(c.logKey); err != nil {
+			return c, err
+		}
+	}
 	if c.dev && getenv("FLY_APP_NAME") != "" {
 		// Dev mode logs sign-in codes and drops Secure cookies and HSTS.
 		return c, fmt.Errorf("LISTER_DEV=1 is refused on Fly.io")
@@ -67,6 +79,7 @@ func loadConfig(getenv func(string) string) (config, error) {
 	if err != nil || u.Scheme != "https" || u.Host == "" || u.Path != "" || u.RawQuery != "" || u.User != nil {
 		return c, fmt.Errorf("LISTER_BASE_URL must be an https origin, such as https://li.uselister.com")
 	}
+	c.canonicalHost = u.Host
 	if getenv("FLY_APP_NAME") != "" && c.clientIPHeader == "" {
 		// Behind Fly's proxy, every request would share one per-IP limit.
 		return c, fmt.Errorf("set LISTER_CLIENT_IP_HEADER=Fly-Client-IP on Fly.io")
@@ -87,6 +100,9 @@ func run(log *slog.Logger) error {
 	if err != nil {
 		return err
 	}
+	if c.logKeyRandom && !c.dev {
+		log.Warn("LISTER_LOG_KEY is unset; hashes in security events match only until the next restart")
+	}
 	db, err := store.Open(c.dbPath)
 	if err != nil {
 		return err
@@ -100,6 +116,8 @@ func run(log *slog.Logger) error {
 		Log:            log,
 		ClientIPHeader: c.clientIPHeader,
 		Ping:           db.PingContext,
+		CanonicalHost:  c.canonicalHost,
+		LogKey:         c.logKey,
 	}
 	log.Info("listening", "addr", c.addr, "dev", c.dev, "base", c.baseURL)
 	hs := &http.Server{
