@@ -74,6 +74,9 @@ type Options struct {
 	HideSharedChecks bool `json:"hideSharedChecks"` // the owner doesn't see shared people's checks
 	HideOwnerChecks  bool `json:"hideOwnerChecks"`  // shared people don't see the owner's checks
 	CheckedLast      bool `json:"checkedLast"`      // checked items sort below the others
+	// Christmas gives the list a holiday look for everyone who opens it. It's
+	// a sub-option of HideSharedChecks, for gift lists, and is off without it.
+	Christmas bool `json:"christmas"`
 }
 
 type List struct {
@@ -224,16 +227,18 @@ func (s *Service) Get(ctx context.Context, a Actor, listID string) (List, error)
 	l := List{ID: listID, Role: role, Items: []Item{}}
 	var owner string
 	if err := s.DB.QueryRowContext(ctx,
-		`SELECT l.name, l.version, u.email, l.hide_shared_checks, l.hide_owner_checks, l.checked_last
+		`SELECT l.name, l.version, u.email, l.hide_shared_checks, l.hide_owner_checks, l.checked_last, l.christmas
 		 FROM lists l JOIN users u ON u.id = l.owner_id WHERE l.id = ?`,
-		listID).Scan(&l.Name, &l.Version, &owner, &l.Options.HideSharedChecks, &l.Options.HideOwnerChecks, &l.Options.CheckedLast); err != nil {
+		listID).Scan(&l.Name, &l.Version, &owner, &l.Options.HideSharedChecks, &l.Options.HideOwnerChecks, &l.Options.CheckedLast, &l.Options.Christmas); err != nil {
 		return List{}, err
 	}
 	seesChecked := ownerSeesChecked
 	if role == RoleShared {
 		l.Owner = owner
-		// Shared people don't learn which checks the owner hides.
-		l.Options = Options{CheckedLast: l.Options.CheckedLast}
+		// Shared people don't learn which checks the owner hides. Christmas
+		// mode is visible to them, and only exists with HideSharedChecks on;
+		// the owner accepted that it tells them their checks are hidden.
+		l.Options = Options{CheckedLast: l.Options.CheckedLast, Christmas: l.Options.Christmas}
 		seesChecked = sharedSeesChecked
 	}
 	rows, err := s.DB.QueryContext(ctx,
@@ -397,8 +402,8 @@ func (s *Service) SetOptions(ctx context.Context, a Actor, listID string, o Opti
 			return err
 		}
 		if _, err := tx.ExecContext(ctx,
-			`UPDATE lists SET hide_shared_checks = ?, hide_owner_checks = ?, checked_last = ? WHERE id = ?`,
-			o.HideSharedChecks, o.HideOwnerChecks, o.CheckedLast, listID); err != nil {
+			`UPDATE lists SET hide_shared_checks = ?, hide_owner_checks = ?, checked_last = ?, christmas = ? WHERE id = ?`,
+			o.HideSharedChecks, o.HideOwnerChecks, o.CheckedLast, o.Christmas && o.HideSharedChecks, listID); err != nil {
 			return err
 		}
 		var err error

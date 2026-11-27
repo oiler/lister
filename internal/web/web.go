@@ -140,7 +140,8 @@ func (s *Server) newList(w http.ResponseWriter, r *http.Request) {
 // listPage sends the page shell. The browser loads the list from the API,
 // and treats a list that doesn't exist yet as a new one.
 func (s *Server) listPage(w http.ResponseWriter, r *http.Request) {
-	if _, ok := s.currentUser(r); !ok {
+	user, ok := s.currentUser(r)
+	if !ok {
 		http.Redirect(w, r, "/signin", http.StatusSeeOther)
 		return
 	}
@@ -149,7 +150,13 @@ func (s *Server) listPage(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	s.render(w, http.StatusOK, "list.html", map[string]any{"ListID": id})
+	// A list that doesn't exist yet, or that the user can't open, renders
+	// plain; the browser shows the right state after it loads the list.
+	christmas := false
+	if l, err := s.Lists.Get(r.Context(), actor(user), id); err == nil {
+		christmas = l.Options.Christmas
+	}
+	s.render(w, http.StatusOK, "list.html", map[string]any{"ListID": id, "Christmas": christmas})
 }
 
 func (s *Server) signinForm(w http.ResponseWriter, r *http.Request) {

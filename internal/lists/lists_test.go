@@ -600,3 +600,22 @@ func TestItemsPerUserCap(t *testing.T) {
 		t.Fatalf("another user's cap: %v", err)
 	}
 }
+
+func TestChristmasNeedsHideSharedChecks(t *testing.T) {
+	s, ana, bo := sharedList(t)
+	if _, err := s.SetOptions(ctx, ana, id(1), Options{Christmas: true}); err != nil {
+		t.Fatal(err)
+	}
+	if l, _ := s.Get(ctx, ana, id(1)); l.Options.Christmas {
+		t.Error("christmas on without hideSharedChecks")
+	}
+	if _, err := s.SetOptions(ctx, ana, id(1), Options{HideSharedChecks: true, Christmas: true}); err != nil {
+		t.Fatal(err)
+	}
+	if l, _ := s.Get(ctx, ana, id(1)); !l.Options.Christmas {
+		t.Error("owner doesn't see christmas")
+	}
+	if l, _ := s.Get(ctx, bo, id(1)); l.Options != (Options{Christmas: true}) {
+		t.Errorf("shared person sees options %+v, want only christmas", l.Options)
+	}
+}

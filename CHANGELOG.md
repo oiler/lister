@@ -4,6 +4,10 @@ What shipped, for someone who uses it. The format is based on [Keep a Changelog]
 
 ## [Unreleased]
 
+### Added
+
+- Christmas mode: on a gift list that hides what others check, the owner can turn on a holiday look, styled like a department-store window, for everyone who opens the list.
+
 ## [0.5.0] - 2026-11-27
 
 ### Added

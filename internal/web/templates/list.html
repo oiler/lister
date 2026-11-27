@@ -1,4 +1,4 @@
-{{template "head" "List"}}
+{{template "list-head" .}}
 <header class="app-bar">
 	<a class="app-bar__back" id="back" href="/" aria-label="All lists">←</a>
 	<p class="status" id="status" role="status"></p>
@@ -31,6 +31,7 @@
 	<fieldset class="options">
 		<legend>When this list is shared</legend>
 		<label><input type="checkbox" id="opt-hide-shared"> Hide what others check from me</label>
+		<label class="options__sub"><input type="checkbox" id="opt-christmas" disabled> Christmas mode, for everyone who opens this list. Needs the option above.</label>
 		<label><input type="checkbox" id="opt-hide-owner"> Hide what I check from others</label>
 	</fieldset>
 	<fieldset class="options">

@@ -1,0 +1,50 @@
+# v0.6.0: Christmas mode
+
+Created: 2026-11-27 09:15
+
+Milestone M7. On a gift list, the owner turns on a holiday look, styled like a department-store window, for everyone who opens the list. Patch-sized, for testing with family today.
+
+## What the release changes
+
+| Path | What it is |
+|---|---|
+| `internal/store/` | A sixth migration: `lists.christmas` |
+| `internal/lists/` | `Options.Christmas`, stored only with `HideSharedChecks` on, and shown to shared people |
+| `internal/web/templates/list.html`, `static/js/` | The sub-option in **Options**, and the `christmas` class on the page |
+| `internal/web/static/app.css`, `static/xmas/` | The holiday colors and the window-frame art |
+| `DESIGN.md` | Christmas mode as the one exception to the quiet look |
+
+## Design
+
+- **Option:** **Christmas mode, for everyone who opens this list** sits under **Hide what others check from me**, indented. It's disabled until its parent is on, and turning the parent off turns it off. The server enforces the same rule.
+- **Who sees it:** the owner and shared people. Shared people normally see none of the hide options, but they see Christmas mode, so they can tell the owner hides their checks. On a gift list, that's reassuring rather than a leak.
+- **Look:** see "Christmas mode" in `DESIGN.md`. The art sits in two fixed layers that never take clicks. The body's padding keeps the list clear of it: 3.25rem at the top, 3rem at the bottom, and 4rem on each side on screens 52rem and wider.
+
+- **First paint:** the server renders the `christmas` class on the list page, so the page doesn't flash the normal colors before the list loads.
+
+## Human test
+
+1. As the owner, open a list shared with a second address. In **Options**, **Christmas mode** is greyed out.
+2. Turn on **Hide what others check from me**, then **Christmas mode**. The page turns cream and red, with the garland and snow. On a wide window, green snowflake panels line the sides.
+3. Switch the device to dark mode. The page turns deep green with gold accents, and the text stays easy to read.
+4. As the shared person, on a phone, open the list. It shows the same look within a few seconds, and the list keeps its full width.
+5. Check an item, and use **Share**, **Options**, and the add-item row. The art doesn't block anything.
+6. As the owner, turn off **Hide what others check from me**. **Christmas mode** turns off, and both views return to normal.
+
+Record the result under "Results".
+
+## Results
+
+### Machine-led tests, 2026-11-27
+
+- **Run by:** Claude
+- **Result:** pass. `go vet`, `go test`, 28 `node --test` sync tests, and `tsc` are clean. The art hasn't been seen rendered by Claude: the screenshot run was declined, so the human test is the first look.
+- **Found:** an agent review found no blocking bugs. It found the fixed art could cover a focused row, the disabled sub-option didn't say why, the normal theme flashed on load, and checked and muted text fell short on contrast in light mode. Also: an open tab from before the deploy turns Christmas mode off if the owner changes another option; the browser bar's color doesn't match; the accent red is close to the error red.
+- **Changed:** scroll padding keeps focused rows clear of the art; the label says it needs the option above; the server renders the class; `--checked` and `--muted` are darker in Christmas mode. The old-tab case, the browser bar, and the two reds are accepted.
+
+## Close-out
+
+- [ ] The human test recorded under "Results"
+- [ ] The version added to `CHANGELOG.md`
+- [ ] The milestone's row and log entry added to `docs/history.md`
+- [ ] The milestone removed from `ROADMAP.md`

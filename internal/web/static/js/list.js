@@ -180,6 +180,7 @@ function applyRole() {
 
 function render() {
 	if (loaded && sync.role !== shownRole) applyRole();
+	document.documentElement.classList.toggle("christmas", !!sync.options.christmas);
 	// A focused field still takes remote changes, unless it has its own unsent edit.
 	if (document.activeElement !== title || !sync.isPending("list", "name")) setValue(title, sync.name);
 
@@ -276,6 +277,8 @@ const optHideShared = $("opt-hide-shared");
 const optHideOwner = $("opt-hide-owner");
 /** @type {HTMLInputElement} */
 const optCheckedLast = $("opt-checked-last");
+/** @type {HTMLInputElement} */
+const optChristmas = $("opt-christmas");
 const optionsNote = $("options-note");
 // Export after pending edits land, so they're in the file.
 $("export").addEventListener("click", async (e) => {
@@ -320,11 +323,20 @@ $("options").addEventListener("click", () => {
 	optHideShared.checked = sync.options.hideSharedChecks;
 	optHideOwner.checked = sync.options.hideOwnerChecks;
 	optCheckedLast.checked = sync.options.checkedLast;
+	optChristmas.checked = !!sync.options.christmas;
+	syncChristmasBox();
 	optionsNote.textContent = "";
 	optionsDialog.showModal();
 });
 
+/** Christmas mode is a sub-option of hiding others' checks, for gift lists. */
+function syncChristmasBox() {
+	if (!optHideShared.checked) optChristmas.checked = false;
+	optChristmas.disabled = !optHideShared.checked;
+}
+
 async function saveOptions() {
+	syncChristmasBox();
 	// A new list must reach the server before it has options.
 	if (sync.seen === 0 && sync.written === 0) {
 		sync.setName(sync.name);
@@ -340,6 +352,7 @@ async function saveOptions() {
 		hideSharedChecks: optHideShared.checked,
 		hideOwnerChecks: optHideOwner.checked,
 		checkedLast: optCheckedLast.checked,
+		christmas: optChristmas.checked,
 	};
 	const res = await fetch(`${apiPath}/options`, {
 		method: "PUT",
@@ -362,7 +375,7 @@ async function saveOptions() {
 		optionsNote.dataset.state = "error";
 	}
 }
-for (const box of [optHideShared, optHideOwner, optCheckedLast]) box.addEventListener("change", saveOptions);
+for (const box of [optHideShared, optHideOwner, optCheckedLast, optChristmas]) box.addEventListener("change", saveOptions);
 
 $("delete-list").addEventListener("click", () => {
 	optionsDialog.close();

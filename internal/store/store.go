@@ -81,6 +81,7 @@ var migrations = []string{
 		created_at INTEGER NOT NULL
 	);
 	CREATE INDEX optout_tokens_created ON optout_tokens (created_at);`,
+	`ALTER TABLE lists ADD COLUMN christmas INTEGER NOT NULL DEFAULT 0;`,
 }
 
 // Open opens the database at path and brings its schema up to date.

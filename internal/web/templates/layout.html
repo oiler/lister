@@ -1,6 +1,11 @@
 {{define "head"}}<!doctype html>
 <html lang="en">
-<head>
+{{template "head-inner" .}}{{end}}
+{{/* list-head is head for a list page, which can open in Christmas mode, so the page doesn't flash the normal colors first. */}}
+{{define "list-head"}}<!doctype html>
+<html lang="en"{{if .Christmas}} class="christmas"{{end}}>
+{{template "head-inner" "List"}}{{end}}
+{{define "head-inner"}}<head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#fbfaf7" media="(prefers-color-scheme: light)">

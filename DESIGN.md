@@ -105,7 +105,16 @@ None in M2.
 
 ### Image treatment
 
-None. Lister has no images besides the app icon.
+None, except the app icon and Christmas mode's art.
+
+### Christmas mode
+
+The one exception to the quiet look. When the owner turns on Christmas mode for a list, a sub-option of **Hide what others check from me**, that list looks like a department-store holiday window for everyone who opens it.
+
+- **Colors:** a cream page with a deep red accent (`#a8192b`) in light mode, and a deep green page with a gold accent (`#f0b64a`) in dark mode.
+- **Frame:** a red valance and an evergreen garland with ornaments across the top, and a snow drift along the bottom. On screens 52rem and wider, green side panels with stencilled white snowflakes.
+- **Art:** original SVG in `internal/web/static/xmas/`, fixed to the window's edges. It never takes clicks, and the page's padding keeps it off the list.
+- **Only the look changes:** layout, components, and behavior stay the same.
 
 ## 5. Layout principles
 

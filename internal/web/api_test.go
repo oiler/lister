@@ -359,3 +359,17 @@ func TestHealthz(t *testing.T) {
 		t.Fatalf("healthz: %d %q", resp.StatusCode, got)
 	}
 }
+
+func TestListPageRendersChristmasClass(t *testing.T) {
+	ts, mail := newServer(t)
+	ana := signInClient(t, ts.URL, mail, "ana@example.com")
+	base := ts.URL + "/api/lists/" + listA
+	body(t, send(t, ana, "PUT", base, "application/json", `{"name":"Gifts","create":true}`))
+	if got := body(t, send(t, ana, "GET", ts.URL+"/lists/"+listA, "", "")); strings.Contains(got, `class="christmas"`) {
+		t.Fatal("christmas class before the option is on")
+	}
+	body(t, send(t, ana, "PUT", base+"/options", "application/json", `{"hideSharedChecks":true,"hideOwnerChecks":false,"checkedLast":false,"christmas":true}`))
+	if got := body(t, send(t, ana, "GET", ts.URL+"/lists/"+listA, "", "")); !strings.Contains(got, `<html lang="en" class="christmas">`) {
+		t.Fatalf("no christmas class: %s", got[:200])
+	}
+}

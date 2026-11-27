@@ -5,7 +5,7 @@
 
 /**
  * @typedef {{id: string, text: string, checked: boolean, position: number}} Item
- * @typedef {{hideSharedChecks: boolean, hideOwnerChecks: boolean, checkedLast: boolean}} ListOptions
+ * @typedef {{hideSharedChecks: boolean, hideOwnerChecks: boolean, checkedLast: boolean, christmas?: boolean}} ListOptions
  * @typedef {{id: string, name: string, version: number, items: Item[], role?: "owner" | "shared", owner?: string, options?: ListOptions}} ListData
  * @typedef {{method: "PUT" | "DELETE", path: string, key: string, body?: Record<string, unknown>, sent?: boolean}} Op
  * @typedef {{ok: boolean, status: number, data?: any}} Result
@@ -44,7 +44,7 @@ export class ListSync {
 		/** The owner's email address, for a shared person. */
 		this.owner = "";
 		/** @type {ListOptions} */
-		this.options = { hideSharedChecks: false, hideOwnerChecks: false, checkedLast: false };
+		this.options = { hideSharedChecks: false, hideOwnerChecks: false, checkedLast: false, christmas: false };
 		/** @type {Map<string, Item>} */
 		this.items = new Map();
 		/** Whether the server has this list, or a queued op creates it. */

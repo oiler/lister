@@ -30,3 +30,4 @@ Everything not promised yet.
 - **Security event logging:** log rate-limit hits, code lockouts, and failed sign-ins, with the address hashed. Keep email addresses out of error logs, such as the share-removal path. From the M6 security review.
 - **No directory listing under `/static/`.** From the M6 security review.
 - **`Permissions-Policy` header.** From the M6 security review.
+- **Christmas browser bar color:** in Christmas mode, set `theme-color` to match the page, so the phone browser bar isn't off-white or grey above the red valance.
