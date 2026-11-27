@@ -13,7 +13,7 @@ Lister lets a person make a list in seconds, keep it for themselves, or share it
 
 - **List owners:** people who want a list without setup. They need a fast sign-in, lists that save every edit, and control over what the people they share with can see.
 - **Shared users:** family members and partners who receive a list by email. They need to open it in a browser and check items off without installing anything.
-- **Agents:** AI assistants that act for an owner or a shared user, such as Claude adding an item to a grocery list. They need a documented interface and the same permissions as the person they act for.
+- **Agents, after v1:** AI assistants that act for an owner or a shared user, such as Claude adding an item to a grocery list. They need a documented interface and the same permissions as the person they act for. People come first: agents follow once people use lister.
 
 ## Principles
 
@@ -23,7 +23,7 @@ Lister lets a person make a list in seconds, keep it for themselves, or share it
 - **Sign-in stays minimal.** Users sign in with an email link or a one-time code. No passwords.
 - **The owner controls visibility.** Settings that hide checked items default to showing everything, and only the owner changes them.
 - **Files over app, as a direction.** Users can take their lists out as plain Markdown. This guides choices but doesn't override the other principles.
-- **Built for people and agents.** Every action a person takes in the browser has an equivalent in the API and the MCP server.
+- **Built for people first, then agents.** Every action a person takes in the browser has an equivalent in the API, so an MCP server for agents can follow v1 without a redesign.
 
 ## Design vision
 

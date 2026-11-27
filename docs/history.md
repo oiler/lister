@@ -20,3 +20,4 @@ Finished milestones, and a dated log of what happened along the way. `ROADMAP.md
 - 2026-11-26: M2 finished. An agent review over five rounds fixed sync bugs before the commit. The owner chose to keep checked items in place by default. The Android keyboard check (human test step 10) is still open.
 - 2026-11-26: M3 finished. Sharing sends invite emails, pending D96. Email addresses became ASCII-only.
 - 2026-11-26: M4 finished. The owner ruled that shared people see each other's checks and that each item has one check state. D97 asks about the reverse takeover.
+- 2026-11-26: The owner moved M5, the MCP server, from v1 to the backlog as the first thing after v1: people first, then agents.

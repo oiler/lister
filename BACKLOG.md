@@ -4,6 +4,7 @@ Everything not promised yet.
 
 ## Items
 
+- **MCP server, first after v1:** an MCP server on the same service, so agents such as Claude can read lists, create lists, add items, and check items off, with the permissions of the person who connected them. Agents sign in through OAuth, with the email sign-in as the login page. This was milestone M5; it moved out of v1 so people use lister before agents do.
 - **Tags:** tag a list, and view lists by tag. From the kickoff notes.
 - **Shared users edit items:** let shared users add and edit items, for the shared grocery list. After v1, per D91.
 - **Live updates:** show another person's changes instantly instead of on refresh.

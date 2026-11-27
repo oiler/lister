@@ -25,14 +25,11 @@ Planned work, in order. When a milestone finishes, it moves to `docs/history.md`
     - Hide shared people's checks from the owner. Off by default. For example, the owner of a holiday wishlist doesn't see what family members picked.
     - Hide the owner's checks from shared people. Off by default.
     - Move checked items to the end. Off by default; checked items stay in place.
-- **Agents**
-    - An MCP server lets an agent read lists, create lists, add items, and check items off, with the permissions of the person who connected it.
 
 ### How to know it works
 
-The owner and one other person each use lister in their phones' browsers for a real grocery trip and a real wishlist, and no edits are lost. The owner adds an item to a list by asking Claude, and the item appears in the browser.
+The owner and one other person each use lister in their phones' browsers for a real grocery trip and a real wishlist, and no edits are lost.
 
 ## Milestones
 
-- **M5: MCP server.** An agent connects through OAuth and works with lists.
-- **M6: Deploy.** Lister runs on the internet with real email delivery, after a security review.
+- **M6: Deploy.** Lister runs on the internet with real email delivery, after a security review. M5, the MCP server, moved to `BACKLOG.md` as the first thing after v1.
