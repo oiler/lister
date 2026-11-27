@@ -65,6 +65,19 @@ func (s *Service) BlockInvites(ctx context.Context, token string) (string, error
 	return email, err
 }
 
+// UnblockInvites turns invite emails back on for the address.
+func (s *Service) UnblockInvites(ctx context.Context, email string) error {
+	_, err := s.DB.ExecContext(ctx, `DELETE FROM invite_blocks WHERE email = ?`, email)
+	return err
+}
+
+// InvitesBlocked reports whether the address turned invites off.
+func (s *Service) InvitesBlocked(ctx context.Context, email string) (bool, error) {
+	var n int
+	err := s.DB.QueryRowContext(ctx, `SELECT count(*) FROM invite_blocks WHERE email = ?`, email).Scan(&n)
+	return n > 0, err
+}
+
 func tokenHash(token string) []byte {
 	sum := sha256.Sum256([]byte(token))
 	return sum[:]

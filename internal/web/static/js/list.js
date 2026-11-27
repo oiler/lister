@@ -3,6 +3,7 @@
 import { ListSync } from "./sync.js";
 import { send } from "./api.js";
 import { firstLink } from "./links.js";
+import { describeDates } from "./dates.js";
 
 const POLL_MS = 3000;
 const LEAVE_WAIT_MS = 3000;
@@ -196,6 +197,7 @@ function applyRole() {
 	$("add-row").hidden = sharedView;
 	$("share").hidden = sharedView;
 	$("options").hidden = sharedView;
+	$("leave").hidden = !sharedView;
 	add.disabled = sharedView;
 	/** @type {HTMLButtonElement} */ ($("options")).disabled = sharedView;
 	/** @type {HTMLButtonElement} */ ($("share")).disabled = sharedView;
@@ -230,10 +232,23 @@ function showSharedBy() {
 	note.hidden = !noteText;
 }
 
+/** Shows when the list was created and last edited. */
+function showDates() {
+	const el = $("dates");
+	const text = describeDates(sync.createdAt, sync.editedAt, new Date());
+	if (el.textContent !== text) el.textContent = text;
+	el.hidden = !text;
+}
+
 function render() {
 	if (loaded && sync.role !== shownRole) applyRole();
 	showSharedBy();
-	document.documentElement.classList.toggle("christmas", !!sync.options.christmas);
+	showDates();
+	const christmas = !!sync.options.christmas;
+	document.documentElement.classList.toggle("christmas", christmas);
+	// The browser bar matches the page. Keep these in step with app.css and layout.html.
+	$("theme-light").setAttribute("content", christmas ? "#fbf5ea" : "#fbfaf7");
+	$("theme-dark").setAttribute("content", christmas ? "#10261b" : "#1c1c1e");
 	// A focused field still takes remote changes, unless it has its own unsent edit.
 	if (document.activeElement !== title || !sync.isPending("list", "name")) setValue(title, sync.name);
 
@@ -306,11 +321,19 @@ add.addEventListener("beforeinput", (e) => {
 add.addEventListener("input", () => grow(add));
 add.addEventListener("blur", addFromRow);
 
-/** Leaves the page once queued edits land, or after a short wait. */
+/**
+ * Leaves the page once queued edits land, or after a short wait. A list of
+ * the owner's that ended up with no title and no items is discarded; the
+ * server keeps it if it isn't empty there, such as when it's shared.
+ */
 async function leave() {
 	addFromRow();
 	sync.flushAll();
 	await Promise.race([sync.whenIdle(), new Promise((ok) => setTimeout(ok, LEAVE_WAIT_MS))]);
+	const saved = sync.seen > 0 || sync.written > 0;
+	if (saved && sync.role === "owner" && sync.name === "" && sync.items.size === 0 && sync.queue.length === 0) {
+		await fetch(`${apiPath}?empty=1`, { method: "DELETE" }).catch(() => null);
+	}
 	location.assign("/");
 }
 
@@ -444,6 +467,31 @@ confirmDelete.addEventListener("close", async () => {
 	location.assign("/");
 });
 
+// Leaving (shared people only).
+
+/** @type {HTMLDialogElement} */
+const confirmLeave = $("confirm-leave");
+const leaveNote = $("leave-note");
+/** Opens the dialog. A fresh return value keeps Escape from repeating the last choice. */
+function openLeave() {
+	confirmLeave.returnValue = "";
+	confirmLeave.showModal();
+}
+$("leave").addEventListener("click", () => {
+	leaveNote.textContent = "";
+	openLeave();
+});
+confirmLeave.addEventListener("close", async () => {
+	if (confirmLeave.returnValue !== "leave") return;
+	const res = await fetch(`${apiPath}/leave`, { method: "POST" }).catch(() => null);
+	if (res?.ok || res?.status === 404) {
+		location.assign("/");
+		return;
+	}
+	leaveNote.textContent = "Couldn't leave the list. Try again.";
+	openLeave();
+});
+
 // Sharing (owner only).
 
 /** @type {HTMLDialogElement} */
@@ -513,22 +561,43 @@ $("share-form").addEventListener("submit", async (e) => {
 	}
 });
 
+/** A new list must reach the server before it can be shared or linked. */
+async function ensureSaved() {
+	if (sync.seen > 0 || sync.written > 0) return true;
+	note("Saving the list first…");
+	sync.setName(sync.name);
+	sync.flushAll();
+	const saved = await Promise.race([
+		sync.whenIdle().then(() => true),
+		new Promise((ok) => setTimeout(() => ok(false), LEAVE_WAIT_MS)),
+	]);
+	if (!saved || (sync.seen === 0 && sync.written === 0)) {
+		note("Couldn't save the list yet. Check your connection and try again.", "error");
+		return false;
+	}
+	return true;
+}
+
+$("copy-link").addEventListener("click", async () => {
+	// An empty list is discarded on leaving, which would break the link.
+	if (sync.name === "" && sync.items.size === 0) {
+		note("Add a title or an item first, so the link keeps working.", "error");
+		return;
+	}
+	if (!(await ensureSaved())) return;
+	const url = `${location.origin}/lists/${listId}`;
+	try {
+		await navigator.clipboard.writeText(url);
+		note("Link copied.");
+	} catch {
+		// The clipboard can be refused, so show the link to copy by hand.
+		note(`Copy this link: ${url}`);
+	}
+});
+
 /** @param {string} email */
 async function share(email) {
-	// A new list must reach the server before it can be shared.
-	if (sync.seen === 0 && sync.written === 0) {
-		note("Saving the list first…");
-		sync.setName(sync.name);
-		sync.flushAll();
-		const saved = await Promise.race([
-			sync.whenIdle().then(() => true),
-			new Promise((ok) => setTimeout(() => ok(false), LEAVE_WAIT_MS)),
-		]);
-		if (!saved || (sync.seen === 0 && sync.written === 0)) {
-			note("Couldn't save the list yet. Check your connection and try again.", "error");
-			return;
-		}
-	}
+	if (!(await ensureSaved())) return;
 	const res = await fetch(`${apiPath}/shares`, {
 		method: "POST",
 		headers: { "Content-Type": "application/json" },
@@ -541,7 +610,7 @@ async function share(email) {
 	const data = await res.json().catch(() => ({}));
 	if (res.ok) {
 		shareEmail.value = "";
-		note(data.invited ? `Shared, and sent ${email} an invite.` : `Shared with ${email}. No invite was sent this time, so send them the link yourself.`);
+		note(data.invited ? `Shared, and sent ${email} an invite.` : `Shared with ${email}. No invite was sent this time, so copy the link and send it yourself.`);
 		loadShares();
 	} else if (res.status === 400) {
 		note(data.error === "invalid request" ? "Enter a valid email address." : data.error, "error");
@@ -566,6 +635,7 @@ function showMissing() {
 	status.hidden = true;
 	$("options").hidden = true;
 	$("share").hidden = true;
+	$("leave").hidden = true;
 	stopped = true;
 }
 
@@ -585,7 +655,10 @@ async function poll() {
 			if (sync.signedOut) sync.retryNow();
 			showStatus(sync.status);
 		} else if (res.status === 404 && sync.seen > 0 && !deleting) {
-			showMissing();
+			// The owner's own empty list was swept or discarded elsewhere; it
+			// becomes a new list here, saved again by the next edit.
+			if (sync.role === "owner" && sync.name === "" && sync.items.size === 0 && sync.queue.length === 0) sync.markUnsaved();
+			else showMissing();
 		} else if (res.status === 401) {
 			showStatus("signedout");
 		}

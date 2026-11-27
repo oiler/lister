@@ -619,3 +619,157 @@ func TestChristmasNeedsHideSharedChecks(t *testing.T) {
 		t.Errorf("shared person sees options %+v, want hideSharedChecks and christmas", l.Options)
 	}
 }
+
+func TestLeaveASharedList(t *testing.T) {
+	s, ana, bo := sharedList(t)
+	if err := s.Leave(ctx, ana, id(1)); !errors.Is(err, ErrForbidden) {
+		t.Fatalf("owner leaving: got %v, want ErrForbidden", err)
+	}
+	cy := Actor{ID: 99, Email: "cy@example.com"}
+	if err := s.Leave(ctx, cy, id(1)); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("stranger leaving: got %v, want ErrNotFound", err)
+	}
+	if err := s.Leave(ctx, bo, id(1)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Get(ctx, bo, id(1)); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("after leaving: got %v, want ErrNotFound", err)
+	}
+	if emails, _ := s.Shares(ctx, ana, id(1)); len(emails) != 0 {
+		t.Fatalf("owner still lists %v", emails)
+	}
+}
+
+func TestUnblockInvites(t *testing.T) {
+	s, ana, _ := newService(t)
+	token, _ := s.OptOutToken(ctx, "cy@example.com")
+	s.BlockInvites(ctx, token)
+	if blocked, err := s.InvitesBlocked(ctx, "cy@example.com"); err != nil || !blocked {
+		t.Fatalf("blocked: got %v, %v", blocked, err)
+	}
+	if err := s.UnblockInvites(ctx, "cy@example.com"); err != nil {
+		t.Fatal(err)
+	}
+	if blocked, _ := s.InvitesBlocked(ctx, "cy@example.com"); blocked {
+		t.Fatal("still blocked")
+	}
+	s.PutList(ctx, ana, id(1), "", true)
+	if invite, err := s.AddShare(ctx, ana, id(1), "cy@example.com"); err != nil || !invite {
+		t.Fatalf("after unblocking: invite %v, err %v", invite, err)
+	}
+}
+
+func TestDiscardIfEmpty(t *testing.T) {
+	s, ana, bo := newService(t)
+	s.PutList(ctx, ana, id(1), "", true)
+	s.PutList(ctx, ana, id(2), "Named", true)
+	s.PutList(ctx, ana, id(3), "", true)
+	s.PutItem(ctx, ana, id(3), id(30), ItemPatch{Text: ptr(""), Create: true})
+	s.PutList(ctx, ana, id(4), "", true)
+	s.AddShare(ctx, ana, id(4), bo.Email)
+	if err := s.DiscardIfEmpty(ctx, bo, id(1)); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("someone else's list: got %v", err)
+	}
+	if err := s.DiscardIfEmpty(ctx, ana, id(1)); err != nil {
+		t.Fatalf("empty list: got %v", err)
+	}
+	if _, err := s.Get(ctx, ana, id(1)); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("empty list kept: %v", err)
+	}
+	for _, n := range []int{2, 3, 4} {
+		if err := s.DiscardIfEmpty(ctx, ana, id(n)); !errors.Is(err, ErrNotEmpty) {
+			t.Errorf("list %d: got %v, want ErrNotEmpty", n, err)
+		}
+		if _, err := s.Get(ctx, ana, id(n)); err != nil {
+			t.Errorf("list %d deleted: %v", n, err)
+		}
+	}
+}
+
+func TestIndexSweepsOldEmptyLists(t *testing.T) {
+	s, ana, bo := newService(t)
+	now := time.Unix(1_800_000_000, 0)
+	s.Now = func() time.Time { return now }
+	s.PutList(ctx, ana, id(1), "", true) // empty, will be old
+	s.PutList(ctx, ana, id(2), "Named", true)
+	s.PutList(ctx, ana, id(3), "", true)
+	s.AddShare(ctx, ana, id(3), bo.Email)
+	s.PutList(ctx, bo, id(5), "", true) // someone else's empty list
+	now = now.Add(emptyListAge)
+	s.PutList(ctx, ana, id(4), "", true) // empty, but new
+	sums, err := s.Index(ctx, ana)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(sums) != 3 {
+		t.Fatalf("index: %+v", sums)
+	}
+	if _, err := s.Get(ctx, ana, id(1)); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("old empty list kept: %v", err)
+	}
+	for _, n := range []int{2, 3, 4} {
+		if _, err := s.Get(ctx, ana, id(n)); err != nil {
+			t.Errorf("list %d swept: %v", n, err)
+		}
+	}
+	if _, err := s.Get(ctx, bo, id(5)); err != nil {
+		t.Fatalf("another owner's list swept: %v", err)
+	}
+}
+
+func TestEditedAtIgnoresChecks(t *testing.T) {
+	s, ana, bo := newService(t)
+	now := time.Unix(1_800_000_000, 0)
+	s.Now = func() time.Time { return now }
+	s.PutList(ctx, ana, id(1), "Gifts", true)
+	s.PutItem(ctx, ana, id(1), id(10), ItemPatch{Text: ptr("scarf"), Create: true})
+	s.AddShare(ctx, ana, id(1), bo.Email)
+	edited := func(want int64) {
+		t.Helper()
+		l, err := s.Get(ctx, bo, id(1))
+		if err != nil || l.CreatedAt != 1_800_000_000 || l.EditedAt != want {
+			t.Fatalf("got created %d, edited %d, %v; want edited %d", l.CreatedAt, l.EditedAt, err, want)
+		}
+	}
+	edited(1_800_000_000)
+	now = now.Add(time.Minute)
+	s.PutItem(ctx, bo, id(1), id(10), ItemPatch{Checked: ptr(true)})
+	s.SetOptions(ctx, ana, id(1), Options{HideSharedChecks: true})
+	edited(1_800_000_000)
+	for _, change := range []func(){
+		func() { s.PutList(ctx, ana, id(1), "Gift ideas", false) },
+		func() { s.PutItem(ctx, ana, id(1), id(10), ItemPatch{Text: ptr("red scarf")}) },
+		func() { s.PutItem(ctx, ana, id(1), id(11), ItemPatch{Text: ptr("hat"), Create: true}) },
+		func() { s.DeleteItem(ctx, ana, id(1), id(11)) },
+	} {
+		now = now.Add(time.Minute)
+		change()
+		edited(now.Unix())
+	}
+}
+
+func TestAddingAnItemRecreatesASweptList(t *testing.T) {
+	s, ana, bo := newService(t)
+	s.PutList(ctx, ana, id(1), "", true)
+	if err := s.DiscardIfEmpty(ctx, ana, id(1)); err != nil {
+		t.Fatal(err)
+	}
+	// A page still open on the list adds an item: the list comes back.
+	if _, err := s.PutItem(ctx, ana, id(1), id(10), ItemPatch{Text: ptr("milk"), Create: true}); err != nil {
+		t.Fatalf("add to a swept list: %v", err)
+	}
+	if l, err := s.Get(ctx, ana, id(1)); err != nil || len(l.Items) != 1 || l.Role != RoleOwner {
+		t.Fatalf("got %+v, %v", l, err)
+	}
+	// Someone else's list is still off limits.
+	if _, err := s.PutItem(ctx, bo, id(1), id(11), ItemPatch{Text: ptr("x"), Create: true}); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("someone else's list: %v", err)
+	}
+	// An edit without create doesn't bring a list back.
+	if _, err := s.PutItem(ctx, bo, id(2), id(12), ItemPatch{Text: ptr("x")}); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("edit on a missing list: %v", err)
+	}
+	if _, err := s.Get(ctx, bo, id(2)); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("edit made a list: %v", err)
+	}
+}

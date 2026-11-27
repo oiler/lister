@@ -133,6 +133,9 @@ button, input, textarea { font: inherit; color: inherit; }
 
 form { display: grid; gap: 0.5rem; margin-block: 1rem; }
 .page-foot form { display: block; margin: 0.5rem 0 0; }
+.page-foot .page-foot__invites { display: flex; flex-wrap: wrap; align-items: center; gap: 0 0.5rem; }
+.page-foot__invites p { margin: 0; }
+.share__note { overflow-wrap: anywhere; }
 .page-foot__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0 0.25rem; }
 .page-foot__actions > a { margin-top: 0.5rem; }
 
@@ -341,12 +344,14 @@ form > button[type="submit"]:not(.button) {
 
 .shared-by { margin: 0.5rem 0 0; color: var(--muted); font-size: 0.875rem; }
 .shared-note { margin: 1.5rem 0 0; color: var(--muted); font-size: 0.875rem; }
+.list-dates { margin: 1.5rem 0 0; color: var(--muted); font-size: 0.8125rem; }
 
 .index-shared { margin-top: 2rem; }
 .index-shared__heading { margin: 0 0 0.25rem; color: var(--muted); font-size: 0.875rem; font-weight: 400; }
 
 .share { width: min(28rem, calc(100vw - 2rem)); max-width: none; }
 .share__people { margin: 1rem 0 0; padding: 0; list-style: none; }
+.share__copy { margin: 0.5rem 0 0; }
 
 .share__person {
 	display: flex;

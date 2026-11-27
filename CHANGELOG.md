@@ -4,6 +4,19 @@ What shipped, for someone who uses it. The format is based on [Keep a Changelog]
 
 ## [Unreleased]
 
+### Added
+
+- **Copy link** in a list's share dialog.
+- Adding lister to an iPhone's home screen shows its icon.
+- A person a list is shared with can leave it.
+- After stopping invites, you can turn them back on, from the same page or from the bottom of your lists.
+- Each list shows when it was created and last edited. Checking items doesn't count as an edit.
+
+### Changed
+
+- A list left with no title and no items is removed.
+- In Christmas mode, the phone's browser bar matches the page.
+
 ## [0.7.0] - 2026-11-27
 
 ### Added

@@ -102,7 +102,10 @@ None in M2.
 
 - **Top bar:** "lister" on the left links to the index. A back arrow replaces it on a list page. No hamburger menu.
 - **Delete list:** a quiet button at the end of the list page's top bar. It opens a confirm dialog.
-- **Index footer:** "Signed in as", then **Sign out**, **Sign out everywhere**, and **Delete account** as quiet buttons in a row that wraps on a phone. **Delete account** opens its own page, which says what goes and ends with a danger button.
+- **Leave:** for a shared person, a quiet button at the end of the list page's top bar, where the owner's **Share** and **Options** sit. It opens a confirm dialog.
+- **Copy link:** a quiet button under the people in the share dialog. Its result shows in the dialog's note.
+- **Dates:** a muted 0.8125rem line below the items: "Created Nov 27 · Edited today at 3:40 PM".
+- **Index footer:** "Signed in as", then **Sign out**, **Sign out everywhere**, and **Delete account** as quiet buttons in a row that wraps on a phone. **Delete account** opens its own page, which says what goes and ends with a danger button. When the address has invites turned off, a line above them says so, with a quiet **Turn invites on** button.
 
 ### Image treatment
 

@@ -352,3 +352,12 @@ test("with checkedLast, checked items sort below the others", () => {
 	assert.deepEqual(h.sync.list().map((i) => i.id), [B, A]);
 	assert.equal(h.sync.options.checkedLast, true);
 });
+
+test("a list forgotten by the server is saved again as new on the next edit", async () => {
+	const h = harness();
+	h.sync.load({ id: L, name: "", version: 3, items: [] });
+	h.sync.markUnsaved();
+	assert.equal(h.sync.seen, 0);
+	h.sync.addItem(A, "milk");
+	assert.deepEqual(h.sent[0], { method: "PUT", path: `/api/lists/${L}`, body: { name: "", create: true } });
+});

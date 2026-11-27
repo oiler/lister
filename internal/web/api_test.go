@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"io"
 	"net/http"
+	"net/http/httptest"
 	"net/url"
 	"regexp"
 	"strings"
@@ -371,5 +372,124 @@ func TestListPageRendersChristmasClass(t *testing.T) {
 	body(t, send(t, ana, "PUT", base+"/options", "application/json", `{"hideSharedChecks":true,"hideOwnerChecks":false,"checkedLast":false,"christmas":true}`))
 	if got := body(t, send(t, ana, "GET", ts.URL+"/lists/"+listA, "", "")); !strings.Contains(got, `<html lang="en" class="christmas">`) {
 		t.Fatalf("no christmas class: %s", got[:200])
+	}
+}
+
+func TestLeaveRoute(t *testing.T) {
+	ts, mail := newServer(t)
+	ana := signInClient(t, ts.URL, mail, "ana@example.com")
+	bo := signInClient(t, ts.URL, mail, "bo@example.com")
+	base := ts.URL + "/api/lists/" + listA
+	body(t, send(t, ana, "PUT", base, "application/json", `{"name":"Wishlist","create":true}`))
+	body(t, send(t, ana, "POST", base+"/shares", "application/json", `{"email":"bo@example.com"}`))
+	if resp := send(t, ana, "POST", base+"/leave", "", ""); resp.StatusCode != http.StatusForbidden {
+		t.Fatalf("owner leaving: %d", resp.StatusCode)
+	}
+	if resp := send(t, bo, "POST", base+"/leave", "", ""); resp.StatusCode != http.StatusNoContent {
+		t.Fatalf("leaving: %d %s", resp.StatusCode, body(t, resp))
+	}
+	if resp := send(t, bo, "GET", base, "", ""); resp.StatusCode != http.StatusNotFound {
+		t.Fatalf("after leaving: %d", resp.StatusCode)
+	}
+}
+
+func TestDiscardEmptyRoute(t *testing.T) {
+	ts, mail := newServer(t)
+	ana := signInClient(t, ts.URL, mail, "ana@example.com")
+	empty, named := ts.URL+"/api/lists/"+listA, ts.URL+"/api/lists/"+listB
+	body(t, send(t, ana, "PUT", empty, "application/json", `{"name":"","create":true}`))
+	body(t, send(t, ana, "PUT", named, "application/json", `{"name":"Groceries","create":true}`))
+	if resp := send(t, ana, "DELETE", named+"?empty=1", "", ""); resp.StatusCode != http.StatusConflict {
+		t.Fatalf("named list: %d", resp.StatusCode)
+	}
+	if resp := send(t, ana, "GET", named, "", ""); resp.StatusCode != http.StatusOK {
+		t.Fatalf("named list deleted: %d", resp.StatusCode)
+	}
+	if resp := send(t, ana, "DELETE", empty+"?empty=1", "", ""); resp.StatusCode != http.StatusNoContent {
+		t.Fatalf("empty list: %d", resp.StatusCode)
+	}
+	if resp := send(t, ana, "GET", empty, "", ""); resp.StatusCode != http.StatusNotFound {
+		t.Fatalf("empty list kept: %d", resp.StatusCode)
+	}
+}
+
+// blockInvites shares a list with bo and stops invites through the email's link.
+func blockInvites(t *testing.T, ts *httptest.Server, mail *captureMailer) string {
+	t.Helper()
+	ana := signInClient(t, ts.URL, mail, "ana@example.com")
+	base := ts.URL + "/api/lists/" + listA
+	body(t, send(t, ana, "PUT", base, "application/json", `{"name":"Wishlist","create":true}`))
+	body(t, send(t, ana, "POST", base+"/shares", "application/json", `{"email":"bo@example.com"}`))
+	token := stopRe.FindStringSubmatch(mail.last)[1]
+	body(t, send(t, newClient(t), "POST", ts.URL+"/invites/stop", "application/x-www-form-urlencoded", "t="+token))
+	return token
+}
+
+func TestInvitesBackOnFromStopPage(t *testing.T) {
+	ts, mail := newServer(t)
+	token := blockInvites(t, ts, mail)
+	resp := send(t, newClient(t), "GET", ts.URL+"/invites/stop?t="+token, "", "")
+	body(t, resp)
+	resp = send(t, newClient(t), "POST", ts.URL+"/invites/stop", "application/x-www-form-urlencoded", "t="+token)
+	if got := body(t, resp); !strings.Contains(got, `action="/invites/start"`) {
+		t.Fatalf("stop page has no undo: %s", got)
+	}
+	resp = send(t, newClient(t), "POST", ts.URL+"/invites/start", "application/x-www-form-urlencoded", "t="+token)
+	if got := body(t, resp); resp.StatusCode != 200 || !strings.Contains(got, "back on") {
+		t.Fatalf("start: %d %s", resp.StatusCode, got)
+	}
+	// Another owner, since an owner invites an address at most once a day.
+	cy := signInClient(t, ts.URL, mail, "cy@example.com")
+	other := ts.URL + "/api/lists/" + listB
+	body(t, send(t, cy, "PUT", other, "application/json", `{"name":"Groceries","create":true}`))
+	if got := body(t, send(t, cy, "POST", other+"/shares", "application/json", `{"email":"bo@example.com"}`)); !strings.Contains(got, `"invited":true`) {
+		t.Fatalf("share after invites back on: %s", got)
+	}
+	resp = send(t, newClient(t), "POST", ts.URL+"/invites/start", "application/x-www-form-urlencoded", "t=wrong")
+	if body(t, resp); resp.StatusCode != 404 {
+		t.Fatalf("wrong token: %d", resp.StatusCode)
+	}
+}
+
+func TestInvitesOnFromIndex(t *testing.T) {
+	ts, mail := newServer(t)
+	blockInvites(t, ts, mail)
+	bo := signInClient(t, ts.URL, mail, "bo@example.com")
+	if got := body(t, send(t, bo, "GET", ts.URL+"/", "", "")); !strings.Contains(got, "Invite emails are off") {
+		t.Fatalf("index lacks the note: %s", got)
+	}
+	body(t, send(t, bo, "POST", ts.URL+"/invites/on", "application/x-www-form-urlencoded", ""))
+	if got := body(t, send(t, bo, "GET", ts.URL+"/", "", "")); strings.Contains(got, "Invite emails are off") {
+		t.Fatalf("note after turning invites on: %s", got)
+	}
+}
+
+func TestChristmasThemeColor(t *testing.T) {
+	ts, mail := newServer(t)
+	ana := signInClient(t, ts.URL, mail, "ana@example.com")
+	base := ts.URL + "/api/lists/" + listA
+	body(t, send(t, ana, "PUT", base, "application/json", `{"name":"Gifts","create":true}`))
+	if got := body(t, send(t, ana, "GET", ts.URL+"/lists/"+listA, "", "")); !strings.Contains(got, `content="#fbfaf7"`) {
+		t.Fatalf("normal theme color missing: %s", got[:600])
+	}
+	body(t, send(t, ana, "PUT", base+"/options", "application/json", `{"hideSharedChecks":true,"hideOwnerChecks":false,"checkedLast":false,"christmas":true}`))
+	got := body(t, send(t, ana, "GET", ts.URL+"/lists/"+listA, "", ""))
+	if !strings.Contains(got, `content="#fbf5ea"`) || !strings.Contains(got, `content="#10261b"`) || strings.Contains(got, `content="#fbfaf7"`) {
+		t.Fatalf("christmas theme color: %s", got[:600])
+	}
+}
+
+func TestHomeScreenIcons(t *testing.T) {
+	ts, _ := newServer(t)
+	got := body(t, send(t, newClient(t), "GET", ts.URL+"/signin", "", ""))
+	if !strings.Contains(got, `<link rel="apple-touch-icon" href="/static/icon-180.png">`) {
+		t.Fatalf("no apple-touch-icon: %s", got)
+	}
+	for _, p := range []string{"/static/icon-180.png", "/static/icon-192.png", "/static/icon-512.png", "/static/icon-maskable-512.png"} {
+		resp := send(t, newClient(t), "GET", ts.URL+p, "", "")
+		body(t, resp)
+		if resp.StatusCode != 200 || resp.Header.Get("Content-Type") != "image/png" {
+			t.Errorf("%s: %d %s", p, resp.StatusCode, resp.Header.Get("Content-Type"))
+		}
 	}
 }

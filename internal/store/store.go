@@ -103,6 +103,11 @@ var migrations = []string{
 	ALTER TABLE invites_new RENAME TO invites;
 	CREATE INDEX invites_owner ON invites (owner_id, created_at);
 	CREATE INDEX invites_email ON invites (email, created_at);`,
+	// edited_at changes with the title and items, not with checks, so it
+	// doesn't tell a gift list's owner when someone picked something. It
+	// starts at created_at, because updated_at also moved with checks.
+	`ALTER TABLE lists ADD COLUMN edited_at INTEGER NOT NULL DEFAULT 0;
+	UPDATE lists SET edited_at = created_at;`,
 }
 
 // Open opens the database at path and brings its schema up to date.

@@ -39,6 +39,12 @@
 
 <footer class="page-foot">
 	<p>Signed in as {{.Email}}.</p>
+	{{if .InvitesOff}}
+	<form class="page-foot__invites" method="post" action="/invites/on">
+		<p>Invite emails are off for this address.</p>
+		<button class="button button--quiet" type="submit">Turn invites on</button>
+	</form>
+	{{end}}
 	<div class="page-foot__actions">
 		<form method="post" action="/signout">
 			<button class="button button--quiet" type="submit">Sign out</button>

@@ -28,6 +28,9 @@ const (
 	// daily quota, so sign-in emails always have room. See auth.MaxSignInEmailsPerDay.
 	MaxInvitesSiteWide = 25
 	inviteWindow       = 24 * time.Hour
+	// emptyListAge is how long an empty list waits before the index sweeps
+	// it, so a list someone is still filling in isn't swept.
+	emptyListAge = time.Hour
 )
 
 var (
@@ -39,6 +42,8 @@ var (
 	ErrInvalid   = errors.New("lists: invalid input")
 	ErrLimit     = errors.New("lists: limit reached")
 	ErrSelfShare = errors.New("lists: can't share with yourself")
+	// ErrNotEmpty means the list has a title, items, or shares, so it wasn't discarded.
+	ErrNotEmpty = errors.New("lists: not empty")
 )
 
 // Roles a caller can have on a list.
@@ -87,6 +92,9 @@ type List struct {
 	Name    string  `json:"name"`
 	Version int64   `json:"version"`
 	Items   []Item  `json:"items"`
+	// Unix seconds. EditedAt moves with the title and items, not with checks.
+	CreatedAt int64 `json:"createdAt"`
+	EditedAt  int64 `json:"editedAt"`
 }
 
 // ItemPatch holds the fields a PutItem call sets. Nil fields stay as they
@@ -180,8 +188,14 @@ const (
 	sharedSeesChecked = `(i.checked = 1 AND NOT (l.hide_owner_checks = 1 AND i.checked_by IS NOT NULL AND i.checked_by = l.owner_id))`
 )
 
-// Index returns the caller's own lists, most recently changed first.
+// Index returns the caller's own lists, most recently changed first. It
+// first deletes the caller's lists that have been empty for emptyListAge.
 func (s *Service) Index(ctx context.Context, a Actor) ([]Summary, error) {
+	if _, err := s.DB.ExecContext(ctx,
+		`DELETE FROM lists WHERE owner_id = ? AND updated_at <= ? AND `+emptyList,
+		a.ID, s.now()-int64(emptyListAge.Seconds())); err != nil {
+		return nil, err
+	}
 	return s.summaries(ctx,
 		`SELECT l.id, l.name, l.updated_at, count(i.id), coalesce(sum(i.id IS NOT NULL AND NOT `+ownerSeesChecked+`), 0), ''
 		 FROM lists l LEFT JOIN items i ON i.list_id = l.id
@@ -227,9 +241,10 @@ func (s *Service) Get(ctx context.Context, a Actor, listID string) (List, error)
 	l := List{ID: listID, Role: role, Items: []Item{}}
 	var owner string
 	if err := s.DB.QueryRowContext(ctx,
-		`SELECT l.name, l.version, u.email, l.hide_shared_checks, l.hide_owner_checks, l.checked_last, l.christmas
+		`SELECT l.name, l.version, u.email, l.hide_shared_checks, l.hide_owner_checks, l.checked_last, l.christmas, l.created_at, l.edited_at
 		 FROM lists l JOIN users u ON u.id = l.owner_id WHERE l.id = ?`,
-		listID).Scan(&l.Name, &l.Version, &owner, &l.Options.HideSharedChecks, &l.Options.HideOwnerChecks, &l.Options.CheckedLast, &l.Options.Christmas); err != nil {
+		listID).Scan(&l.Name, &l.Version, &owner, &l.Options.HideSharedChecks, &l.Options.HideOwnerChecks, &l.Options.CheckedLast, &l.Options.Christmas,
+		&l.CreatedAt, &l.EditedAt); err != nil {
 		return List{}, err
 	}
 	seesChecked := ownerSeesChecked
@@ -269,31 +284,34 @@ func (s *Service) PutList(ctx context.Context, a Actor, listID, name string, cre
 		err := s.ownerOnly(ctx, tx, a, listID)
 		switch {
 		case errors.Is(err, ErrNotFound) && create && !s.exists(ctx, tx, listID):
-			var n int
-			if err := tx.QueryRowContext(ctx, `SELECT count(*) FROM lists WHERE owner_id = ?`, a.ID).Scan(&n); err != nil {
-				return err
-			}
-			if n >= MaxListsOwned {
-				return ErrLimit
-			}
-			now := s.now()
-			if _, err := tx.ExecContext(ctx,
-				`INSERT INTO lists (id, owner_id, name, created_at, updated_at) VALUES (?, ?, ?, ?, ?)`,
-				listID, a.ID, name, now, now); err != nil {
-				return err
-			}
 			version = 1
-			return nil
+			return s.createList(ctx, tx, a, listID, name)
 		case err != nil:
 			return err
 		}
-		if _, err := tx.ExecContext(ctx, `UPDATE lists SET name = ? WHERE id = ?`, name, listID); err != nil {
+		if _, err := tx.ExecContext(ctx, `UPDATE lists SET name = ?, edited_at = ? WHERE id = ?`, name, s.now(), listID); err != nil {
 			return err
 		}
 		version, err = s.bump(ctx, tx, listID)
 		return err
 	})
 	return version, err
+}
+
+// createList makes a list the caller owns, within MaxListsOwned.
+func (s *Service) createList(ctx context.Context, tx *sql.Tx, a Actor, listID, name string) error {
+	var n int
+	if err := tx.QueryRowContext(ctx, `SELECT count(*) FROM lists WHERE owner_id = ?`, a.ID).Scan(&n); err != nil {
+		return err
+	}
+	if n >= MaxListsOwned {
+		return ErrLimit
+	}
+	now := s.now()
+	_, err := tx.ExecContext(ctx,
+		`INSERT INTO lists (id, owner_id, name, created_at, updated_at, edited_at) VALUES (?, ?, ?, ?, ?, ?)`,
+		listID, a.ID, name, now, now, now)
+	return err
 }
 
 // exists reports whether any list has this ID, so a create can't take over
@@ -326,6 +344,11 @@ func (s *Service) PutItem(ctx context.Context, a Actor, listID, itemID string, p
 	var version int64
 	err := s.inTx(ctx, func(tx *sql.Tx) error {
 		role, err := s.access(ctx, tx, a, listID)
+		if errors.Is(err, ErrNotFound) && p.Create && !s.exists(ctx, tx, listID) {
+			// A page left open on a list that was swept or discarded as empty
+			// brings it back, so the new item isn't lost.
+			role, err = RoleOwner, s.createList(ctx, tx, a, listID, "")
+		}
 		if err != nil {
 			return err
 		}
@@ -375,6 +398,11 @@ func (s *Service) PutItem(ctx context.Context, a Actor, listID, itemID string, p
 				`UPDATE items SET text = coalesce(?, text), checked = coalesce(?, checked),
 				 checked_by = CASE WHEN ? THEN ? ELSE checked_by END, updated_at = ? WHERE id = ?`,
 				p.Text, p.Checked, p.Checked != nil, checker(p, a), now, itemID); err != nil {
+				return err
+			}
+		}
+		if p.Text != nil || p.Create {
+			if err := s.edited(ctx, tx, listID); err != nil {
 				return err
 			}
 		}
@@ -451,6 +479,9 @@ func (s *Service) DeleteItem(ctx context.Context, a Actor, listID, itemID string
 		}
 		if n, _ := res.RowsAffected(); n != 1 {
 			return ErrNotFound
+		}
+		if err := s.edited(ctx, tx, listID); err != nil {
+			return err
 		}
 		version, err = s.bump(ctx, tx, listID)
 		return err
@@ -587,6 +618,51 @@ func (s *Service) RemoveShare(ctx context.Context, a Actor, listID, email string
 			return err
 		}
 		_, err := tx.ExecContext(ctx, `DELETE FROM shares WHERE list_id = ? AND email = ?`, listID, email)
+		return err
+	})
+}
+
+// edited records a change to the list's title or items.
+func (s *Service) edited(ctx context.Context, tx *sql.Tx, listID string) error {
+	_, err := tx.ExecContext(ctx, `UPDATE lists SET edited_at = ? WHERE id = ?`, s.now(), listID)
+	return err
+}
+
+// emptyList matches a row of lists with no title, no items, and no
+// shares. Use it where the table is lists, not an alias.
+const emptyList = `name = '' AND NOT EXISTS (SELECT 1 FROM items WHERE items.list_id = lists.id)
+	AND NOT EXISTS (SELECT 1 FROM shares WHERE shares.list_id = lists.id)`
+
+// DiscardIfEmpty deletes a list the caller owns if it's empty, or returns
+// ErrNotEmpty and changes nothing.
+func (s *Service) DiscardIfEmpty(ctx context.Context, a Actor, listID string) error {
+	return s.inTx(ctx, func(tx *sql.Tx) error {
+		if err := s.ownerOnly(ctx, tx, a, listID); err != nil {
+			return err
+		}
+		res, err := tx.ExecContext(ctx, `DELETE FROM lists WHERE id = ? AND `+emptyList, listID)
+		if err != nil {
+			return err
+		}
+		if n, _ := res.RowsAffected(); n != 1 {
+			return ErrNotEmpty
+		}
+		return nil
+	})
+}
+
+// Leave removes the caller's own share of a list. The owner can't leave
+// their own list.
+func (s *Service) Leave(ctx context.Context, a Actor, listID string) error {
+	return s.inTx(ctx, func(tx *sql.Tx) error {
+		role, err := s.access(ctx, tx, a, listID)
+		if err != nil {
+			return err
+		}
+		if role != RoleShared {
+			return ErrForbidden
+		}
+		_, err = tx.ExecContext(ctx, `DELETE FROM shares WHERE list_id = ? AND email = ?`, listID, a.Email)
 		return err
 	})
 }

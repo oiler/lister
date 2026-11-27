@@ -28,6 +28,7 @@ func (s *Server) apiRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/lists/{list}/shares", s.api(s.apiShares))
 	mux.HandleFunc("POST /api/lists/{list}/shares", s.api(s.apiAddShare))
 	mux.HandleFunc("DELETE /api/lists/{list}/shares/{email}", s.api(s.apiRemoveShare))
+	mux.HandleFunc("POST /api/lists/{list}/leave", s.api(s.apiLeave))
 }
 
 type apiHandler func(w http.ResponseWriter, r *http.Request, user auth.User) error
@@ -62,6 +63,8 @@ func (s *Server) api(h apiHandler) http.HandlerFunc {
 			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid request"})
 		case errors.Is(err, errNotJSON):
 			writeJSON(w, http.StatusUnsupportedMediaType, map[string]string{"error": "send application/json"})
+		case errors.Is(err, lists.ErrNotEmpty):
+			writeJSON(w, http.StatusConflict, map[string]string{"error": "not empty"})
 		case errors.Is(err, lists.ErrLimit):
 			writeJSON(w, http.StatusConflict, map[string]string{"error": "limit reached"})
 		default:
@@ -142,8 +145,14 @@ func (s *Server) apiPutList(w http.ResponseWriter, r *http.Request, u auth.User)
 	return nil
 }
 
+// apiDeleteList deletes a list. With ?empty=1, it deletes the list only if
+// it has no title, items, or shares, for leaving a list that ended up empty.
 func (s *Server) apiDeleteList(w http.ResponseWriter, r *http.Request, u auth.User) error {
-	if err := s.Lists.DeleteList(r.Context(), actor(u), r.PathValue("list")); err != nil {
+	del := s.Lists.DeleteList
+	if r.URL.Query().Get("empty") == "1" {
+		del = s.Lists.DiscardIfEmpty
+	}
+	if err := del(r.Context(), actor(u), r.PathValue("list")); err != nil {
 		return err
 	}
 	w.WriteHeader(http.StatusNoContent)
@@ -234,6 +243,15 @@ func (s *Server) sendInvite(r *http.Request, owner auth.User, listID, email stri
 
 func (s *Server) apiRemoveShare(w http.ResponseWriter, r *http.Request, u auth.User) error {
 	if err := s.Lists.RemoveShare(r.Context(), actor(u), r.PathValue("list"), r.PathValue("email")); err != nil {
+		return err
+	}
+	w.WriteHeader(http.StatusNoContent)
+	return nil
+}
+
+// apiLeave removes the caller's own share of a list.
+func (s *Server) apiLeave(w http.ResponseWriter, r *http.Request, u auth.User) error {
+	if err := s.Lists.Leave(r.Context(), actor(u), r.PathValue("list")); err != nil {
 		return err
 	}
 	w.WriteHeader(http.StatusNoContent)

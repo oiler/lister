@@ -6,7 +6,7 @@
 /**
  * @typedef {{id: string, text: string, checked: boolean, position: number}} Item
  * @typedef {{hideSharedChecks: boolean, hideOwnerChecks: boolean, checkedLast: boolean, christmas?: boolean}} ListOptions
- * @typedef {{id: string, name: string, version: number, items: Item[], role?: "owner" | "shared", owner?: string, options?: ListOptions}} ListData
+ * @typedef {{id: string, name: string, version: number, items: Item[], role?: "owner" | "shared", owner?: string, options?: ListOptions, createdAt?: number, editedAt?: number}} ListData
  * @typedef {{method: "PUT" | "DELETE", path: string, key: string, body?: Record<string, unknown>, sent?: boolean}} Op
  * @typedef {{ok: boolean, status: number, data?: any}} Result
  * @typedef {"saved" | "saving" | "offline" | "error" | "signedout"} Status
@@ -43,6 +43,9 @@ export class ListSync {
 		this.role = "owner";
 		/** The owner's email address, for a shared person. */
 		this.owner = "";
+		/** When the list was created and last edited, in Unix seconds; 0 until saved. */
+		this.createdAt = 0;
+		this.editedAt = 0;
 		/** @type {ListOptions} */
 		this.options = { hideSharedChecks: false, hideOwnerChecks: false, checkedLast: false, christmas: false };
 		/** @type {Map<string, Item>} */
@@ -87,6 +90,20 @@ export class ListSync {
 		} else {
 			this.onChange();
 		}
+	}
+
+	/**
+	 * Treats the list as not saved, for when the server no longer has it but
+	 * this page's copy is empty: the next edit creates it again.
+	 */
+	markUnsaved() {
+		this.exists = false;
+		this.createSent = false;
+		this.seen = 0;
+		this.written = 0;
+		this.createdAt = 0;
+		this.editedAt = 0;
+		this.onChange();
 	}
 
 	/** Items in display order: by position, with checked items last if the owner chose that. */
@@ -214,6 +231,8 @@ export class ListSync {
 		if (data.role) this.role = data.role;
 		if (data.options) this.options = data.options;
 		this.owner = data.owner ?? "";
+		this.createdAt = data.createdAt ?? 0;
+		this.editedAt = data.editedAt ?? 0;
 		if (!this.pending(LIST_KEY)) this.name = data.name;
 
 		/** @type {Map<string, Item>} */

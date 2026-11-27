@@ -87,6 +87,8 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /account/delete", s.deleteAccount)
 	mux.HandleFunc("GET /invites/stop", s.stopInvitesForm)
 	mux.HandleFunc("POST /invites/stop", s.stopInvites)
+	mux.HandleFunc("POST /invites/start", s.startInvites)
+	mux.HandleFunc("POST /invites/on", s.invitesOn)
 	mux.HandleFunc("GET /lists/new", s.newList)
 	mux.HandleFunc("GET /lists/{list}", s.listPage)
 	s.apiRoutes(mux)
@@ -166,7 +168,12 @@ func (s *Server) home(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, err)
 		return
 	}
-	s.render(w, http.StatusOK, "home.html", map[string]any{"Email": user.Email, "Lists": sums, "Shared": shared})
+	off, err := s.Lists.InvitesBlocked(r.Context(), user.Email)
+	if err != nil {
+		s.fail(w, err)
+		return
+	}
+	s.render(w, http.StatusOK, "home.html", map[string]any{"Email": user.Email, "Lists": sums, "Shared": shared, "InvitesOff": off})
 }
 
 // newList sends the browser to a fresh list ID. Nothing is saved until the
@@ -390,7 +397,39 @@ func (s *Server) stopInvites(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, err)
 		return
 	}
-	s.render(w, http.StatusOK, "stop.html", map[string]any{"Done": true, "Email": email})
+	s.render(w, http.StatusOK, "stop.html", map[string]any{"Done": true, "Email": email, "Token": token})
+}
+
+// startInvites undoes stopInvites, from the button on the page it shows.
+func (s *Server) startInvites(w http.ResponseWriter, r *http.Request) {
+	token := r.PostFormValue("t")
+	email, err := s.Lists.OptOutEmail(r.Context(), token)
+	if errors.Is(err, lists.ErrNotFound) {
+		s.render(w, http.StatusNotFound, "stop.html", map[string]any{"Error": "That link has expired. Sign in and turn invites on from your lists."})
+		return
+	}
+	if err == nil {
+		err = s.Lists.UnblockInvites(r.Context(), email)
+	}
+	if err != nil {
+		s.fail(w, err)
+		return
+	}
+	s.render(w, http.StatusOK, "stop.html", map[string]any{"Started": true, "Email": email})
+}
+
+// invitesOn turns invites back on for the signed-in person's address.
+func (s *Server) invitesOn(w http.ResponseWriter, r *http.Request) {
+	user, ok := s.currentUser(r)
+	if !ok {
+		http.Redirect(w, r, "/signin", http.StatusSeeOther)
+		return
+	}
+	if err := s.Lists.UnblockInvites(r.Context(), user.Email); err != nil {
+		s.fail(w, err)
+		return
+	}
+	http.Redirect(w, r, "/", http.StatusSeeOther)
 }
 
 func (s *Server) signout(w http.ResponseWriter, r *http.Request) {
