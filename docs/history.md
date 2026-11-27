@@ -28,3 +28,10 @@ Finished milestones, and a dated log of what happened along the way. `ROADMAP.md
 - 2026-11-27: Recorded D98 (Fly.io hosting) and D100 (Resend for email), which the owner answered on 2026-11-26.
 - 2026-11-27: M6 finished. Lister runs at `https://li.uselister.com` on Fly.io in `iad`, with Resend email and Litestream backups to Tigris. A pre-deploy security review led to site-wide email caps, proxy-aware limits, and a per-user item cap. The owner accepted D101 (stay on Resend's free tier) and D102 (`iad`). The human test, including the v1 check, passed. Google Safe Browsing flagged the new domain; the owner requested a review.
 - 2026-11-27: M7 finished. Christmas mode gives gift lists a department-store window look. The release also added an open-link button on items, and a note telling shared people the owner won't see which items they check, reversing v0.4.0's choice at the owner's request.
+- 2026-11-27: Before the first push to the public GitHub repo, every commit's author and committer address was rewritten to the owner's GitHub noreply address, which changed every commit hash. Release records cite these old hashes:
+    - `101ad03` is now `325cdbb`
+    - `3d13c5f` is now `352bd9c`
+    - `40dae7c` is now `c794fd2`
+    - `759c39e` is now `e87072c`
+    - `8c7d637` is now `fbc484f`
+    - `c2b65e7` is now `b7fa97a`
