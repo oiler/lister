@@ -207,22 +207,27 @@ function applyRole() {
 }
 
 /**
- * Tells a shared person who shared the list, and, when the owner hides
- * shared people's checks, that the owner won't see theirs.
+ * Tells a shared person who shared the list at the top and, below the list,
+ * when the owner hides shared people's checks, that the owner won't see theirs.
  */
 function showSharedBy() {
-	const by = $("shared-by");
 	const sharedView = sync.role === "shared";
-	let text = sharedView ? `Shared by ${sync.owner}. You can check items off.` : "";
+	const by = $("shared-by");
+	const byText = sharedView ? `Shared by ${sync.owner}. You can check items off.` : "";
+	if (by.textContent !== byText) by.textContent = byText;
+	by.hidden = !sharedView;
+
 	// "Which items" rather than "what": the owner can sometimes tell an item
 	// was taken (D97), just not who took it or when.
+	const note = $("shared-note");
+	let noteText = "";
 	if (sharedView && sync.options.hideSharedChecks) {
-		text += sync.options.christmas
-			? ` ${sync.owner} won't see which items you check, so you can pick a gift without spoiling the surprise. Anyone else this list is shared with can, so you won't pick the same thing.`
-			: ` ${sync.owner} won't see which items you check. Anyone else this list is shared with can.`;
+		noteText = sync.options.christmas
+			? `${sync.owner} won't see which items you check, so you can pick a gift without spoiling the surprise. Anyone else this list is shared with can, so you won't pick the same thing.`
+			: `${sync.owner} won't see which items you check. Anyone else this list is shared with can.`;
 	}
-	if (by.textContent !== text) by.textContent = text;
-	by.hidden = !sharedView;
+	if (note.textContent !== noteText) note.textContent = noteText;
+	note.hidden = !noteText;
 }
 
 function render() {

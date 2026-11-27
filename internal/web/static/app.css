@@ -338,6 +338,7 @@ form > button[type="submit"]:not(.button) {
 /* Sharing */
 
 .shared-by { margin: 0.5rem 0 0; color: var(--muted); font-size: 0.875rem; }
+.shared-note { margin: 1.5rem 0 0; color: var(--muted); font-size: 0.875rem; }
 
 .index-shared { margin-top: 2rem; }
 .index-shared__heading { margin: 0 0 0.25rem; color: var(--muted); font-size: 0.875rem; font-weight: 400; }

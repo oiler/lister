@@ -25,7 +25,7 @@ Milestone M7. On a gift list, the owner turns on a holiday look, styled like a d
 
 ### Telling shared people their checks are hidden
 
-- When the owner turns on **Hide what others check from me**, a shared person's "Shared by" line adds "<owner> won't see which items you check. Anyone else this list is shared with can."
+- When the owner turns on **Hide what others check from me**, a shared person sees a note below the list: "<owner> won't see which items you check. Anyone else this list is shared with can." The short "Shared by" line stays at the top. The owner moved the note to the bottom because it's long.
 - With Christmas mode on too, it reads as a gift list: "<owner> won't see which items you check, so you can pick a gift without spoiling the surprise. Anyone else this list is shared with can, so you won't pick the same thing."
 - It says "which items" rather than "what": with D97's check takeover, the owner can sometimes tell an item was taken. An agent review caught the stronger first wording, and also that "others" was wrong for a list shared with one person.
 - This reverses a v0.4.0 choice, where shared people learned none of the hide options. The owner asked for it on 2026-11-27. Shared people still don't learn whether the owner hides their own checks.
@@ -49,7 +49,7 @@ Milestone M7. On a gift list, the owner turns on a holiday look, styled like a d
 6. As the owner, turn off **Hide what others check from me**. **Christmas mode** turns off, and both views return to normal.
 
 7. Paste `arc'teryx gamma mx jacket mens - small, black` and the jacket's address on the next line into the add-item row. The item shows on one line with the address wrapped, and a ↗ button. Tapping it opens the jacket page in a new tab. As the shared person, the button shows and works too.
-8. As the owner, turn on **Hide what others check from me**. As the shared person, the line at the top says the owner can't see your checks. Turn it off, and the sentence goes away within a few seconds.
+8. As the owner, turn on **Hide what others check from me**. As the shared person, a note below the list says the owner won't see which items you check. Turn it off, and the sentence goes away within a few seconds.
 
 Record the result under "Results".
 
