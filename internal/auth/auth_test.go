@@ -506,3 +506,22 @@ func TestSignOutEverywhereClosesOpenRequests(t *testing.T) {
 		t.Fatalf("a new request after sign-out everywhere: got %v", err)
 	}
 }
+
+func TestSignOutEverywhereStopsAgentCodes(t *testing.T) {
+	f := newFixture(t)
+	u := f.signInAs(t, "ana@example.com")
+	if _, err := f.svc.DB.Exec(`INSERT INTO oauth_clients (id, name, redirect_uris, created_at) VALUES ('lc_x', 'App', '[]', 0)`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.svc.DB.Exec(`INSERT INTO oauth_codes (code_hash, client_id, user_id, redirect_uri, challenge, created_at, expires_at) VALUES (x'00', 'lc_x', ?, '', '', 0, 9999999999)`, u.ID); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.svc.SignOutEverywhere(context.Background(), u.ID); err != nil {
+		t.Fatal(err)
+	}
+	var n int
+	f.svc.DB.QueryRow(`SELECT count(*) FROM oauth_codes WHERE used_at IS NULL`).Scan(&n)
+	if n != 0 {
+		t.Fatalf("%d unused agent codes survived", n)
+	}
+}

@@ -1,10 +1,18 @@
 # v0.9.0: MCP server
 
 Created: 2026-11-28 09:19
+Last modified: 2026-11-28 12:30
 
 Milestone M10. Agents such as Claude read lists, create lists, add items, and check items off, with the permissions of the person who connected them. Agents connect through OAuth, with the email sign-in as the login page. Markdown import creates a list from a Markdown checklist, as an agent tool and in the browser.
 
 Rulings: D104 (milestone order). D111 and D112 are open in the Decision Queue; this design follows their recommendations until the owner answers.
+
+## This folder
+
+| Path | What it is |
+|---|---|
+| `README.md` | This record |
+| `reviews/2026-11-28-code-review.md` | The agent review of this release's change, and what changed because of it |
 
 ## What the release changes
 
@@ -14,8 +22,10 @@ Rulings: D104 (milestone order). D111 and D112 are open in the Decision Queue; t
 | `internal/store/` | A ninth migration: OAuth clients, authorization codes, and grants |
 | `internal/oauth/` | The authorization server: client registration, codes, tokens, and grants |
 | `internal/agent/` | The MCP server and its tools |
-| `internal/lists/` | `Import`, which parses a Markdown checklist and creates a list from it |
-| `internal/web/` | The OAuth routes, the consent and agents pages, the import route, and `/mcp` |
+| `internal/lists/` | `ParseMarkdown`, `Import`, `Create`, and `AddItems`; `NewID` moves here from `internal/web` |
+| `internal/web/` | The OAuth routes, the consent and agents pages, the import route, `/mcp`, and the sign-in return to the consent page |
+| `internal/auth/` | **Sign out everywhere** also disconnects agents |
+| `cmd/lister/` | Wires the OAuth service into the server |
 | `internal/web/templates/`, `static/` | The consent page, the agents page, and the import dialog on the index |
 | `ARCHITECTURE.md`, `DESIGN.md`, `README.md` | How agents connect, the new pages, and how to connect Claude |
 
@@ -26,7 +36,7 @@ Rulings: D104 (milestone order). D111 and D112 are open in the Decision Queue; t
 - **Endpoint:** `https://li.uselister.com/mcp`, on the same service, using the SDK's Streamable HTTP handler in stateless mode with JSON responses. Stateless fits one machine with no server-to-client requests, and nothing about a session needs to be kept.
 - **Built on the API's layer:** the tools call `lists.Service` with the token's person as the actor, the same calls and access checks the HTTP API makes. They don't call the HTTP API over the network, which would add a second sign-in path for no gain.
 - **Bearer tokens only:** `/mcp` reads the `Authorization` header and never the session cookie, so a web page can't make a signed-in browser call it. The SDK's `RequireBearerToken` middleware checks the token and sends the `WWW-Authenticate` header that points clients to the metadata.
-- **Limits:** tool calls that write count against the person's `MaxUserWrites`, the same bucket as the browser. A request body may be 256 KB, so a 1,000-item import fits; every other route keeps 16 KB.
+- **Limits:** tool calls that write count against the person's `MaxUserWrites`, the same bucket as the browser. A request body may be about 4 MB, so a list at its limits fits: 1,000 items of 1,000 characters, at up to 4 bytes each. A larger body gets 413. Every other route keeps 16 KB.
 
 ### Tools
 
@@ -52,7 +62,7 @@ Following D111's recommendation, the tools match the roadmap's four actions plus
     - `- [ ] text` is an unchecked item, and `- [x] text` or `- [X] text` a checked one. `*` and `+` work in place of `-`, and so do numbered items such as `1.`.
     - A plain bullet such as `- milk` is an unchecked item, so a pasted bullet list works too.
     - Leading spaces are ignored, so nested items come in flat, in order.
-    - Other lines, such as paragraphs and blank lines, are skipped.
+    - Other lines, such as paragraphs and blank lines, are skipped, and so are items with no text and rules such as `* * *`.
     - Text with no items is refused: "No checklist items found."
     - An item over 1,000 characters is refused with its line number, rather than cut short.
 - It reads the export's format back exactly, so export then import gives the same list.
@@ -68,23 +78,25 @@ The MCP authorization spec (2025-11-25) has the MCP server act as an OAuth 2.1 r
     - `GET /.well-known/oauth-authorization-server` (RFC 8414) lists the endpoints, `code` as the only response type, `authorization_code` and `refresh_token` as the grant types, `S256` as the only PKCE method, and `none` as the only client authentication.
 - **Client registration:** `POST /oauth/register`, dynamic client registration (RFC 7591), which Claude uses.
     - Public clients only: no client secrets. PKCE protects the code instead.
-    - A redirect URI must be `https`, or `http` on `localhost`, `127.0.0.1`, or `[::1]` for desktop clients such as Claude Code. No fragments. Up to 5 per client.
+    - A redirect URI must be `https`, or `http` on `localhost` or `127.0.0.1` for desktop clients such as Claude Code. The host may hold only letters, digits, dots, and dashes, because the consent page puts it in its CSP header, which can't name an IPv6 address such as `[::1]`. No fragments. Up to 5 per client.
     - The client's name is kept to 100 printable characters and is shown on the consent page as the client's claim, never as fact.
-    - Registration is limited per IP, 20 a day, and clients with no grant are deleted after a day.
+    - Registration is limited per IP, 20 at once refilling over an hour, because Claude registers from servers many people share. Clients with no grant are deleted after a day.
     - Client ID metadata documents, the spec's newer option, need the server to fetch URLs that clients choose. That's left for later; Claude supports registration.
 - **Authorization:** `GET /oauth/authorize`.
     - It checks the client, the exact redirect URI, `response_type=code`, an S256 `code_challenge`, and `resource`, which must be `https://li.uselister.com/mcp` when sent. A bad client or redirect URI shows an error page and never redirects. Other errors redirect back with `error`, as OAuth requires.
     - When the person isn't signed in, it sends them to the sign-in page and brings them back after. The return path rides in a short-lived cookie, and only a path starting `/oauth/authorize?` is accepted. Signing in with the code returns them to the consent page in the same browser. A link opened in another browser signs that browser in and goes to the index, as today.
     - The consent page says: "**<client name>** wants to use lister as you (<email>). It will be able to see your lists and lists shared with you, create lists, add items to your lists, and check items off. It will send you back to **<redirect host>**." Then **Allow** and **Cancel**.
-    - **Allow** posts the form, which carries a one-time consent token bound to the person and the request, to `POST /oauth/authorize`. It creates a code and redirects to the client. **Cancel** redirects with `error=access_denied`.
+    - **Allow** posts the form to `POST /oauth/authorize`, which checks the request again, creates a code, and redirects to the client. **Cancel** redirects with `error=access_denied`. The service's cross-origin protection refuses a post from another site, as it does for every form, and `frame-ancestors 'none'` keeps the page out of frames, so no separate consent token is needed.
     - The page's `form-action` CSP adds the redirect URI's origin, because browsers apply `form-action` to the redirect after a form post.
-- **Codes:** 32 random bytes, stored hashed, used once, valid for 2 minutes, and bound to the client, redirect URI, PKCE challenge, and person. A code used twice revokes the grant it made.
+- **Codes:** 32 random bytes, stored hashed, used once, valid for 2 minutes, and bound to the client, redirect URI, PKCE challenge, and person. Any refused try uses the code up. A code used twice revokes the grant it made.
+- **Redirect URIs:** matched exactly, except that an `http` loopback URI may come back on another port, because apps on the person's computer listen on whatever port is free (RFC 8252).
 - **Tokens:** `POST /oauth/token`, form-encoded.
     - `authorization_code` checks the code, the client, the redirect URI, and the PKCE verifier. `refresh_token` checks the token and the client.
-    - Access tokens last 1 hour. Refresh tokens last 30 days from their last use, and each use replaces the refresh token. Presenting a replaced refresh token revokes the grant, because it means the token leaked.
+    - Access tokens last 1 hour. Refresh tokens last 30 days from their last use, and each use replaces the refresh token. Presenting a replaced refresh token more than 30 seconds after the rotation revokes the grant, because it means the token leaked. Within 30 seconds it's refused without revoking, for a client retrying a refresh whose response it lost.
     - Tokens are 32 random bytes, prefixed `lat_` and `lrt_` so a leaked one is easy to spot, and stored as SHA-256 hashes, like sessions.
-    - Limited per IP, 60 a minute.
-- **Grants:** one row per person and connection, holding the current token hashes and when it was made and last used. Deleting the row disconnects the agent.
+    - Limited per IP, 60 at once refilling over a minute.
+- **Grants:** one row per person and app, holding the current token hashes and when it was made and last used. Connecting the same app again replaces the row. Deleting the row disconnects the agent, and also stops the person's unused codes for that app, so a code issued a moment before can't become a new connection.
+- **Clients:** a client that never got a grant is deleted after a day. One that did is kept after it's disconnected, so the app can connect again with the client ID it holds.
 - **Cross-origin:** `/oauth/token`, `/oauth/register`, and `/mcp` take no cookies, so they're exempt from the service's cross-origin protection, which would refuse a browser-based MCP client. They don't send CORS headers, so a browser page can't read their responses; Claude calls them from its servers. The metadata endpoints allow any origin, as the spec expects.
 - **Security events:** `oauth_registered`, `oauth_granted`, `oauth_denied`, `oauth_code_reused`, `oauth_refresh_reused`, and `oauth_revoked`, with addresses hashed as today.
 
@@ -93,16 +105,16 @@ The MCP authorization spec (2025-11-25) has the MCP server act as an OAuth 2.1 r
 Following D112's recommendation:
 
 - The index footer gains a quiet **Agents** link to `/agents`, which lists each connected agent by its name, with when it connected and was last used, and a **Disconnect** button. With none, it says "No agents are connected. To connect one, add `https://li.uselister.com/mcp` as a connector in Claude."
-- **Sign out everywhere** also disconnects every agent, because it's the button for a lost device or a leaked sign-in.
+- **Sign out everywhere** also disconnects every agent and stops the person's unused codes, because it's the button for a lost device or a leaked sign-in.
 - **Delete account** removes the person's grants with the account.
 
 ### Database
 
 The ninth migration adds:
 
-- `oauth_clients`: `id`, `name`, `redirect_uris` (JSON), `created_at`.
+- `oauth_clients`: `id`, `name`, `redirect_uris` (JSON), `created_at`, `granted_at`.
 - `oauth_codes`: `code_hash`, `client_id`, `user_id`, `redirect_uri`, `challenge`, `created_at`, `expires_at`, `used_at`, `grant_id`.
-- `oauth_grants`: `id`, `client_id`, `user_id` (cascading on account delete), `access_hash`, `access_expires`, `refresh_hash`, `refresh_expires`, `old_refresh_hash`, `created_at`, `last_used_at`.
+- `oauth_grants`: `id`, `client_id`, `user_id` (cascading on account delete), `access_hash`, `access_expires`, `refresh_hash`, `refresh_expires`, `old_refresh_hash`, `refreshed_at`, `created_at`, `last_used_at`.
 
 ## Human test
 

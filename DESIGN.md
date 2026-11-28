@@ -105,7 +105,10 @@ None in M2.
 - **Leave:** for a shared person, a quiet button at the end of the list page's top bar, where the owner's **Share** and **Options** sit. It opens a confirm dialog.
 - **Copy link:** a quiet button at the bottom left of the share dialog, across from **Done**. Its result shows in the dialog's note.
 - **Dates:** a muted 0.8125rem line below the items: "Created Nov 27 · Edited today at 3:40 PM".
-- **Index footer:** "Signed in as", then **Sign out**, **Sign out everywhere**, and **Delete account** as quiet buttons in a row that wraps on a phone. **Delete account** opens its own page, which says what goes and ends with a danger button. With invites on, a quiet **Stop invite emails** button sits in the row. When the address has invites turned off, a line above the row says so, with a quiet **Turn invites on** button.
+- **Import:** a quiet button left of **New list** on the index. It opens a dialog with a text box for a Markdown checklist, a note for errors, and **Cancel** and **Import**.
+- **Agents:** a page listing each connected agent by the name it gave itself, with when it connected and was last used, and a quiet **Disconnect** button on each row.
+- **Consent:** a narrow page that names the app in bold, the person's address, what the app can do, and the host it returns to, with **Cancel** and a primary **Allow** at the right.
+- **Index footer:** "Signed in as", then **Sign out**, **Sign out everywhere**, **Agents**, and **Delete account** as quiet buttons in a row that wraps on a phone. **Delete account** opens its own page, which says what goes and ends with a danger button. With invites on, a quiet **Stop invite emails** button sits in the row. When the address has invites turned off, a line above the row says so, with a quiet **Turn invites on** button.
 
 ### Image treatment
 

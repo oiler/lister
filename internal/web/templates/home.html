@@ -6,7 +6,10 @@
 <main class="page">
 	<div class="index-head">
 		<h1>Lists</h1>
-		<a class="button button--primary" href="/lists/new">New list</a>
+		<span class="index-head__actions">
+			<button class="button button--quiet" id="import" type="button">Import</button>
+			<a class="button button--primary" href="/lists/new">New list</a>
+		</span>
 	</div>
 	{{if .Lists}}
 	<ul class="index-list">
@@ -57,7 +60,23 @@
 			<button class="button button--quiet" type="submit">Stop invite emails</button>
 		</form>
 		{{end}}
+		<a class="button button--quiet" href="/agents">Agents</a>
 		<a class="button button--quiet" href="/account/delete">Delete account</a>
 	</div>
 </footer>
+
+<dialog class="confirm share" id="import-dialog" aria-labelledby="import-heading">
+	<h2 id="import-heading">Import a list</h2>
+	<form class="import" id="import-form">
+		<label for="import-text">Paste a Markdown checklist</label>
+		<textarea id="import-text" rows="8" required placeholder="# Groceries&#10;- [ ] Milk&#10;- [x] Eggs"></textarea>
+		<p class="share__note" id="import-note" data-state="error" role="status"></p>
+		<div class="confirm__actions">
+			<button class="button button--quiet" id="import-cancel" type="button">Cancel</button>
+			<button class="button button--primary" type="submit">Import</button>
+		</div>
+	</form>
+</dialog>
+
+<script type="module" src="/static/js/import.js"></script>
 {{template "end"}}

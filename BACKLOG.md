@@ -12,3 +12,6 @@ Everything not promised yet.
 - **International email addresses:** accept non-ASCII addresses safely, which sign-in and sharing reject.
 - **Custom list address:** let the owner choose a readable slug for a list's URL instead of its ID. Access checks stay the same; old links must keep working.
 - **Account colors:** let a user pick custom colors that apply to all their lists.
+- **Client ID metadata documents:** accept OAuth clients identified by a metadata URL, the MCP spec's newer option beside registration. Needs a careful server-side fetch, so it guards against requests to internal addresses.
+- **Browser-based MCP clients:** send CORS headers on `/mcp` and the token endpoint, so a client running in a web page, such as the MCP Inspector, can connect.
+- **Check OAuth limits against real traffic:** Claude registers and refreshes from servers many people share. v0.9.0 allows 20 registrations per IP refilling over an hour and 60 token requests per IP refilling over a minute.

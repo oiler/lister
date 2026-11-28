@@ -3,10 +3,8 @@ package web
 
 import (
 	"context"
-	"crypto/rand"
 	"embed"
 	"errors"
-	"fmt"
 	"html/template"
 	"io"
 	"log/slog"
@@ -17,6 +15,7 @@ import (
 
 	"lister/internal/auth"
 	"lister/internal/lists"
+	"lister/internal/oauth"
 )
 
 //go:embed templates/*.html static/*
@@ -48,6 +47,7 @@ const (
 type Server struct {
 	Auth  *auth.Service
 	Lists *lists.Service
+	OAuth *oauth.Service
 	Dev   bool // turns off the Secure cookie flag and HSTS for http://localhost
 	Log   *slog.Logger
 	// ClientIPHeader names the header a trusted proxy sets to the client's
@@ -62,12 +62,16 @@ type Server struct {
 	// LogKey keys the hashes of addresses in security events.
 	LogKey []byte
 
-	ipLimit    tokenBucket
-	codeLimit  tokenBucket
-	codeBrake  tokenBucket
-	writeLimit tokenBucket
-	writeLog   tokenBucket // one write_limited event per user a minute
+	ipLimit       tokenBucket
+	codeLimit     tokenBucket
+	codeBrake     tokenBucket
+	writeLimit    tokenBucket
+	writeLog      tokenBucket // one write_limited event per user a minute
+	registerLimit tokenBucket
+	tokenLimit    tokenBucket
 }
+
+const csp = "default-src 'self'; frame-ancestors 'none'; form-action 'self'; base-uri 'none'; object-src 'none'"
 
 // Handler returns the server's routes wrapped in security middleware.
 func (s *Server) Handler() http.Handler {
@@ -93,8 +97,15 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /lists/new", s.newList)
 	mux.HandleFunc("GET /lists/{list}", s.listPage)
 	s.apiRoutes(mux)
+	s.oauthRoutes(mux)
 
-	return s.canonicalHost(s.headers(http.NewCrossOriginProtection().Handler(mux)))
+	// These take no cookies, so a cross-origin request can't act as a
+	// signed-in browser, and browser-based MCP clients must reach them.
+	cop := http.NewCrossOriginProtection()
+	cop.AddInsecureBypassPattern("POST /oauth/register")
+	cop.AddInsecureBypassPattern("POST /oauth/token")
+	cop.AddInsecureBypassPattern("/mcp")
+	return s.canonicalHost(s.headers(cop.Handler(mux)))
 }
 
 // canonicalHost sends a request for any other host, such as uselister.fly.dev,
@@ -125,7 +136,7 @@ func noListings(next http.Handler) http.Handler {
 func (s *Server) headers(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		h := w.Header()
-		h.Set("Content-Security-Policy", "default-src 'self'; frame-ancestors 'none'; form-action 'self'; base-uri 'none'; object-src 'none'")
+		h.Set("Content-Security-Policy", csp)
 		h.Set("X-Content-Type-Options", "nosniff")
 		h.Set("X-Frame-Options", "DENY")
 		// Keeps the sign-in link token out of Referer headers.
@@ -135,7 +146,11 @@ func (s *Server) headers(next http.Handler) http.Handler {
 		if !s.Dev {
 			h.Set("Strict-Transport-Security", "max-age=63072000; includeSubDomains")
 		}
-		r.Body = http.MaxBytesReader(w, r.Body, maxBodyBytes)
+		limit := int64(maxBodyBytes)
+		if r.URL.Path == "/mcp" || r.URL.Path == "/api/lists/import" {
+			limit = maxAgentBodyBytes
+		}
+		r.Body = http.MaxBytesReader(w, r.Body, limit)
 		next.ServeHTTP(w, r)
 	})
 }
@@ -180,15 +195,7 @@ func (s *Server) home(w http.ResponseWriter, r *http.Request) {
 // newList sends the browser to a fresh list ID. Nothing is saved until the
 // list gets a title or an item.
 func (s *Server) newList(w http.ResponseWriter, r *http.Request) {
-	b := make([]byte, 16)
-	if _, err := rand.Read(b); err != nil {
-		s.fail(w, err)
-		return
-	}
-	b[6] = b[6]&0x0f | 0x40 // UUID version 4
-	b[8] = b[8]&0x3f | 0x80 // RFC 9562 variant
-	id := fmt.Sprintf("%x-%x-%x-%x-%x", b[0:4], b[4:6], b[6:8], b[8:10], b[10:16])
-	http.Redirect(w, r, "/lists/"+id, http.StatusSeeOther)
+	http.Redirect(w, r, "/lists/"+lists.NewID(), http.StatusSeeOther)
 }
 
 // listPage sends the page shell. The browser loads the list from the API,
@@ -528,7 +535,7 @@ func (s *Server) startSession(w http.ResponseWriter, r *http.Request, token stri
 	} else {
 		s.setCookie(w, deviceCookie, device, auth.DeviceTTL)
 	}
-	http.Redirect(w, r, "/", http.StatusSeeOther)
+	http.Redirect(w, r, s.returnPath(w, r), http.StatusSeeOther)
 }
 
 func (s *Server) currentUser(r *http.Request) (auth.User, bool) {

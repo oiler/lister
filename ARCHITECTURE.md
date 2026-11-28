@@ -8,11 +8,11 @@ Lister is one service that serves three interfaces from one SQLite database:
 
 - **Browser app:** a progressive web app that runs in any browser and installs to a phone's home screen. No app store in v1.
 - **HTTP API:** a documented JSON API that the browser app uses.
-- **MCP server, M10:** a Model Context Protocol server on the same service, built on the API, so agents can read and change lists with the permissions of the person they act for. It's milestone M10 in `ROADMAP.md`.
+- **MCP server:** a Model Context Protocol server at `/mcp` on the same service, so agents can read and change lists with the permissions of the person they act for. Its tools call the same `lists.Service` methods and access checks as the HTTP API.
 
 ## Stack
 
-- **Service: Go.** The service builds as one small program with few dependencies, which keeps it lightweight and limits what needs securing. The official Go MCP SDK will provide the MCP server.
+- **Service: Go.** The service builds as one small program with few dependencies, which keeps it lightweight and limits what needs securing. The official Go MCP SDK, `github.com/modelcontextprotocol/go-sdk`, provides the MCP server and checks bearer tokens.
 - **Database: SQLite.** One file, stored next to the service. The service holds the authoritative copy of every list.
 - **Browser app: plain JavaScript with JSDoc types.** Browsers run the files as written, with no build step. `tsc --checkJs --noEmit` checks the types in tests and before commits.
 
@@ -44,7 +44,10 @@ Lister is one service that serves three interfaces from one SQLite database:
 - **Cookies stay on the app's host.** Outside dev mode, cookies use the `__Host-` prefix, so the browser keeps them on `li.uselister.com`, the marketing site can't read them, and no other subdomain can set them.
 - **HSTS from the app covers only `li.uselister.com` and anything under it.** The domain root sets its own HSTS when the marketing site goes live.
 
-## Agents, after v1
+## Agents
 
-- Agents sign in with OAuth, as the MCP spec requires. The email link-and-code sign-in is the login page for that flow.
-- An agent token carries the permissions of the person who granted it.
+- **OAuth:** lister is its own OAuth 2.1 authorization server, in `internal/oauth`, and the MCP endpoint is its one protected resource. Clients such as Claude register themselves (RFC 7591) and are all public, so PKCE with S256 protects every code. The metadata is at `/.well-known/oauth-authorization-server` and `/.well-known/oauth-protected-resource/mcp`.
+- **Login:** the email link-and-code sign-in is the login page. A person who isn't signed in signs in, then returns to the consent page, which names the app and where it sends them back.
+- **Tokens:** opaque, stored as SHA-256 hashes, like sessions. Access tokens last an hour. Refresh tokens last 30 days from their last use, and each use replaces the refresh token; a replaced one coming back more than 30 seconds later revokes the connection. `/mcp` takes bearer tokens only, never the session cookie.
+- **Permissions:** a token acts as the person who granted it, through the same access checks as the browser. The tools read lists, create lists, add items, and check items off; they don't delete, edit, or share (D111). Agent writes share the person's write limit with the browser.
+- **Revoking:** the **Agents** page disconnects one agent. **Sign out everywhere** and **Delete account** disconnect them all.

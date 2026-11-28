@@ -19,6 +19,7 @@ import (
 
 	"lister/internal/auth"
 	"lister/internal/lists"
+	"lister/internal/oauth"
 	"lister/internal/store"
 )
 
@@ -60,6 +61,7 @@ func newServerWith(t *testing.T, dev bool, configure func(*Server, *sql.DB)) (*h
 	srv := &Server{
 		Auth:  &auth.Service{DB: db, Mailer: mail, BaseURL: "http://test"},
 		Lists: &lists.Service{DB: db},
+		OAuth: &oauth.Service{DB: db},
 		Dev:   dev,
 		Log:   slog.New(slog.NewTextHandler(io.Discard, nil)),
 	}
@@ -73,7 +75,14 @@ func newServerWith(t *testing.T, dev bool, configure func(*Server, *sql.DB)) (*h
 
 func newClient(t *testing.T) *http.Client {
 	jar, _ := cookiejar.New(nil)
-	return &http.Client{Jar: jar}
+	// Tests never leave the test server, such as by following a redirect
+	// to an OAuth client's real callback.
+	return &http.Client{Jar: jar, CheckRedirect: func(r *http.Request, _ []*http.Request) error {
+		if r.URL.Hostname() != "127.0.0.1" {
+			return fmt.Errorf("test client redirected off the test server, to %s", r.URL)
+		}
+		return nil
+	}}
 }
 
 func body(t *testing.T, resp *http.Response) string {

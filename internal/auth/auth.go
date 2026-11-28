@@ -396,8 +396,9 @@ func (s *Service) AddDevice(ctx context.Context, email, current string) (string,
 	return token, err
 }
 
-// SignOutEverywhere ends all the user's sessions, forgets their devices, and
-// closes their open sign-in requests, so a code someone else holds stops working.
+// SignOutEverywhere ends all the user's sessions, forgets their devices,
+// closes their open sign-in requests, so a code someone else holds stops
+// working, and disconnects their agents.
 func (s *Service) SignOutEverywhere(ctx context.Context, userID int64) error {
 	return s.inTx(ctx, func(tx *sql.Tx) error {
 		if _, err := tx.ExecContext(ctx,
@@ -407,6 +408,14 @@ func (s *Service) SignOutEverywhere(ctx context.Context, userID int64) error {
 		if _, err := tx.ExecContext(ctx,
 			`UPDATE login_requests SET used_at = ? WHERE used_at IS NULL AND email = (SELECT email FROM users WHERE id = ?)`,
 			s.now().Unix(), userID); err != nil {
+			return err
+		}
+		// Unused codes go too, so a code issued a moment ago can't become a
+		// new connection.
+		if _, err := tx.ExecContext(ctx, `DELETE FROM oauth_codes WHERE user_id = ? AND used_at IS NULL`, userID); err != nil {
+			return err
+		}
+		if _, err := tx.ExecContext(ctx, `DELETE FROM oauth_grants WHERE user_id = ?`, userID); err != nil {
 			return err
 		}
 		_, err := tx.ExecContext(ctx, `DELETE FROM sessions WHERE user_id = ?`, userID)

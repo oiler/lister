@@ -1,0 +1,22 @@
+{{template "top" "Connect an app"}}
+<h1>Connect an app to lister</h1>
+{{template "error" .}}
+{{if .Req}}
+<p><strong>{{.Req.Client.Name}}</strong> wants to use lister as you ({{.Email}}). It will be able to see your lists and lists shared with you, create lists, add items to your lists, and check items off.</p>
+<p>The app named itself. After you choose, lister sends you back to <strong>{{.Host}}</strong>. If you didn't start connecting an app, select <strong>Cancel</strong>.</p>
+<form class="consent" method="post" action="/oauth/authorize">
+	<input type="hidden" name="response_type" value="code">
+	<input type="hidden" name="client_id" value="{{.Req.Client.ID}}">
+	<input type="hidden" name="redirect_uri" value="{{.Req.RedirectURI}}">
+	<input type="hidden" name="state" value="{{.Req.State}}">
+	<input type="hidden" name="code_challenge" value="{{.Req.Challenge}}">
+	<input type="hidden" name="code_challenge_method" value="S256">
+	<input type="hidden" name="resource" value="{{.Req.Resource}}">
+	<div class="consent__actions">
+		<button class="button button--quiet" name="decision" value="deny" type="submit">Cancel</button>
+		<button class="button button--primary" name="decision" value="allow" type="submit">Allow</button>
+	</div>
+</form>
+<p>You can disconnect it at any time from <strong>Agents</strong> on your lists page.</p>
+{{end}}
+{{template "bottom"}}

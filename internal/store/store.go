@@ -108,6 +108,44 @@ var migrations = []string{
 	// starts at created_at, because updated_at also moved with checks.
 	`ALTER TABLE lists ADD COLUMN edited_at INTEGER NOT NULL DEFAULT 0;
 	UPDATE lists SET edited_at = created_at;`,
+	// OAuth for agents (v0.9.0). Clients register themselves; a grant is one
+	// person's connection of one client, holding its current tokens.
+	`CREATE TABLE oauth_clients (
+		id            TEXT    PRIMARY KEY,
+		name          TEXT    NOT NULL,
+		redirect_uris TEXT    NOT NULL,
+		created_at    INTEGER NOT NULL,
+		-- Set at the first grant. A client that never got one is swept after
+		-- a day; one that did is kept, so its app can connect again.
+		granted_at    INTEGER
+	);
+	CREATE TABLE oauth_grants (
+		id               TEXT    PRIMARY KEY,
+		client_id        TEXT    NOT NULL REFERENCES oauth_clients (id) ON DELETE CASCADE,
+		user_id          INTEGER NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+		access_hash      BLOB    NOT NULL UNIQUE,
+		access_expires   INTEGER NOT NULL,
+		refresh_hash     BLOB    NOT NULL UNIQUE,
+		refresh_expires  INTEGER NOT NULL,
+		old_refresh_hash BLOB    UNIQUE,
+		refreshed_at     INTEGER,
+		created_at       INTEGER NOT NULL,
+		last_used_at     INTEGER NOT NULL
+	);
+	CREATE INDEX oauth_grants_user ON oauth_grants (user_id);
+	CREATE INDEX oauth_grants_client ON oauth_grants (client_id);
+	CREATE TABLE oauth_codes (
+		code_hash    BLOB    PRIMARY KEY,
+		client_id    TEXT    NOT NULL REFERENCES oauth_clients (id) ON DELETE CASCADE,
+		user_id      INTEGER NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+		redirect_uri TEXT    NOT NULL,
+		challenge    TEXT    NOT NULL,
+		created_at   INTEGER NOT NULL,
+		expires_at   INTEGER NOT NULL,
+		used_at      INTEGER,
+		grant_id     TEXT
+	);
+	CREATE INDEX oauth_codes_created ON oauth_codes (created_at);`,
 }
 
 // Open opens the database at path and brings its schema up to date.

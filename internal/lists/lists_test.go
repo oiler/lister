@@ -15,7 +15,7 @@ import (
 
 var ctx = context.Background()
 
-func newService(t *testing.T) (*Service, Actor, Actor) {
+func newService(t testing.TB) (*Service, Actor, Actor) {
 	t.Helper()
 	db, err := store.Open(filepath.Join(t.TempDir(), "test.db"))
 	if err != nil {

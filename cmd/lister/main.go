@@ -17,6 +17,7 @@ import (
 	"lister/internal/auth"
 	"lister/internal/lists"
 	"lister/internal/mail"
+	"lister/internal/oauth"
 	"lister/internal/store"
 	"lister/internal/web"
 )
@@ -112,6 +113,7 @@ func run(log *slog.Logger) error {
 	srv := &web.Server{
 		Auth:           &auth.Service{DB: db, Mailer: c.mailer, BaseURL: c.baseURL},
 		Lists:          &lists.Service{DB: db},
+		OAuth:          &oauth.Service{DB: db},
 		Dev:            c.dev,
 		Log:            log,
 		ClientIPHeader: c.clientIPHeader,

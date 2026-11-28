@@ -18,6 +18,7 @@ import (
 
 func (s *Server) apiRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/lists", s.api(s.apiIndex))
+	mux.HandleFunc("POST /api/lists/import", s.api(s.apiImport))
 	mux.HandleFunc("GET /api/lists/{list}", s.api(s.apiGetList))
 	mux.HandleFunc("PUT /api/lists/{list}", s.api(s.apiPutList))
 	mux.HandleFunc("DELETE /api/lists/{list}", s.api(s.apiDeleteList))
@@ -42,9 +43,8 @@ func (s *Server) api(h apiHandler) http.HandlerFunc {
 			writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "sign in"})
 			return
 		}
-		key := strconv.FormatInt(user.ID, 10)
-		if r.Method != http.MethodGet && !s.writeLimit.allow(key, MaxUserWrites, time.Minute) {
-			if s.writeLog.allow(key, 1, time.Minute) {
+		if r.Method != http.MethodGet && !s.allowWrite(user.ID) {
+			if s.writeLog.allow(strconv.FormatInt(user.ID, 10), 1, time.Minute) {
 				s.event(r, "write_limited", user.Email)
 			}
 			writeJSON(w, http.StatusTooManyRequests, map[string]string{"error": "slow down"})
@@ -61,6 +61,8 @@ func (s *Server) api(h apiHandler) http.HandlerFunc {
 			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "You can't share a list with yourself."})
 		case errors.Is(err, lists.ErrInvalid), errors.Is(err, errBadJSON):
 			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid request"})
+		case errors.Is(err, errTooLarge):
+			writeJSON(w, http.StatusRequestEntityTooLarge, map[string]string{"error": "too large"})
 		case errors.Is(err, errNotJSON):
 			writeJSON(w, http.StatusUnsupportedMediaType, map[string]string{"error": "send application/json"})
 		case errors.Is(err, lists.ErrNotEmpty):
@@ -75,9 +77,16 @@ func (s *Server) api(h apiHandler) http.HandlerFunc {
 	}
 }
 
+// allowWrite takes one of the person's writes, which the browser and their
+// agents share.
+func (s *Server) allowWrite(userID int64) bool {
+	return s.writeLimit.allow(strconv.FormatInt(userID, 10), MaxUserWrites, time.Minute)
+}
+
 var (
-	errNotJSON = errors.New("web: content type isn't JSON")
-	errBadJSON = errors.New("web: malformed JSON")
+	errNotJSON  = errors.New("web: content type isn't JSON")
+	errBadJSON  = errors.New("web: malformed JSON")
+	errTooLarge = errors.New("web: request body too large")
 )
 
 // readJSON decodes exactly one JSON object with only known fields.
@@ -89,6 +98,10 @@ func readJSON(r *http.Request, v any) error {
 	dec := json.NewDecoder(r.Body)
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(v); err != nil {
+		var tooBig *http.MaxBytesError
+		if errors.As(err, &tooBig) {
+			return errTooLarge
+		}
 		return errBadJSON
 	}
 	if _, err := dec.Token(); err != io.EOF {
@@ -111,6 +124,28 @@ func (s *Server) apiIndex(w http.ResponseWriter, r *http.Request, u auth.User) e
 		return err
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"lists": sums})
+	return nil
+}
+
+// apiImport creates a list from a Markdown checklist. A refused line comes
+// back in the error, so the page can say which.
+func (s *Server) apiImport(w http.ResponseWriter, r *http.Request, u auth.User) error {
+	var in struct {
+		Markdown string `json:"markdown"`
+	}
+	if err := readJSON(r, &in); err != nil {
+		return err
+	}
+	id, err := s.Lists.Import(r.Context(), actor(u), in.Markdown)
+	var ie *lists.ImportError
+	if errors.As(err, &ie) {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": ie.Error()})
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusOK, map[string]string{"id": id})
 	return nil
 }
 
