@@ -38,5 +38,5 @@ Everything not promised yet.
     - Open: where it's hosted, and how it's built: plain HTML, like the app, or a site tool.
 - **Lister logo:** a mark and wordmark for the marketing page and the app's top bar, which shows "lister" in plain text today. It extends the brand from the current icon, the blue check list.
     - Open: who designs it.
-- **MCP documentation:** a public page on the marketing site, after the marketing page: how to connect Claude and Claude Code, what each tool does, and what agents can't do. Follows the marketing page.
+- **MCP documentation:** a public page on the marketing site, built after the marketing page: how to connect Claude and Claude Code, what each tool does, and what agents can't do.
 - **Scaling to different users:** to define in a longer discussion.
