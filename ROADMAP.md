@@ -34,9 +34,10 @@ The owner and one other person each use lister in their phones' browsers for a r
 
 v1 is complete. The order below is D104, from 2026-11-27: small back-end and front-end milestones around the two large ones.
 
-- **M11: Collab mode and live updates.**
-    - A per-list option that lets shared people add and edit items (D91), for the shared grocery list. The MCP tools follow the same permission.
-    - Live updates: another person's changes appear as they happen, instead of on the next refresh.
+- **M11: Collab mode.**
+    - A per-list option that lets shared people add, edit, and remove items (D91, D115), for the shared grocery list. The MCP tools follow the same permission.
+    - Agents gain `edit_item` and `rename_list` (D116).
+    - Live updates moved to the backlog (D114).
 - **M12: Organizing lists.**
     - Tags on lists, and the index filtered by tag (D105: tags, not folders).
     - Archive a list, and delete from the index.
