@@ -1,7 +1,7 @@
 # v0.9.0: MCP server
 
 Created: 2026-11-28 09:19
-Last modified: 2026-11-28 13:15
+Last modified: 2026-11-28 14:00
 
 Milestone M10. Agents such as Claude read lists, create lists, add items, and check items off, with the permissions of the person who connected them. Agents connect through OAuth, with the email sign-in as the login page. Markdown import creates a list from a Markdown checklist, as an agent tool and in the browser.
 
@@ -148,6 +148,13 @@ The ninth migration adds:
 Record each step's result under Results, and anything Claude did that read wrong.
 
 ## Results
+
+### Human test, 2026-11-28
+
+- **Run by:** the owner, on production.
+- **Result:** all 13 steps passed, including Claude Code (step 12) and Claude's default **Use Claude's published identity** (step 13), which fell back to registration as Claude's docs describe. So D113's support for client ID metadata documents isn't needed yet.
+- **Found:** asked to rename a list, Claude said it can't, and that the owner can rename it in lister. That's D111 working as intended: the tools don't edit or rename. It's the first sign the owner wants edits from an agent.
+- **Changed:** nothing in v0.9.0. Renaming and editing from agents went to `BACKLOG.md`.
 
 ### Deploy, 2026-11-28
 
