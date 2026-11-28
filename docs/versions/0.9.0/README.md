@@ -1,7 +1,7 @@
 # v0.9.0: MCP server
 
 Created: 2026-11-28 09:19
-Last modified: 2026-11-28 14:00
+Last modified: 2026-11-28 14:30
 
 Milestone M10. Agents such as Claude read lists, create lists, add items, and check items off, with the permissions of the person who connected them. Agents connect through OAuth, with the email sign-in as the login page. Markdown import creates a list from a Markdown checklist, as an agent tool and in the browser.
 
@@ -165,12 +165,9 @@ Record each step's result under Results, and anything Claude did that read wrong
 
 ## Close-out
 
-- [ ] Every file in this folder listed under "This folder", and the human test recorded under "Results"
-- [ ] The version added to `CHANGELOG.md`
-- [ ] The milestone's row and log entry added to `docs/history.md`
-- [ ] The milestone removed from `ROADMAP.md`, so the next milestone is first in its list
-- [ ] The release branch merged into the branch releases build on, with `git merge --ff-only`
-- [ ] The release commit tagged, when the project tags releases: the commit that adds the version to `CHANGELOG.md`
-- [ ] The release branch deleted with `git branch -d`, which refuses a branch that isn't merged
-- [ ] The next release's branch created from the branch releases build on
-- [ ] The branch releases build on pushed to the remote, with the close-out commit
+- [x] Every file in this folder listed under "This folder", and the human test recorded under "Results"
+- [x] The version added to `CHANGELOG.md`
+- [x] The milestone's row and log entry added to `docs/history.md`
+- [x] The milestone removed from `ROADMAP.md`, so the next milestone is first in its list
+- Release branch, tag, and next-branch steps don't apply: the project works on `master` and doesn't tag releases yet.
+- [x] The branch releases build on pushed to the remote, with the close-out commit

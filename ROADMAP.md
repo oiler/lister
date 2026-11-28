@@ -34,10 +34,6 @@ The owner and one other person each use lister in their phones' browsers for a r
 
 v1 is complete. The order below is D104, from 2026-11-27: small back-end and front-end milestones around the two large ones.
 
-- **M10: MCP server.** Agents such as Claude read lists, create lists, add items, and check items off, with the permissions of the person who connected them.
-    - An MCP server on the same service, built on the API, using the official Go MCP SDK.
-    - Agents sign in through OAuth, with the email sign-in as the login page.
-    - Markdown import, as a tool and in the browser: create a list from a Markdown checklist.
 - **M11: Collab mode and live updates.**
     - A per-list option that lets shared people add and edit items (D91), for the shared grocery list. The MCP tools follow the same permission.
     - Live updates: another person's changes appear as they happen, instead of on the next refresh.

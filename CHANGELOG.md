@@ -4,6 +4,15 @@ What shipped, for someone who uses it. The format is based on [Keep a Changelog]
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-11-28
+
+### Added
+
+- Connect Claude to lister: add `https://li.uselister.com/mcp` as a custom connector in Claude, or with `claude mcp add` in Claude Code. Claude can see your lists and lists shared with you, create lists, add items to your lists, and check items off. It can't rename, edit, delete, or share.
+- You sign in to lister and allow the app on a page that names it and where it sends you back.
+- **Agents**, at the bottom of your lists, shows connected apps and disconnects them. **Sign out everywhere** disconnects them all.
+- **Import**, next to **New list**, makes a list from a pasted Markdown checklist. Claude can import one too.
+
 ## [0.8.0] - 2026-11-27
 
 ### Added
