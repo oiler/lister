@@ -5,7 +5,6 @@ Everything not promised yet.
 ## Items
 
 - **WebMCP:** expose the browser app's actions to agents in the browser through WebMCP, once browsers support it without a flag.
-- **App store wrapper:** wrap the browser app for app stores, if browser installation proves too limited.
 - **Offline use:** edit lists without a connection, and sync when it returns.
 - **Check per-IP limits against real traffic:** phone carriers share one IP among many users. M6 allows 10 sign-in requests per IP refilling over 6 hours; watch for real people hitting it.
 - **"Checked" heading:** with "Move checked items to the end" on, which shipped in v0.4.0, show the checked items under a "Checked" heading.
@@ -17,3 +16,27 @@ Everything not promised yet.
 - **Check OAuth limits against real traffic:** Claude registers and refreshes from servers many people share. v0.9.0 allows 20 registrations per IP refilling over an hour and 60 token requests per IP refilling over a minute.
 - **IPv6 loopback redirects for agents:** let desktop MCP clients register `http://[::1]` return addresses, which v0.9.0 refuses because CSP's `form-action` can't name an IPv6 address. Fix with a short "Returning you to the app" page after **Allow**, which form-action doesn't cover; never by allowing any `http:` address in form-action. Only worth doing if a client needs it.
 - **Agent edits:** add `rename_list` and `edit_item` tools, which D111 left out of v0.9.0. The owner asked Claude to rename a list during the v0.9.0 human test. Both are reversible; deleting and sharing stay out.
+- **Share to lister from a phone:** while browsing, such as on Twitter, share a link from the phone's share sheet into a list to look into later. Replaces the earlier "App store wrapper" item, because this is the reason to build one.
+    - A setting picks the default list that shares go to. The share screen also offers a new list instead.
+    - The item is the shared page's title and link. Items already open links (v0.6.0).
+    - Android: an installed web app can be a share target through the manifest's `share_target`, so this needs no app store.
+    - iOS: Safari doesn't support share targets (WebKit bug 194593, open since 2019), so iOS needs a native app with a share extension, or a wrapper such as PWABuilder. A cheaper first step could be an Apple Shortcut that posts to lister, which needs a personal access token lister doesn't have yet.
+    - Open: Android first and iOS later, or both together.
+- **List styles:** a list shows its items with checkboxes (the default), bullets, or numbers, set in the list's options.
+    - Bullet and number lists have no checkboxes. Checks made before a switch are kept, hidden, and show again on switching back.
+    - The style applies for everyone who opens the list. Export writes `- text` or `1. text` to match.
+    - Open: does a bullet or number list still show the check-related options, such as **Move checked items to the end**? Probably hidden. Does an imported numbered list start as a number list?
+- **Pin a list:** keep one list at the top of your lists page, as Google Keep does.
+    - One pin per person. Pinning another list moves the pin. Each person pins their own, so pinning a shared list doesn't change it for anyone else.
+    - Open: pin from the lists page row, from the list's options, or both.
+- **Export all lists:** download a zip with one Markdown file per list, in the same format as a single export.
+    - A checkbox also includes lists shared with you, in their own folder, each as you see it, so hidden checks stay hidden.
+    - File names come from list titles, as now, with a number added when two match.
+    - Open: where the button lives: the lists page footer, or next to **Delete account**, as the way to take your data with you.
+- **Copy list as Markdown:** a button that copies the whole list, title and every item with its check, in the export's format, next to **Export as Markdown**.
+- **Marketing page:** one page at `uselister.com` saying what lister is, with a link to the app. It runs separately from the app, as `ARCHITECTURE.md` reserves, and sets its own HSTS when it goes live.
+    - Open: where it's hosted, and how it's built: plain HTML, like the app, or a site tool.
+- **Lister logo:** a mark and wordmark for the marketing page and the app's top bar, which shows "lister" in plain text today. It extends the brand from the current icon, the blue check list.
+    - Open: who designs it.
+- **MCP documentation:** a public page on the marketing site, after the marketing page: how to connect Claude and Claude Code, what each tool does, and what agents can't do. Follows the marketing page.
+- **Scaling to different users:** to define in a longer discussion.
