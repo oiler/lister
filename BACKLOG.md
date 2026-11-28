@@ -21,22 +21,23 @@ Everything not promised yet.
     - The item is the shared page's title and link. Items already open links (v0.6.0).
     - Android: an installed web app can be a share target through the manifest's `share_target`, so this needs no app store.
     - iOS: Safari doesn't support share targets (WebKit bug 194593, open since 2019), so iOS needs a native app with a share extension, or a wrapper such as PWABuilder. A cheaper first step could be an Apple Shortcut that posts to lister, which needs a personal access token lister doesn't have yet.
-    - Open: Android first and iOS later, or both together.
+    - Needs a bigger discussion before it's defined further: Android first or both together, native app or wrapper, and the share setting's place.
 - **List styles:** a list shows its items with checkboxes (the default), bullets, or numbers, set in the list's options.
     - Bullet and number lists have no checkboxes. Checks made before a switch are kept, hidden, and show again on switching back.
+    - Bullet and number lists also hide the check options: the hide-checks options, Christmas mode, and **Move checked items to the end**.
     - The style applies for everyone who opens the list. Export writes `- text` or `1. text` to match.
-    - Open: does a bullet or number list still show the check-related options, such as **Move checked items to the end**? Probably hidden. Does an imported numbered list start as a number list?
+    - Import sets the style from the Markdown: a checklist imports as checkboxes, a numbered list as numbers, and a plain bullet list as bullets. The owner can change it afterward in the list's options.
 - **Pin a list:** keep one list at the top of your lists page, as Google Keep does.
     - One pin per person. Pinning another list moves the pin. Each person pins their own, so pinning a shared list doesn't change it for anyone else.
-    - Open: pin from the lists page row, from the list's options, or both.
+    - Pin and unpin from the list's options.
 - **Export all lists:** download a zip with one Markdown file per list, in the same format as a single export.
     - A checkbox also includes lists shared with you, in their own folder, each as you see it, so hidden checks stay hidden.
     - File names come from list titles, as now, with a number added when two match.
-    - Open: where the button lives: the lists page footer, or next to **Delete account**, as the way to take your data with you.
+    - The button sits next to **Delete account** in the lists page footer, as the way to take your data with you. It can move later.
 - **Copy list as Markdown:** a button that copies the whole list, title and every item with its check, in the export's format, next to **Export as Markdown**.
 - **Marketing page:** one page at `uselister.com` saying what lister is, with a link to the app. It runs separately from the app, as `ARCHITECTURE.md` reserves, and sets its own HSTS when it goes live.
     - Open: where it's hosted, and how it's built: plain HTML, like the app, or a site tool.
 - **Lister logo:** a mark and wordmark for the marketing page and the app's top bar, which shows "lister" in plain text today. It extends the brand from the current icon, the blue check list.
-    - Open: who designs it.
+    - The owner and Claude design it together, starting from the owner's ideas.
 - **MCP documentation:** a public page on the marketing site, built after the marketing page: how to connect Claude and Claude Code, what each tool does, and what agents can't do.
 - **Scaling to different users:** to define in a longer discussion.
