@@ -36,7 +36,8 @@ Everything not promised yet.
     - The button sits next to **Delete account** in the lists page footer, as the way to take your data with you. It can move later.
 - **Copy list as Markdown:** a button that copies the whole list, title and every item with its check, in the export's format, next to **Export as Markdown**.
 - **Marketing page:** one page at `uselister.com` saying what lister is, with a link to the app. It runs separately from the app, as `ARCHITECTURE.md` reserves, and sets its own HSTS when it goes live.
-    - Open: where it's hosted, and how it's built: plain HTML, like the app, or a site tool.
+    - Hosting, chosen for now: Cloudflare. DNS is already there, so the root domain needs no nameserver move, and its `_headers` file sets HSTS and the CSP. GitHub Pages can't send custom headers, and Fly would be a second app to maintain. Re-evaluate when planning starts, including whether Cloudflare's Pages or Workers with static assets fits better then.
+    - Built as plain HTML and CSS in a `site/` folder in this repo, with no build step, like the app.
 - **Lister logo:** a mark and wordmark for the marketing page and the app's top bar, which shows "lister" in plain text today. It extends the brand from the current icon, the blue check list.
     - The owner and Claude design it together, starting from the owner's ideas.
 - **MCP documentation:** a public page on the marketing site, built after the marketing page: how to connect Claude and Claude Code, what each tool does, and what agents can't do.
