@@ -294,9 +294,23 @@ func (s *Server) apiLeave(w http.ResponseWriter, r *http.Request, u auth.User) e
 }
 
 func (s *Server) apiSetOptions(w http.ResponseWriter, r *http.Request, u auth.User) error {
-	var o lists.Options
-	if err := readJSON(r, &o); err != nil {
+	var in struct {
+		lists.Options
+		// A page loaded before v0.10.0 leaves collab out, which keeps it as is.
+		Collab *bool `json:"collab"`
+	}
+	if err := readJSON(r, &in); err != nil {
 		return err
+	}
+	o := in.Options
+	if in.Collab != nil {
+		o.Collab = *in.Collab
+	} else {
+		cur, err := s.Lists.Get(r.Context(), actor(u), r.PathValue("list"))
+		if err != nil {
+			return err
+		}
+		o.Collab = cur.Options.Collab
 	}
 	v, err := s.Lists.SetOptions(r.Context(), actor(u), r.PathValue("list"), o)
 	if err != nil {

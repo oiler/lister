@@ -147,7 +147,7 @@ func TestToolsListed(t *testing.T) {
 	for _, tool := range res.Tools {
 		names = append(names, tool.Name)
 	}
-	if got := strings.Join(names, ","); got != "add_items,create_list,get_list,import_markdown,list_lists,set_checked" {
+	if got := strings.Join(names, ","); got != "add_items,create_list,edit_item,get_list,import_markdown,list_lists,rename_list,set_checked" {
 		t.Fatalf("tools: %s", got)
 	}
 }
@@ -246,5 +246,72 @@ func TestWriteLimit(t *testing.T) {
 	}
 	if msg := call(t, cs, "list_lists", nil, nil); msg != "" {
 		t.Fatalf("reads count against the write limit: %q", msg)
+	}
+}
+
+func TestCollabAndEditTools(t *testing.T) {
+	e := newEnv(t)
+	ana := lists.Actor{ID: 1, Email: "ana@example.com"}
+	listID, _ := e.lists.Create(ctx, ana, "Groceries", []lists.NewItem{{Text: "coffee"}})
+	if _, err := e.lists.AddShare(ctx, ana, listID, "bo@example.com"); err != nil {
+		t.Fatal(err)
+	}
+	bo := e.session(t, e.token(t, 2))
+	var l listOut
+	call(t, bo, "get_list", map[string]any{"list_id": listID}, &l)
+	if l.CanEdit {
+		t.Fatal("canEdit before collab is on")
+	}
+	itemID := l.Items[0].ID
+	if msg := call(t, bo, "edit_item", map[string]any{"list_id": listID, "item_id": itemID, "text": "tea"}, nil); !strings.Contains(msg, "unless the owner turns on collab") {
+		t.Fatalf("edit without collab: %q", msg)
+	}
+	if _, err := e.lists.SetOptions(ctx, ana, listID, lists.Options{Collab: true}); err != nil {
+		t.Fatal(err)
+	}
+	call(t, bo, "get_list", map[string]any{"list_id": listID}, &l)
+	if !l.CanEdit {
+		t.Fatal("canEdit false with collab on")
+	}
+	if msg := call(t, bo, "add_items", map[string]any{"list_id": listID, "items": []string{"milk"}}, nil); msg != "" {
+		t.Fatalf("add with collab: %s", msg)
+	}
+	if msg := call(t, bo, "edit_item", map[string]any{"list_id": listID, "item_id": itemID, "text": "decaf coffee"}, nil); msg != "" {
+		t.Fatalf("edit with collab: %s", msg)
+	}
+	if msg := call(t, bo, "rename_list", map[string]any{"list_id": listID, "name": "Mine"}, nil); msg != "Only the list's owner can rename it." {
+		t.Fatalf("shared person renames: %q", msg)
+	}
+	owner := e.session(t, e.token(t, 1))
+	if msg := call(t, owner, "rename_list", map[string]any{"list_id": listID, "name": "Weekly groceries"}, nil); msg != "" {
+		t.Fatalf("owner renames: %s", msg)
+	}
+	got, _ := e.lists.Get(ctx, ana, listID)
+	if got.Name != "Weekly groceries" || got.Items[0].Text != "decaf coffee" || len(got.Items) != 2 {
+		t.Fatalf("in the database: %+v", got)
+	}
+}
+
+func TestEditToolsRefuseBlankAndAreMarkedDestructive(t *testing.T) {
+	e := newEnv(t)
+	ana := lists.Actor{ID: 1, Email: "ana@example.com"}
+	listID, _ := e.lists.Create(ctx, ana, "Groceries", []lists.NewItem{{Text: "coffee"}})
+	cs := e.session(t, e.token(t, 1))
+	var l listOut
+	call(t, cs, "get_list", map[string]any{"list_id": listID}, &l)
+	if msg := call(t, cs, "edit_item", map[string]any{"list_id": listID, "item_id": l.Items[0].ID, "text": "  "}, nil); !strings.Contains(msg, "can't be blank") {
+		t.Fatalf("blank edit: %q", msg)
+	}
+	res, err := cs.ListTools(ctx, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tool := range res.Tools {
+		if tool.Name != "edit_item" && tool.Name != "rename_list" {
+			continue
+		}
+		if a := tool.Annotations; a == nil || a.DestructiveHint == nil || !*a.DestructiveHint {
+			t.Errorf("%s isn't marked destructive", tool.Name)
+		}
 	}
 }

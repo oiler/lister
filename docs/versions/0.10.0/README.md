@@ -1,10 +1,18 @@
 # v0.10.0: collab mode
 
 Created: 2026-11-28 12:32
+Last modified: 2026-11-28 13:20
 
 Milestone M11. A per-list option lets the people a list is shared with add, edit, and remove items, for a shared grocery list. Agents follow the same permission, and gain tools to edit an item and rename a list.
 
 Rulings: D91 (shared people check items off), D111 (agent tools), D114 (live updates move to the backlog), D115 (collab lets shared people add, edit, and remove), D116 (agents get `edit_item` and `rename_list`).
+
+## This folder
+
+| Path | What it is |
+|---|---|
+| `README.md` | This record |
+| `reviews/2026-11-28-code-review.md` | The agent review of this release's change, and what changed because of it |
 
 ## What the release changes
 
@@ -14,6 +22,8 @@ Rulings: D91 (shared people check items off), D111 (agent tools), D114 (live upd
 | `internal/lists/` | The `Collab` option, and the access checks that let shared people change items when it's on |
 | `internal/agent/` | `add_items` for shared people on collab lists, and the new `edit_item` and `rename_list` tools |
 | `internal/web/templates/`, `static/` | The option in the list's options, and the shared person's page when collab is on |
+| `internal/web/static/js/sync.js`, `test/js/sync.test.js` | Only the owner's page asks to restore a missing list, and a text edit to a removed item is reported |
+| `internal/web/api.go` | An options body without `collab`, from a page loaded before this release, keeps it as is |
 | `ARCHITECTURE.md`, `DESIGN.md`, `ROADMAP.md`, `BACKLOG.md` | The permission, the option, and live updates moved to the backlog |
 
 ## Design
@@ -30,7 +40,9 @@ Rulings: D91 (shared people check items off), D111 (agent tools), D114 (live upd
 - Not rename or delete the list, share it, change its options, or export it. Those stay owner-only.
 - An item a shared person adds counts against the owner's limits: 1,000 items in the list and 10,000 across the owner's lists. Today that count uses the caller, which is right only while the owner is the only one adding.
 - Their edits move "Edited" in the dates line, as the owner's do.
-- If the owner deletes the list while a shared person is adding an item, the item lands in a new list of the shared person's own, so nothing typed is lost. That's the v0.8.0 rule for a list that's gone, applied to everyone.
+- If the owner deletes the list while a shared person is adding an item, the add is refused and the page says the list is gone. Only the owner's page asks the server to restore a missing list (v0.8.0), with a new `restore` field on item creates, so a shared person can't take over the ID of a list its owner deleted.
+- A text edit to an item someone else just removed is refused, and the page shows "Some changes weren't saved." Before collab, only the owner's own devices could remove items, so such an edit was dropped quietly.
+- An options body without `collab`, from a page loaded before this release, keeps collab as it is, so changing another option there doesn't turn collab off.
 
 ### When the owner turns it off
 
@@ -45,8 +57,9 @@ Rulings: D91 (shared people check items off), D111 (agent tools), D114 (live upd
 ### Agents
 
 - `add_items` works for a shared person on a collab list.
-- **`edit_item`** (new): changes one item's text. The owner, or a shared person on a collab list.
+- **`edit_item`** (new): changes one item's text. The owner, or a shared person on a collab list. Blank text is refused, because a blank item is a removal in effect.
 - **`rename_list`** (new): changes a list's title. Owner only.
+- Both are marked destructive for MCP clients, because they overwrite text and lister keeps no history, so a client that asks before such calls asks.
 - `get_list` gains `canEdit`, true for the owner and for a shared person on a collab list, so an agent knows before it tries.
 - Still no tool removes items, deletes lists, or shares (D111, D116). Removing an item can't be undone.
 - The server's instructions and the tool descriptions say what a shared person can do on a collab list.

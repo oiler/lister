@@ -39,8 +39,9 @@ func (s *Server) MetadataURL() string { return s.BaseURL + "/.well-known/oauth-p
 func (s *Server) Handler() http.Handler {
 	srv := mcp.NewServer(&mcp.Implementation{Name: "lister", Title: "Lister", Version: "0.9.0"}, &mcp.ServerOptions{
 		Instructions: "Lister holds the person's lists, such as groceries and wishlists, and lists other people shared with them. " +
-			"Use list_lists to find a list's ID, then get_list for its items. The person can add items only to lists they own; " +
-			"on lists shared with them, they can only check items off.",
+			"Use list_lists to find a list's ID, then get_list for its items. The person can add and edit items on lists they own, " +
+			"and on lists shared with them when the owner turned on collab (get_list's canEdit). Otherwise they can only check items off. " +
+			"Only the owner renames a list. No tool removes items, deletes lists, or shares them.",
 		Logger: s.Log,
 	})
 	s.addTools(srv)

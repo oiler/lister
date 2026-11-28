@@ -4,14 +4,17 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"lister/internal/lists"
 )
 
-// The tools stop short of deleting, editing, and sharing (D111), so an
-// agent that misreads a request can't lose a person's data or email anyone.
+// The tools stop short of removing items, deleting lists, and sharing (D111,
+// D116), so an agent that misreads a request can't lose a whole item or list,
+// or email anyone. Editing and renaming overwrite text, with no history, so
+// they're marked destructive for clients that ask before such calls.
 
 type listSummary struct {
 	ID        string `json:"id"`
@@ -38,12 +41,13 @@ type item struct {
 }
 
 type listOut struct {
-	ID    string `json:"id"`
-	Name  string `json:"name"`
-	Role  string `json:"role" jsonschema:"owner, or shared when someone else owns it"`
-	Owner string `json:"owner,omitempty"`
-	URL   string `json:"url"`
-	Items []item `json:"items"`
+	ID      string `json:"id"`
+	Name    string `json:"name"`
+	Role    string `json:"role" jsonschema:"owner, or shared when someone else owns it"`
+	Owner   string `json:"owner,omitempty"`
+	CanEdit bool   `json:"canEdit" jsonschema:"whether the person can add and edit items: true for the owner, and for a shared person when the owner turned on collab"`
+	URL     string `json:"url"`
+	Items   []item `json:"items"`
 }
 
 type createIn struct {
@@ -78,6 +82,22 @@ type checkOut struct {
 	Checked bool   `json:"checked"`
 }
 
+type editIn struct {
+	ListID string `json:"list_id" jsonschema:"the list's ID, from list_lists"`
+	ItemID string `json:"item_id" jsonschema:"the item's ID, from get_list"`
+	Text   string `json:"text" jsonschema:"the item's new text, on one line"`
+}
+
+type editOut struct {
+	ItemID string `json:"item_id"`
+	Text   string `json:"text"`
+}
+
+type renameIn struct {
+	ListID string `json:"list_id" jsonschema:"the list's ID, from list_lists"`
+	Name   string `json:"name" jsonschema:"the list's new title; empty for no title"`
+}
+
 type importIn struct {
 	Markdown string `json:"markdown" jsonschema:"a Markdown checklist: an optional '# Title' line, then lines such as '- [ ] milk', '- [x] eggs', or '- bread'"`
 }
@@ -86,6 +106,7 @@ var (
 	readOnly   = &mcp.ToolAnnotations{ReadOnlyHint: true, OpenWorldHint: ptr(false)}
 	additive   = &mcp.ToolAnnotations{DestructiveHint: ptr(false), OpenWorldHint: ptr(false)}
 	idempotent = &mcp.ToolAnnotations{DestructiveHint: ptr(false), IdempotentHint: true, OpenWorldHint: ptr(false)}
+	overwrites = &mcp.ToolAnnotations{DestructiveHint: ptr(true), IdempotentHint: true, OpenWorldHint: ptr(false)}
 )
 
 func ptr[T any](v T) *T { return &v }
@@ -112,9 +133,21 @@ func (s *Server) addTools(srv *mcp.Server) {
 	mcp.AddTool(srv, &mcp.Tool{
 		Name:        "add_items",
 		Title:       "Add items",
-		Description: "Adds items to the end of a list the person owns. People can't add items to lists shared with them.",
+		Description: "Adds items to the end of a list the person owns, or a list shared with them when its owner turned on collab (get_list's canEdit).",
 		Annotations: additive,
 	}, s.addItems)
+	mcp.AddTool(srv, &mcp.Tool{
+		Name:        "edit_item",
+		Title:       "Edit an item",
+		Description: "Changes one item's text, on a list the person owns or a list shared with them when its owner turned on collab (get_list's canEdit). The text can't be blank.",
+		Annotations: overwrites,
+	}, s.editItem)
+	mcp.AddTool(srv, &mcp.Tool{
+		Name:        "rename_list",
+		Title:       "Rename a list",
+		Description: "Changes the title of a list the person owns. Only the owner can rename a list.",
+		Annotations: overwrites,
+	}, s.renameList)
 	mcp.AddTool(srv, &mcp.Tool{
 		Name:        "set_checked",
 		Title:       "Check or uncheck an item",
@@ -166,7 +199,7 @@ func (s *Server) getList(ctx context.Context, req *mcp.CallToolRequest, in listI
 	if err != nil {
 		return nil, listOut{}, s.explain(err, "")
 	}
-	out := listOut{ID: l.ID, Name: l.Name, Role: l.Role, Owner: l.Owner, URL: s.listURL(l.ID), Items: []item{}}
+	out := listOut{ID: l.ID, Name: l.Name, Role: l.Role, Owner: l.Owner, CanEdit: l.Role == lists.RoleOwner || l.Options.Collab, URL: s.listURL(l.ID), Items: []item{}}
 	for _, it := range l.Items {
 		out.Items = append(out.Items, item{ID: it.ID, Text: it.Text, Checked: it.Checked})
 	}
@@ -201,9 +234,44 @@ func (s *Server) addItems(ctx context.Context, req *mcp.CallToolRequest, in addI
 		return nil, addOut{}, errors.New("Give at least one item to add.")
 	}
 	if _, err := s.Lists.AddItems(ctx, a, in.ListID, in.Items); err != nil {
-		return nil, addOut{}, s.explain(err, "Only the list's owner can add items. On a list shared with the person, they can only check items off.")
+		return nil, addOut{}, s.explain(err, errNoCollab)
 	}
 	return nil, addOut{Added: len(in.Items)}, nil
+}
+
+func (s *Server) editItem(ctx context.Context, req *mcp.CallToolRequest, in editIn) (*mcp.CallToolResult, editOut, error) {
+	a, err := s.writer(req)
+	if err != nil {
+		return nil, editOut{}, err
+	}
+	if !lists.ValidID(in.ListID) || !lists.ValidID(in.ItemID) {
+		return nil, editOut{}, errNoItem
+	}
+	if strings.TrimSpace(in.Text) == "" {
+		// A blank item is a removal in effect, which no tool does (D116).
+		return nil, editOut{}, errors.New("An item's text can't be blank. No tool removes items; the person can remove one in lister.")
+	}
+	if _, err := s.Lists.PutItem(ctx, a, in.ListID, in.ItemID, lists.ItemPatch{Text: &in.Text}); err != nil {
+		if errors.Is(err, lists.ErrNotFound) {
+			return nil, editOut{}, errNoItem
+		}
+		return nil, editOut{}, s.explain(err, errNoCollab)
+	}
+	return nil, editOut{ItemID: in.ItemID, Text: in.Text}, nil
+}
+
+func (s *Server) renameList(ctx context.Context, req *mcp.CallToolRequest, in renameIn) (*mcp.CallToolResult, createdOut, error) {
+	a, err := s.writer(req)
+	if err != nil {
+		return nil, createdOut{}, err
+	}
+	if !lists.ValidID(in.ListID) {
+		return nil, createdOut{}, errNoList
+	}
+	if _, err := s.Lists.PutList(ctx, a, in.ListID, in.Name, false); err != nil {
+		return nil, createdOut{}, s.explain(err, "Only the list's owner can rename it.")
+	}
+	return nil, createdOut{ID: in.ListID, Name: in.Name, URL: s.listURL(in.ListID)}, nil
 }
 
 func (s *Server) setChecked(ctx context.Context, req *mcp.CallToolRequest, in checkIn) (*mcp.CallToolResult, checkOut, error) {
@@ -250,6 +318,9 @@ func (s *Server) writer(req *mcp.CallToolRequest) (lists.Actor, error) {
 	}
 	return a, nil
 }
+
+// errNoCollab is the forbidden message for changing items.
+const errNoCollab = "Only the list's owner can add or edit items, unless the owner turns on collab for the list. On a list shared with the person, they can check items off."
 
 var (
 	errNoList = errors.New("List not found. Use list_lists to see the lists the person can open.")

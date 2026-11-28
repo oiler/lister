@@ -73,7 +73,7 @@ test("a new list is created before its first item", async () => {
 	assert.deepEqual(h.sent[0], { method: "PUT", path: `/api/lists/${L}`, body: { name: "", create: true } });
 	assert.equal(h.inflightCount(), 1, "one request at a time");
 	await h.reply(ok(1));
-	assert.deepEqual(h.sent[1], { method: "PUT", path: `/api/lists/${L}/items/${A}`, body: { text: "milk", create: true } });
+	assert.deepEqual(h.sent[1], { method: "PUT", path: `/api/lists/${L}/items/${A}`, body: { text: "milk", create: true, restore: true } });
 });
 
 test("checking an item sends its unsent text first", async () => {
@@ -183,7 +183,7 @@ test("creates are marked as creates, and edits aren't", async () => {
 	h.sync.addItem(A, "milk");
 	assert.deepEqual(h.sent[0].body, { name: "", create: true });
 	await h.reply(ok(1));
-	assert.deepEqual(h.sent[1].body, { text: "milk", create: true });
+	assert.deepEqual(h.sent[1].body, { text: "milk", create: true, restore: true });
 	await h.reply(ok(2));
 	h.sync.setChecked(A, true);
 	assert.deepEqual(h.sent[2].body, { checked: true });
@@ -360,4 +360,20 @@ test("a list forgotten by the server is saved again as new on the next edit", as
 	assert.equal(h.sync.seen, 0);
 	h.sync.addItem(A, "milk");
 	assert.deepEqual(h.sent[0], { method: "PUT", path: `/api/lists/${L}`, body: { name: "", create: true } });
+});
+
+test("a shared person's new item doesn't ask to restore a missing list", async () => {
+	const h = harness();
+	h.sync.load({ id: L, name: "", version: 1, items: [], role: "shared", owner: "ana@example.com", options: { hideSharedChecks: false, hideOwnerChecks: false, checkedLast: false, collab: true } });
+	h.sync.addItem(A, "milk");
+	assert.deepEqual(h.sent[0].body, { text: "milk", create: true });
+});
+
+test("a text edit to an item removed elsewhere is reported, not dropped quietly", async () => {
+	const h = harness();
+	h.sync.load({ id: L, name: "", version: 1, items: [{ id: A, text: "bread", checked: false, position: 1 }] });
+	h.sync.setText(A, "bread, whole wheat");
+	await h.tick();
+	await h.reply({ ok: false, status: 404 });
+	assert.equal(h.sync.status, "error");
 });

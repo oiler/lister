@@ -755,7 +755,7 @@ func TestAddingAnItemRecreatesASweptList(t *testing.T) {
 		t.Fatal(err)
 	}
 	// A page still open on the list adds an item: the list comes back.
-	if _, err := s.PutItem(ctx, ana, id(1), id(10), ItemPatch{Text: ptr("milk"), Create: true}); err != nil {
+	if _, err := s.PutItem(ctx, ana, id(1), id(10), ItemPatch{Text: ptr("milk"), Create: true, Restore: true}); err != nil {
 		t.Fatalf("add to a swept list: %v", err)
 	}
 	if l, err := s.Get(ctx, ana, id(1)); err != nil || len(l.Items) != 1 || l.Role != RoleOwner {

@@ -26,7 +26,8 @@ Lister is one service that serves three interfaces from one SQLite database:
 ## Sync
 
 - A user's own edits appear in the browser at once and save in the background. They reach the user's other devices within seconds.
-- Changes from shared users appear when the list refreshes. It refreshes every few seconds and when the user returns to the tab.
+- Changes from shared users appear when the list refreshes. It refreshes every 3 seconds and when the user returns to the tab (D93). Live updates are in the backlog (D114).
+- **Who changes items:** the owner, and shared people on a list whose owner turned on collab (D115). Everyone else who can see a list only checks items off. Items anyone adds count against the owner's limits.
 
 ## Hosting and email
 
@@ -49,5 +50,5 @@ Lister is one service that serves three interfaces from one SQLite database:
 - **OAuth:** lister is its own OAuth 2.1 authorization server, in `internal/oauth`, and the MCP endpoint is its one protected resource. Clients such as Claude register themselves (RFC 7591) and are all public, so PKCE with S256 protects every code. The metadata is at `/.well-known/oauth-authorization-server` and `/.well-known/oauth-protected-resource/mcp`.
 - **Login:** the email link-and-code sign-in is the login page. A person who isn't signed in signs in, then returns to the consent page, which names the app and where it sends them back.
 - **Tokens:** opaque, stored as SHA-256 hashes, like sessions. Access tokens last an hour. Refresh tokens last 30 days from their last use, and each use replaces the refresh token; a replaced one coming back more than 30 seconds later revokes the connection. `/mcp` takes bearer tokens only, never the session cookie.
-- **Permissions:** a token acts as the person who granted it, through the same access checks as the browser. The tools read lists, create lists, add items, and check items off; they don't delete, edit, or share (D111). Agent writes share the person's write limit with the browser.
+- **Permissions:** a token acts as the person who granted it, through the same access checks as the browser. The tools read lists, create lists, add and edit items, rename lists, and check items off, wherever the person could in the browser; they don't remove items, delete lists, or share (D111, D116). Agent writes share the person's write limit with the browser.
 - **Revoking:** the **Agents** page disconnects one agent. **Sign out everywhere** and **Delete account** disconnect them all.

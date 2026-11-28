@@ -116,8 +116,8 @@ function makeRow(id) {
 	text.maxLength = 1000;
 	text.setAttribute("aria-label", "Item");
 	text.setAttribute("enterkeyhint", "enter");
-	// A shared person can only check items off.
-	text.readOnly = sync.role === "shared";
+	// A shared person can only check items off, unless the list is in collab mode.
+	text.readOnly = !canEditItems();
 	text.addEventListener("input", () => {
 		const v = clean(text.value);
 		if (v !== text.value) setValue(text, v);
@@ -156,7 +156,7 @@ function makeRow(id) {
 	del.setAttribute("aria-label", "Delete item");
 	del.textContent = "×";
 	del.addEventListener("click", () => sync.deleteItem(id));
-	del.hidden = sync.role === "shared";
+	del.hidden = !canEditItems();
 
 	li.append(box, text, link, del);
 	return li;
@@ -186,25 +186,31 @@ function focusEnd(el) {
 	el.setSelectionRange(el.value.length, el.value.length);
 }
 
-/** The role the page is set up for; render switches when the server's changes. */
-let shownRole = "";
+/** Whether this person can add, edit, and remove items: the owner, or a shared person on a collab list. */
+function canEditItems() {
+	return sync.role !== "shared" || !!sync.options.collab;
+}
 
-/** Sets the page up for the owner or for a shared person. */
+/** The role and item editing the page is set up for; render switches when the server's change. */
+let shownMode = "";
+
+/** Sets the page up for the owner or for a shared person, with or without collab. */
 function applyRole() {
-	shownRole = sync.role;
+	const editItems = canEditItems();
+	shownMode = `${sync.role}:${editItems}`;
 	const sharedView = sync.role === "shared";
 	title.readOnly = sharedView;
-	$("add-row").hidden = sharedView;
+	$("add-row").hidden = !editItems;
 	$("share").hidden = sharedView;
 	$("options").hidden = sharedView;
 	$("leave").hidden = !sharedView;
-	add.disabled = sharedView;
+	add.disabled = !editItems;
 	/** @type {HTMLButtonElement} */ ($("options")).disabled = sharedView;
 	/** @type {HTMLButtonElement} */ ($("share")).disabled = sharedView;
 	showSharedBy();
 	for (const li of rows.values()) {
-		/** @type {HTMLTextAreaElement} */ (li.querySelector(".item__text")).readOnly = sharedView;
-		/** @type {HTMLButtonElement} */ (li.querySelector(".item__delete")).hidden = sharedView;
+		/** @type {HTMLTextAreaElement} */ (li.querySelector(".item__text")).readOnly = !editItems;
+		/** @type {HTMLButtonElement} */ (li.querySelector(".item__delete")).hidden = !editItems;
 	}
 }
 
@@ -215,7 +221,8 @@ function applyRole() {
 function showSharedBy() {
 	const sharedView = sync.role === "shared";
 	const by = $("shared-by");
-	const byText = sharedView ? `Shared by ${sync.owner}. You can check items off.` : "";
+	const can = sync.options.collab ? "You can add, edit, and check items." : "You can check items off.";
+	const byText = sharedView ? `Shared by ${sync.owner}. ${can}` : "";
 	if (by.textContent !== byText) by.textContent = byText;
 	by.hidden = !sharedView;
 
@@ -241,7 +248,7 @@ function showDates() {
 }
 
 function render() {
-	if (loaded && sync.role !== shownRole) applyRole();
+	if (loaded && `${sync.role}:${canEditItems()}` !== shownMode) applyRole();
 	showSharedBy();
 	showDates();
 	const christmas = !!sync.options.christmas;
@@ -355,6 +362,8 @@ const optHideOwner = $("opt-hide-owner");
 /** @type {HTMLInputElement} */
 const optCheckedLast = $("opt-checked-last");
 /** @type {HTMLInputElement} */
+const optCollab = $("opt-collab");
+/** @type {HTMLInputElement} */
 const optChristmas = $("opt-christmas");
 const optionsNote = $("options-note");
 // Export after pending edits land, so they're in the file.
@@ -401,6 +410,7 @@ $("options").addEventListener("click", () => {
 	optHideOwner.checked = sync.options.hideOwnerChecks;
 	optCheckedLast.checked = sync.options.checkedLast;
 	optChristmas.checked = !!sync.options.christmas;
+	optCollab.checked = !!sync.options.collab;
 	syncChristmasBox();
 	optionsNote.textContent = "";
 	optionsDialog.showModal();
@@ -430,6 +440,7 @@ async function saveOptions() {
 		hideOwnerChecks: optHideOwner.checked,
 		checkedLast: optCheckedLast.checked,
 		christmas: optChristmas.checked,
+		collab: optCollab.checked,
 	};
 	const res = await fetch(`${apiPath}/options`, {
 		method: "PUT",
@@ -452,7 +463,7 @@ async function saveOptions() {
 		optionsNote.dataset.state = "error";
 	}
 }
-for (const box of [optHideShared, optHideOwner, optCheckedLast, optChristmas]) box.addEventListener("change", saveOptions);
+for (const box of [optHideShared, optHideOwner, optCheckedLast, optChristmas, optCollab]) box.addEventListener("change", saveOptions);
 
 $("delete-list").addEventListener("click", () => {
 	optionsDialog.close();

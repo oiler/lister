@@ -82,6 +82,8 @@ type Options struct {
 	// Christmas gives the list a holiday look for everyone who opens it. It's
 	// a sub-option of HideSharedChecks, for gift lists, and is off without it.
 	Christmas bool `json:"christmas"`
+	// Collab lets shared people add, edit, and remove items (D115).
+	Collab bool `json:"collab"`
 }
 
 type List struct {
@@ -104,6 +106,11 @@ type ItemPatch struct {
 	Text    *string `json:"text"`
 	Checked *bool   `json:"checked"`
 	Create  bool    `json:"create"`
+	// Restore, with Create, also makes the list again for the caller if it
+	// no longer exists, for an owner's page left open on a list swept as
+	// empty. Only the owner's page sends it, so a shared person can't take
+	// over the ID of a list its owner deleted.
+	Restore bool `json:"restore"`
 }
 
 type Service struct {
@@ -180,6 +187,24 @@ func (s *Service) ownerOnly(ctx context.Context, q queryer, a Actor, listID stri
 	return nil
 }
 
+// itemEditor returns the caller's role if they can add, edit, and remove
+// items: the owner, or a shared person on a collab list. Anyone else who can
+// see the list gets ErrForbidden, and a stranger ErrNotFound.
+func (s *Service) itemEditor(ctx context.Context, q queryer, a Actor, listID string) (string, error) {
+	role, err := s.access(ctx, q, a, listID)
+	if err != nil || role == RoleOwner {
+		return role, err
+	}
+	var collab bool
+	if err := q.QueryRowContext(ctx, `SELECT collab FROM lists WHERE id = ?`, listID).Scan(&collab); err != nil {
+		return "", err
+	}
+	if !collab {
+		return "", ErrForbidden
+	}
+	return role, nil
+}
+
 // Whether an item shows as checked, in SQL, for each view. A check with no
 // checked_by, made before it existed or by a deleted user, is never hidden,
 // so it shows the same as it did before the hide options existed.
@@ -241,10 +266,10 @@ func (s *Service) Get(ctx context.Context, a Actor, listID string) (List, error)
 	l := List{ID: listID, Role: role, Items: []Item{}}
 	var owner string
 	if err := s.DB.QueryRowContext(ctx,
-		`SELECT l.name, l.version, u.email, l.hide_shared_checks, l.hide_owner_checks, l.checked_last, l.christmas, l.created_at, l.edited_at
+		`SELECT l.name, l.version, u.email, l.hide_shared_checks, l.hide_owner_checks, l.checked_last, l.christmas, l.collab, l.created_at, l.edited_at
 		 FROM lists l JOIN users u ON u.id = l.owner_id WHERE l.id = ?`,
 		listID).Scan(&l.Name, &l.Version, &owner, &l.Options.HideSharedChecks, &l.Options.HideOwnerChecks, &l.Options.CheckedLast, &l.Options.Christmas,
-		&l.CreatedAt, &l.EditedAt); err != nil {
+		&l.Options.Collab, &l.CreatedAt, &l.EditedAt); err != nil {
 		return List{}, err
 	}
 	seesChecked := ownerSeesChecked
@@ -253,7 +278,7 @@ func (s *Service) Get(ctx context.Context, a Actor, listID string) (List, error)
 		// Shared people learn that the owner can't see their checks, so the
 		// page can tell them (the owner's call, v0.6.0). They don't learn
 		// whether the owner hides their own checks.
-		l.Options = Options{HideSharedChecks: l.Options.HideSharedChecks, CheckedLast: l.Options.CheckedLast, Christmas: l.Options.Christmas}
+		l.Options = Options{HideSharedChecks: l.Options.HideSharedChecks, CheckedLast: l.Options.CheckedLast, Christmas: l.Options.Christmas, Collab: l.Options.Collab}
 		seesChecked = sharedSeesChecked
 	}
 	rows, err := s.DB.QueryContext(ctx,
@@ -334,7 +359,8 @@ func (s *Service) DeleteList(ctx context.Context, a Actor, listID string) error 
 
 // PutItem changes the fields set in p. With p.Create, it also makes the item
 // at the end of the list if it doesn't exist. A shared person can only check
-// and uncheck existing items. It returns the list's new version.
+// and uncheck existing items, unless the list is in collab mode (itemEditor).
+// It returns the list's new version.
 func (s *Service) PutItem(ctx context.Context, a Actor, listID, itemID string, p ItemPatch) (int64, error) {
 	if !idPattern.MatchString(listID) || !idPattern.MatchString(itemID) ||
 		(p.Text == nil && p.Checked == nil) ||
@@ -344,7 +370,7 @@ func (s *Service) PutItem(ctx context.Context, a Actor, listID, itemID string, p
 	var version int64
 	err := s.inTx(ctx, func(tx *sql.Tx) error {
 		role, err := s.access(ctx, tx, a, listID)
-		if errors.Is(err, ErrNotFound) && p.Create && !s.exists(ctx, tx, listID) {
+		if errors.Is(err, ErrNotFound) && p.Create && p.Restore && !s.exists(ctx, tx, listID) {
 			// A page left open on a list that was swept or discarded as empty
 			// brings it back, so the new item isn't lost.
 			role, err = RoleOwner, s.createList(ctx, tx, a, listID, "")
@@ -353,7 +379,9 @@ func (s *Service) PutItem(ctx context.Context, a Actor, listID, itemID string, p
 			return err
 		}
 		if role != RoleOwner && (p.Text != nil || p.Create) {
-			return ErrForbidden
+			if _, err := s.itemEditor(ctx, tx, a, listID); err != nil {
+				return err
+			}
 		}
 		var itemList string
 		err = tx.QueryRowContext(ctx, `SELECT list_id FROM items WHERE id = ?`, itemID).Scan(&itemList)
@@ -371,11 +399,12 @@ func (s *Service) PutItem(ctx context.Context, a Actor, listID, itemID string, p
 			if n >= MaxItems {
 				return ErrLimit
 			}
-			// Only the owner creates items, so this counts the caller's own.
+			// Items count against the list's owner, whoever adds them.
 			var total int
 			if err := tx.QueryRowContext(ctx,
-				`SELECT count(*) FROM items JOIN lists ON lists.id = items.list_id WHERE lists.owner_id = ?`,
-				a.ID).Scan(&total); err != nil {
+				`SELECT count(*) FROM items JOIN lists ON lists.id = items.list_id
+				 WHERE lists.owner_id = (SELECT owner_id FROM lists WHERE id = ?)`,
+				listID).Scan(&total); err != nil {
 				return err
 			}
 			if total >= MaxItemsPerUser {
@@ -430,8 +459,8 @@ func (s *Service) SetOptions(ctx context.Context, a Actor, listID string, o Opti
 			return err
 		}
 		if _, err := tx.ExecContext(ctx,
-			`UPDATE lists SET hide_shared_checks = ?, hide_owner_checks = ?, checked_last = ?, christmas = ? WHERE id = ?`,
-			o.HideSharedChecks, o.HideOwnerChecks, o.CheckedLast, o.Christmas && o.HideSharedChecks, listID); err != nil {
+			`UPDATE lists SET hide_shared_checks = ?, hide_owner_checks = ?, checked_last = ?, christmas = ?, collab = ? WHERE id = ?`,
+			o.HideSharedChecks, o.HideOwnerChecks, o.CheckedLast, o.Christmas && o.HideSharedChecks, o.Collab, listID); err != nil {
 			return err
 		}
 		var err error
@@ -465,12 +494,12 @@ func (s *Service) Export(ctx context.Context, a Actor, listID string) (string, s
 	return l.Name, b.String(), nil
 }
 
-// DeleteItem deletes an item from a list the caller owns. It returns the
-// list's new version.
+// DeleteItem deletes an item, for the owner or a shared person on a collab
+// list. It returns the list's new version.
 func (s *Service) DeleteItem(ctx context.Context, a Actor, listID, itemID string) (int64, error) {
 	var version int64
 	err := s.inTx(ctx, func(tx *sql.Tx) error {
-		if err := s.ownerOnly(ctx, tx, a, listID); err != nil {
+		if _, err := s.itemEditor(ctx, tx, a, listID); err != nil {
 			return err
 		}
 		res, err := tx.ExecContext(ctx, `DELETE FROM items WHERE id = ? AND list_id = ?`, itemID, listID)

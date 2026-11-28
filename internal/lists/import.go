@@ -118,8 +118,8 @@ func (s *Service) Create(ctx context.Context, a Actor, name string, items []NewI
 	return listID, nil
 }
 
-// AddItems adds unchecked items to the end of a list the caller owns, and
-// returns the list's new version.
+// AddItems adds unchecked items to the end of a list, for the owner or a
+// shared person on a collab list, and returns the list's new version.
 func (s *Service) AddItems(ctx context.Context, a Actor, listID string, texts []string) (int64, error) {
 	if len(texts) == 0 || len(texts) > MaxItems {
 		return 0, ErrInvalid
@@ -133,7 +133,7 @@ func (s *Service) AddItems(ctx context.Context, a Actor, listID string, texts []
 	}
 	var version int64
 	err := s.inTx(ctx, func(tx *sql.Tx) error {
-		if err := s.ownerOnly(ctx, tx, a, listID); err != nil {
+		if _, err := s.itemEditor(ctx, tx, a, listID); err != nil {
 			return err
 		}
 		if err := s.appendItems(ctx, tx, a, listID, items); err != nil {
@@ -149,8 +149,8 @@ func (s *Service) AddItems(ctx context.Context, a Actor, listID string, texts []
 	return version, err
 }
 
-// appendItems inserts items at the end of a list the caller owns, within
-// MaxItems and MaxItemsPerUser.
+// appendItems inserts items at the end of a list, within MaxItems and the
+// list owner's MaxItemsPerUser. Checked items record the caller as checker.
 func (s *Service) appendItems(ctx context.Context, tx *sql.Tx, a Actor, listID string, items []NewItem) error {
 	var n int
 	var last float64
@@ -160,8 +160,9 @@ func (s *Service) appendItems(ctx context.Context, tx *sql.Tx, a Actor, listID s
 	}
 	var total int
 	if err := tx.QueryRowContext(ctx,
-		`SELECT count(*) FROM items JOIN lists ON lists.id = items.list_id WHERE lists.owner_id = ?`,
-		a.ID).Scan(&total); err != nil {
+		`SELECT count(*) FROM items JOIN lists ON lists.id = items.list_id
+		 WHERE lists.owner_id = (SELECT owner_id FROM lists WHERE id = ?)`,
+		listID).Scan(&total); err != nil {
 		return err
 	}
 	if n+len(items) > MaxItems || total+len(items) > MaxItemsPerUser {

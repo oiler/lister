@@ -102,6 +102,10 @@ None in M2.
 
 - **Top bar:** "lister" on the left links to the index. A back arrow replaces it on a list page. No hamburger menu.
 - **Delete list:** a quiet button at the end of the list page's top bar. It opens a confirm dialog.
+- **Collab:** the owner's option "Let people I share with add, edit, and remove items" changes a shared person's page.
+    - It shows the add row, editable item text, and the remove button.
+    - The title stays read-only, and **Share** and **Options** stay hidden.
+    - The line under the title says "You can add, edit, and check items."
 - **Leave:** for a shared person, a quiet button at the end of the list page's top bar, where the owner's **Share** and **Options** sit. It opens a confirm dialog.
 - **Copy link:** a quiet button at the bottom left of the share dialog, across from **Done**. Its result shows in the dialog's note.
 - **Dates:** a muted 0.8125rem line below the items: "Created Nov 27 · Edited today at 3:40 PM".

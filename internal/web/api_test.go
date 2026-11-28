@@ -524,3 +524,54 @@ func TestInvitesOffAndOnFromIndex(t *testing.T) {
 		t.Fatalf("signed out: landed on %s", resp.Request.URL.Path)
 	}
 }
+
+func TestCollabThroughAPI(t *testing.T) {
+	ts, mail := newServer(t)
+	ana := signInClient(t, ts.URL, mail, "ana@example.com")
+	bo := signInClient(t, ts.URL, mail, "bo@example.com")
+	base := ts.URL + "/api/lists/" + listA
+	body(t, send(t, ana, "PUT", base, "application/json", `{"name":"Groceries","create":true}`))
+	body(t, send(t, ana, "PUT", base+"/items/"+itemA, "application/json", `{"text":"milk","create":true}`))
+	body(t, send(t, ana, "POST", base+"/shares", "application/json", `{"email":"bo@example.com"}`))
+
+	edit := func() int {
+		resp := send(t, bo, "PUT", base+"/items/"+itemA, "application/json", `{"text":"oat milk"}`)
+		body(t, resp)
+		return resp.StatusCode
+	}
+	if got := edit(); got != http.StatusForbidden {
+		t.Fatalf("edit before collab: %d", got)
+	}
+	resp := send(t, ana, "PUT", base+"/options", "application/json", `{"hideSharedChecks":false,"hideOwnerChecks":false,"checkedLast":false,"christmas":false,"collab":true}`)
+	if b := body(t, resp); resp.StatusCode != 200 {
+		t.Fatalf("set collab: %d %s", resp.StatusCode, b)
+	}
+	if got := body(t, send(t, bo, "GET", base, "", "")); !strings.Contains(got, `"collab":true`) {
+		t.Fatalf("shared person's options: %s", got)
+	}
+	if got := edit(); got != 200 {
+		t.Fatalf("edit with collab: %d", got)
+	}
+	resp = send(t, bo, "DELETE", base+"/items/"+itemA, "", "")
+	body(t, resp)
+	if resp.StatusCode != 200 {
+		t.Fatalf("remove with collab: %d", resp.StatusCode)
+	}
+}
+
+// A page loaded before collab existed sends options without it, which must
+// not turn collab off.
+func TestOptionsWithoutCollabKeepIt(t *testing.T) {
+	ts, mail := newServer(t)
+	ana := signInClient(t, ts.URL, mail, "ana@example.com")
+	base := ts.URL + "/api/lists/" + listA
+	body(t, send(t, ana, "PUT", base, "application/json", `{"name":"Groceries","create":true}`))
+	body(t, send(t, ana, "PUT", base+"/options", "application/json", `{"hideSharedChecks":false,"hideOwnerChecks":false,"checkedLast":false,"christmas":false,"collab":true}`))
+	resp := send(t, ana, "PUT", base+"/options", "application/json", `{"hideSharedChecks":false,"hideOwnerChecks":false,"checkedLast":true,"christmas":false}`)
+	if b := body(t, resp); resp.StatusCode != 200 {
+		t.Fatalf("old options body: %d %s", resp.StatusCode, b)
+	}
+	if got := body(t, send(t, ana, "GET", base, "", "")); !strings.Contains(got, `"collab":true`) || !strings.Contains(got, `"checkedLast":true`) {
+		t.Fatalf("options: %s", got)
+	}
+}

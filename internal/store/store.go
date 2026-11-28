@@ -146,6 +146,8 @@ var migrations = []string{
 		grant_id     TEXT
 	);
 	CREATE INDEX oauth_codes_created ON oauth_codes (created_at);`,
+	// Collab mode (v0.10.0): shared people add, edit, and remove items.
+	`ALTER TABLE lists ADD COLUMN collab INTEGER NOT NULL DEFAULT 0;`,
 }
 
 // Open opens the database at path and brings its schema up to date.

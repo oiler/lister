@@ -5,7 +5,7 @@
 
 /**
  * @typedef {{id: string, text: string, checked: boolean, position: number}} Item
- * @typedef {{hideSharedChecks: boolean, hideOwnerChecks: boolean, checkedLast: boolean, christmas?: boolean}} ListOptions
+ * @typedef {{hideSharedChecks: boolean, hideOwnerChecks: boolean, checkedLast: boolean, christmas?: boolean, collab?: boolean}} ListOptions
  * @typedef {{id: string, name: string, version: number, items: Item[], role?: "owner" | "shared", owner?: string, options?: ListOptions, createdAt?: number, editedAt?: number}} ListData
  * @typedef {{method: "PUT" | "DELETE", path: string, key: string, body?: Record<string, unknown>, sent?: boolean}} Op
  * @typedef {{ok: boolean, status: number, data?: any}} Result
@@ -47,7 +47,7 @@ export class ListSync {
 		this.createdAt = 0;
 		this.editedAt = 0;
 		/** @type {ListOptions} */
-		this.options = { hideSharedChecks: false, hideOwnerChecks: false, checkedLast: false, christmas: false };
+		this.options = { hideSharedChecks: false, hideOwnerChecks: false, checkedLast: false, christmas: false, collab: false };
 		/** @type {Map<string, Item>} */
 		this.items = new Map();
 		/** Whether the server has this list, or a queued op creates it. */
@@ -127,7 +127,10 @@ export class ListSync {
 		this.items.set(id, { id, text, checked: false, position: last + 1 });
 		this.onChange();
 		if (!this.exists) this.putList();
-		this.enqueue({ method: "PUT", path: this.itemPath(id), key: id, body: { text, create: true } });
+		// Only the owner's page asks to restore a list that's gone (v0.8.0), so a
+		// shared person can't take over a list its owner deleted.
+		const body = this.role === "owner" ? { text, create: true, restore: true } : { text, create: true };
+		this.enqueue({ method: "PUT", path: this.itemPath(id), key: id, body });
 	}
 
 	/** @param {string} id @param {string} text */
@@ -390,10 +393,13 @@ export class ListSync {
 		this.queue.shift();
 		this.backoff = 0;
 		if (res.ok && typeof res.data?.version === "number") this.written = Math.max(this.written, res.data.version);
-		// A 404 on a DELETE or an edit means the thing is already gone: a DELETE
-		// that landed earlier, or an edit to something another device deleted.
-		// Any other rejection is a change the server will never accept.
-		if (!res.ok && res.status !== 404) this.failed = true;
+		// A 404 on a DELETE or a check means the thing is already gone: a DELETE
+		// that landed earlier, or a check on something removed elsewhere. A 404
+		// on a text edit loses typing, now that other people can remove items,
+		// so it's reported. Any other rejection is a change the server will
+		// never accept.
+		const lostText = res.status === 404 && op.method === "PUT" && typeof op.body?.text === "string";
+		if (!res.ok && (res.status !== 404 || lostText)) this.failed = true;
 		this.setStatus();
 		this.checkIdle();
 		this.pump();
