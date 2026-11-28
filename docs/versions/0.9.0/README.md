@@ -141,6 +141,13 @@ Record each step's result under Results, and anything Claude did that read wrong
 
 ## Results
 
+### Deploy, 2026-11-28
+
+- **Run by:** Claude, with the owner's Fly account.
+- **Result:** `fly deploy` built remotely and the machine passed its health check. `https://li.uselister.com/healthz` answers `ok`. Both OAuth metadata documents answer, and `/mcp` without a token answers 401 with a `WWW-Authenticate` header that points to the metadata.
+- **Found:** one failed health check in the log at boot, before the service was listening; the next ones passed.
+- **Changed:** nothing.
+
 ## Close-out
 
 - [ ] Every file in this folder listed under "This folder", and the human test recorded under "Results"
