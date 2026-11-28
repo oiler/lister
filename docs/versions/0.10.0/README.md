@@ -82,6 +82,13 @@ Record each step's result under Results.
 
 ## Results
 
+### Deploy, 2026-11-28
+
+- **Run by:** Claude, with the owner's Fly account.
+- **Result:** `fly deploy` built remotely, and machine version 10 passes its health check. `https://li.uselister.com/healthz` answers `ok`, the served `list.js` has the collab option, and the log shows no errors.
+- **Found:** nothing.
+- **Changed:** nothing.
+
 ## Close-out
 
 - [ ] Every file in this folder listed under "This folder", and the human test recorded under "Results"
