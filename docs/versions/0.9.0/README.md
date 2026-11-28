@@ -1,7 +1,7 @@
 # v0.9.0: MCP server
 
 Created: 2026-11-28 09:19
-Last modified: 2026-11-28 12:30
+Last modified: 2026-11-28 13:15
 
 Milestone M10. Agents such as Claude read lists, create lists, add items, and check items off, with the permissions of the person who connected them. Agents connect through OAuth, with the email sign-in as the login page. Markdown import creates a list from a Markdown checklist, as an agent tool and in the browser.
 
@@ -128,14 +128,22 @@ The ninth migration adds:
     ```
 
 2. Select **Export** on that list. The file reads back the same items, with "Snacks" as `- [ ] Snacks`.
-3. In Claude (claude.ai, the desktop app, or the phone app), go to Settings, then Connectors, and add a custom connector with the URL `https://li.uselister.com/mcp`. Select **Connect**. Lister's sign-in page opens: sign in with the code. The consent page names Claude and your address, and says where it sends you back. Select **Allow**. Claude shows the connector as connected.
-4. Ask Claude: "What lists do I have on lister?" It names your lists, including ones shared with you.
+3. In Claude on the web, go to **Customize** > **Connectors** (`https://claude.ai/customize/connectors`). Select **+ Add**, then **Add custom connector**.
+    - Name it "Lister" and enter `https://li.uselister.com/mcp` exactly, with no trailing slash, because Claude requires the URL to match lister's metadata. Select **Continue**.
+    - Claude should detect OAuth sign-in. Select **Continue**.
+    - Under **Authentication**, choose **Sign in now**.
+    - Under **OAuth client**, choose **Register automatically**. Lister supports registration but not yet **Use Claude's published identity**, the recommended default.
+    - Select **Add**, then **Connect** if it shows. Lister's sign-in page opens: sign in with the code. The consent page names Claude and your address, and says it sends you back to `claude.ai`. Select **Allow**. Claude shows the connector as connected.
+4. In a new chat, select **+** at the lower left, then **Connectors**, and turn on Lister. Ask Claude: "What lists do I have on lister?" It names your lists, including ones shared with you.
 5. Ask Claude: "Make a lister list called Groceries with milk, eggs, and bread." Open lister: the list is there with three items.
 6. Ask Claude: "Add coffee to my Groceries list, and check off eggs." Refresh the list: coffee is at the end, and eggs is checked.
 7. As a shared person on a list someone else owns, ask Claude to add an item to it. Claude says only the owner can. Ask it to check an item off; the owner sees the check.
 8. Ask Claude: "Make a list from this:" and paste the Markdown from step 1. A second "Trip" list appears.
-9. In lister, open **Agents** from the index footer. Claude is listed. Select **Disconnect**. Ask Claude about your lists again: it asks you to connect again.
-10. Connect Claude again, then select **Sign out everywhere**. Sign back in and open **Agents**: none are connected.
+9. Open the Claude phone app, start a chat, turn on Lister from **+** > **Connectors**, and ask about your lists. The connector belongs to your Claude account, so it works without adding it again.
+10. In lister, open **Agents** from the index footer. Claude is listed. Select **Disconnect**. Ask Claude about your lists again: it asks you to connect again. Connect again from **Customize** > **Connectors**: the consent page opens, not an error.
+11. Select **Sign out everywhere** in lister. Sign back in and open **Agents**: none are connected.
+12. In a terminal, run `claude mcp add --transport http lister https://li.uselister.com/mcp`, then start Claude Code, run `/mcp`, select lister, and authenticate. The browser opens lister's consent page, naming Claude Code and sending you back to `localhost`. Select **Allow**, then ask Claude Code about your lists. Claude Code identifies itself with its own published identity, so if lister says it doesn't recognize the app, record that: Claude Code then needs the same support as the recommended option in step 3.
+13. Optional, to learn whether lister needs that support soon: in Claude, remove the Lister connector and add it again as in step 3, but leave **OAuth client** at **Use Claude's published identity**. Record whether it connects.
 
 Record each step's result under Results, and anything Claude did that read wrong.
 
