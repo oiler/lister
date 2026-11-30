@@ -42,21 +42,68 @@ function setSelecting(on) {
 	document.body.classList.toggle("selecting", on);
 	bar.hidden = !on;
 	$("select").hidden = on;
-	for (const li of items) {
-		const box = /** @type {HTMLInputElement} */ (li.querySelector(".index-list__select"));
-		box.hidden = !on;
-		if (!on) box.checked = false;
+	if (!on) {
+		for (const li of items) /** @type {HTMLInputElement} */ (li.querySelector(".index-list__select")).checked = false;
 	}
 	update();
 }
+
+/** How long a press on a phone starts selecting, in milliseconds. */
+const LONG_PRESS_MS = 500;
 
 $("select").addEventListener("click", () => setSelecting(true));
 $("select-done").addEventListener("click", () => setSelecting(false));
 for (const li of items) {
 	const box = /** @type {HTMLInputElement} */ (li.querySelector(".index-list__select"));
-	box.addEventListener("change", update);
+	const row = /** @type {HTMLElement} */ (li.querySelector(".index-list__row"));
+	// On a desktop, the round check shows on hover; checking it starts select mode.
+	box.addEventListener("change", () => {
+		if (!selecting && box.checked) setSelecting(true);
+		update();
+	});
+
+	// On a phone, pressing and holding a row starts select mode with it chosen,
+	// as Google Keep does. Moving the finger, as in a scroll, cancels it.
+	/** @type {ReturnType<typeof setTimeout> | null} */
+	let timer = null;
+	let pressed = false;
+	let startX = 0;
+	let startY = 0;
+	const cancel = () => {
+		if (timer) clearTimeout(timer);
+		timer = null;
+	};
+	row.addEventListener("pointerdown", (e) => {
+		if (e.pointerType !== "touch" || selecting) return;
+		pressed = false;
+		startX = e.clientX;
+		startY = e.clientY;
+		timer = setTimeout(() => {
+			timer = null;
+			pressed = true;
+			setSelecting(true);
+			box.checked = true;
+			update();
+			navigator.vibrate?.(10);
+		}, LONG_PRESS_MS);
+	});
+	row.addEventListener("pointermove", (e) => {
+		if (timer && Math.hypot(e.clientX - startX, e.clientY - startY) > 10) cancel();
+	});
+	row.addEventListener("pointerup", cancel);
+	row.addEventListener("pointercancel", cancel);
+	row.addEventListener("contextmenu", (e) => {
+		if (pressed || timer) e.preventDefault();
+	});
+
 	// In select mode, a tap on the row selects it instead of opening the list.
-	li.querySelector(".index-list__row")?.addEventListener("click", (e) => {
+	row.addEventListener("click", (e) => {
+		if (pressed) {
+			// The tap that ends a long press doesn't also toggle the row.
+			e.preventDefault();
+			pressed = false;
+			return;
+		}
 		if (!selecting) return;
 		e.preventDefault();
 		box.checked = !box.checked;

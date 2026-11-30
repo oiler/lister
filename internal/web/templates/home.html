@@ -1,5 +1,5 @@
 {{define "row"}}<li class="index-list__item" data-id="{{.ID}}" data-role="{{if .Owner}}shared{{else}}owner{{end}}" data-tags="{{lines .Tags}}"{{if .Pinned}} data-pinned{{end}}{{if .Archived}} data-archived{{end}}>
-	<input class="index-list__select" type="checkbox" aria-label="Select {{if .Name}}{{.Name}}{{else}}Untitled{{end}}" hidden>
+	<input class="index-list__select" type="checkbox" aria-label="Select {{if .Name}}{{.Name}}{{else}}Untitled{{end}}">
 	<a class="index-list__row" href="/lists/{{.ID}}">
 		<span class="index-list__main">
 			<span class="index-list__title{{if not .Name}} index-list__title--untitled{{end}}">{{if .Name}}{{.Name}}{{else}}Untitled{{end}}</span>

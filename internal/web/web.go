@@ -229,7 +229,7 @@ type viewLink struct {
 // views returns the view switcher's links, keeping the other filters.
 func views(q lists.IndexQuery) []viewLink {
 	var out []viewLink
-	for _, v := range []struct{ label, view string }{{"Lists", lists.ViewMain}, {"Archived", lists.ViewArchived}, {"All", lists.ViewAll}} {
+	for _, v := range []struct{ label, view string }{{"Active", lists.ViewMain}, {"Archived", lists.ViewArchived}, {"All", lists.ViewAll}} {
 		p := url.Values{}
 		if v.view != "" {
 			p.Set("view", v.view)

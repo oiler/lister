@@ -109,10 +109,11 @@ None in M2.
 - **Leave:** for a shared person, a quiet button at the end of the list page's top bar, where the owner's **Share** and **Options** sit. It opens a confirm dialog.
 - **Copy link:** a quiet button at the bottom left of the share dialog, across from **Done**. Its result shows in the dialog's note.
 - **Dates:** a muted 0.8125rem line below the items: "Created Nov 27 · Edited today at 3:40 PM".
-- **Index views:** below the heading, a row of rounded links: **Lists**, **Archived**, and **All**. The current one is bold on the hover color.
+- **Index views:** below the heading, a row of rounded links: **Active**, **Archived**, and **All**. The current one is bold on the hover color.
 - **Filter bar:** a search field, a tag menu, and a sort menu in one row that wraps on a phone. Menus apply on change.
 - **Row labels:** tags show under the title as small muted outlined labels. "Pinned" and "Archived" use the same shape in the accent color.
-- **Select mode:** a quiet **Select** button left of **Import**.
+- **Select mode:** a quiet **Select** button left of **Import**, a long press on a row on a phone, or the round mark that shows left of a hovered row on a desktop.
+    - The selection mark is a round outline, filled with the accent when selected, so it doesn't look like an item's square checkbox.
     - Each row gains a checkbox, and a tap selects instead of opening.
     - A bar sticks to the bottom with the count, then quiet **Archive**, **Tag**, **Pin**, and **Delete**, and a primary **Done**.
     - **Tag** opens a dialog of the person's tags with checkboxes, mixed when only some selected lists have the tag, and a field to add a new one.
