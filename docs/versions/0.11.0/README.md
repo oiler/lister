@@ -113,6 +113,13 @@ Record each step's result under Results.
 - **Found:** **Lists** read better as **Active**, and **Select** alone was a clunky way to start selecting.
 - **Changed:** the view is named **Active**. A long press on a phone, or the round mark on hover on a desktop, starts select mode with that list chosen. Claude checked the round mark in Chrome on a desktop; the long press needs a check on a phone.
 
+### Second deploy, 2026-11-30
+
+- **Run by:** Claude, with the owner's Fly account.
+- **Result:** machine version 12 passes its health check, and the served files have the **Active** view, the long press, and the hover mark. The log shows no errors.
+- **Found:** nothing.
+- **Changed:** nothing.
+
 ### Deploy, 2026-11-30
 
 - **Run by:** Claude, with the owner's Fly account.
