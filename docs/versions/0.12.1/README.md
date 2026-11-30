@@ -39,3 +39,10 @@ A patch to v0.12.0 (M13). In use on a phone, the owner moved items by accident w
 Record each step's result under Results.
 
 ## Results
+
+### Deploy, 2026-11-30
+
+- **Run by:** Claude, with the owner's Fly account.
+- **Result:** `fly deploy` built remotely, and machine version 16 passes its health check. `https://li.uselister.com/healthz` answers `ok`, and the served `list.js` has the hold.
+- **Found:** nothing.
+- **Changed:** nothing.
