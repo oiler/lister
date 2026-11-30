@@ -15,6 +15,7 @@ Finished milestones, and a dated log of what happened along the way. `ROADMAP.md
 | M8: Hardening | 0.7.0 | 2026-11-27 | `docs/versions/0.7.0/` |
 | M9: Everyday polish | 0.8.0 | 2026-11-27 | `docs/versions/0.8.0/` |
 | M10: MCP server | 0.9.0 | 2026-11-28 | `docs/versions/0.9.0/` |
+| M11: Collab mode | 0.10.0 | 2026-11-30 | `docs/versions/0.10.0/` |
 
 ## Log
 
@@ -42,3 +43,4 @@ Finished milestones, and a dated log of what happened along the way. `ROADMAP.md
 - 2026-11-27: M8 finished. It closed the M6 security review's open items: a host redirect, no `/static/` listings, security event logging with keyed hashes, a per-user write limit, a site-wide wrong-code brake, known-device cookies against sign-in lockouts, sign out everywhere, and account deletion. An agent review found two important bugs, both fixed. The human test passed except step 6, the log check, which was skipped. The owner accepted D106 (known devices) and D107 (keyed hashes), which the release had built as recommended.
 - 2026-11-27: M9 finished. Copy link, PNG home screen icons, leaving a shared list, turning invites off and on from the index, discarding empty lists, created and edited dates that ignore checks, and a Christmas browser bar. The owner moved Copy link and asked for the footer invite button during the human test, which passed.
 - 2026-11-28: M10 finished. Claude connects to lister as an MCP server, with lister as its own OAuth server and the email sign-in as the login page. The owner limited agents to reading, creating, adding, and checking off (D111) and added an Agents page (D112). An agent review found nine issues, all fixed before the commit. Claude's connector dialog changed during the release; the human test passed with its new options, so client ID metadata documents stay in the backlog (D113).
+- 2026-11-30: M11 finished. A per-list collab option lets shared people add, edit, and remove items (D115), and agents gained `edit_item` and `rename_list` (D116). Live updates moved to the backlog (D114), because lists already check every 3 seconds. An agent review found eight issues; seven were fixed before the commit.

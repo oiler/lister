@@ -4,6 +4,17 @@ What shipped, for someone who uses it. The format is based on [Keep a Changelog]
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-11-30
+
+### Added
+
+- **Collab mode:** in a list's options, "Let people I share with add, edit, and remove items". Off by default. Only the owner renames or deletes the list, shares it, or changes its options.
+- Claude can edit an item's text and rename your lists. On a shared list in collab mode, Claude can add and edit items for the person it acts for.
+
+### Changed
+
+- Editing an item someone else just removed now says the change wasn't saved, instead of losing it silently.
+
 ## [0.9.0] - 2026-11-28
 
 ### Added

@@ -1,7 +1,7 @@
 # v0.10.0: collab mode
 
 Created: 2026-11-28 12:32
-Last modified: 2026-11-28 13:20
+Last modified: 2026-11-30 09:00
 
 Milestone M11. A per-list option lets the people a list is shared with add, edit, and remove items, for a shared grocery list. Agents follow the same permission, and gain tools to edit an item and rename a list.
 
@@ -82,6 +82,13 @@ Record each step's result under Results.
 
 ## Results
 
+### Human test, 2026-11-30
+
+- **Run by:** the owner, on production.
+- **Result:** all 7 steps passed.
+- **Found:** nothing.
+- **Changed:** nothing.
+
 ### Deploy, 2026-11-28
 
 - **Run by:** Claude, with the owner's Fly account.
@@ -91,9 +98,9 @@ Record each step's result under Results.
 
 ## Close-out
 
-- [ ] Every file in this folder listed under "This folder", and the human test recorded under "Results"
-- [ ] The version added to `CHANGELOG.md`
-- [ ] The milestone's row and log entry added to `docs/history.md`
-- [ ] The milestone removed from `ROADMAP.md`, so the next milestone is first in its list
+- [x] Every file in this folder listed under "This folder", and the human test recorded under "Results"
+- [x] The version added to `CHANGELOG.md`
+- [x] The milestone's row and log entry added to `docs/history.md`
+- [x] The milestone removed from `ROADMAP.md`, so the next milestone is first in its list
 - Release branch, tag, and next-branch steps don't apply: the project works on `master` and doesn't tag releases yet.
-- [ ] The branch releases build on pushed to the remote, with the close-out commit
+- [x] The branch releases build on pushed to the remote, with the close-out commit
