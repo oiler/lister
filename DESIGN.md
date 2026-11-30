@@ -90,7 +90,7 @@ None. Lists sit on the page. The index shows lists as rows separated by dividers
 ### Inputs and forms
 
 - **Item row:** a grip, then a 1.375rem checkbox, then an item text field with no border. The row has a divider below it. The text field wraps over several lines and grows to fit.
-- **Grip:** six dots at the start of each item row, 2rem wide, for people who can edit items. Always visible on touch screens; on hover and focus with a mouse. Dragging it lifts the row on the raised color with the level 1 shadow, and the other rows move aside. With checked items last, a row can't be dragged into the other group.
+- **Grip:** six dots at the start of each item row, 2rem wide, for people who can edit items. Always visible on touch screens; on hover and focus with a mouse. A mouse drags at once; a finger or pen holds the grip still for 300 ms first, so a swipe that starts on it scrolls the page. Dragging it lifts the row on the raised color with the level 1 shadow, and the other rows move aside. With checked items last, a row can't be dragged into the other group.
 - **Enter on an item:** at the end of the text, adds an empty item below; in the middle, splits the text into a new item below; at the very start, adds an empty item above. A new item takes the check of the item it came from. Enter on an empty item removes it and moves to the add row, and an empty item made by Enter goes away when focus leaves it.
 - **Moving by keyboard:** Alt+↑ and Alt+↓ (Option on a Mac) in an item's text move it one place, keeping the cursor. A hidden live region announces "Moved to 3 of 10".
 - **Add item:** a row at the end of the items with a "+" icon and the placeholder "Add item". Enter, or leaving the row, adds the item; focus stays in the add row for the next one.

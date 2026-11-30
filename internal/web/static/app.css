@@ -323,13 +323,15 @@ form > button[type="submit"]:not(.button) {
 	color: var(--muted);
 	cursor: grab;
 	opacity: 0;
-	touch-action: none;
+	/* Swipes on the grip scroll the page until a hold starts a drag. */
+	touch-action: manipulation;
 	user-select: none;
 	-webkit-user-select: none;
 	-webkit-touch-callout: none;
 }
 
 .item__grip circle { fill: currentColor; }
+.item__grip svg { pointer-events: none; }
 .item:hover .item__grip, .item:focus-within .item__grip, .item--dragging .item__grip { opacity: 1; }
 
 @media (hover: none) {

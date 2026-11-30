@@ -184,7 +184,11 @@ function makeRow(id) {
 
 	const grip = makeGrip();
 	grip.hidden = !canEditItems();
-	grip.addEventListener("pointerdown", (e) => startDrag(e, id, li, grip));
+	grip.addEventListener("pointerdown", (e) => pressGrip(e, id, li, grip));
+	// Once a drag starts, the touch moves the row instead of the page.
+	grip.addEventListener("touchmove", (e) => drag && e.cancelable && e.preventDefault(), { passive: false });
+	// Android's long press would open a menu during a hold.
+	grip.addEventListener("contextmenu", (e) => (hold || drag) && e.preventDefault());
 
 	li.append(grip, box, text, link, del);
 	return li;
@@ -296,13 +300,72 @@ function announce(text) {
 const EDGE = 48; // px from the window's edge where dragging scrolls
 const SCROLL_STEP = 8; // px per frame
 
-/** @param {PointerEvent} e @param {string} id @param {HTMLLIElement} li @param {HTMLElement} grip */
-function startDrag(e, id, li, grip) {
-	if (drag || !e.isPrimary || e.button !== 0 || !canEditItems()) return;
+const HOLD_MS = 300; // how long a touch rests on the grip before it drags
+const HOLD_SLOP = 8; // px a finger can drift during the hold
+
+/**
+ * A touch on a grip waiting to become a drag. stop ends it, and by default
+ * applies row order that polls brought meanwhile.
+ * @type {{pointerId: number, stop: (reorder?: boolean) => void} | null}
+ */
+let hold = null;
+
+/**
+ * A mouse drags at once. A finger or pen drags after resting on the grip,
+ * so a swipe that starts on it scrolls the page instead (v0.12.1).
+ * @param {PointerEvent} e @param {string} id @param {HTMLLIElement} li @param {HTMLElement} grip
+ */
+function pressGrip(e, id, li, grip) {
+	if (drag || hold || !e.isPrimary || e.button !== 0 || !canEditItems()) return;
+	// Keeps focus, and the phone keyboard, where they are. Scrolling is up to
+	// touch-action, so swipes still scroll.
 	e.preventDefault();
-	grip.setPointerCapture(e.pointerId);
+	if (e.pointerType === "mouse") {
+		startDrag(e.pointerId, e.clientY, id, li, grip);
+		return;
+	}
+	const { pointerId, clientX: x0, clientY: y0 } = e;
+	let y = y0;
+	/** @param {PointerEvent} m */
+	const onMove = (m) => {
+		if (m.pointerId !== pointerId) return;
+		y = m.clientY;
+		if (Math.hypot(m.clientX - x0, m.clientY - y0) > HOLD_SLOP) stop();
+	};
+	/** @param {PointerEvent} m */
+	const onEnd = (m) => m.pointerId === pointerId && stop();
+	const timer = setTimeout(() => {
+		// The row stays under the finger; the drag takes over the order.
+		stop(false);
+		if (!li.isConnected || !canEditItems()) return;
+		if (startDrag(pointerId, y, id, li, grip)) navigator.vibrate?.(10);
+	}, HOLD_MS);
+	function stop(reorder = true) {
+		clearTimeout(timer);
+		grip.removeEventListener("pointermove", onMove);
+		grip.removeEventListener("pointerup", onEnd);
+		grip.removeEventListener("pointercancel", onEnd);
+		hold = null;
+		if (reorder) render();
+	}
+	grip.addEventListener("pointermove", onMove);
+	grip.addEventListener("pointerup", onEnd);
+	grip.addEventListener("pointercancel", onEnd);
+	hold = { pointerId, stop };
+}
+
+/**
+ * Returns whether the drag started.
+ * @param {number} pointerId @param {number} clientY @param {string} id @param {HTMLLIElement} li @param {HTMLElement} grip
+ */
+function startDrag(pointerId, clientY, id, li, grip) {
+	try {
+		grip.setPointerCapture(pointerId);
+	} catch {
+		return false; // the pointer already ended
+	}
 	const top = li.getBoundingClientRect().top;
-	drag = { id, li, grip, pointerId: e.pointerId, grab: e.clientY - top, y: e.clientY, shift: 0, frame: 0 };
+	drag = { id, li, grip, pointerId, grab: clientY - top, y: clientY, shift: 0, frame: 0 };
 	li.classList.add("item--dragging");
 	items.classList.add("items--dragging");
 	grip.addEventListener("pointermove", onDragMove);
@@ -311,6 +374,7 @@ function startDrag(e, id, li, grip) {
 	grip.addEventListener("lostpointercapture", cancelDrag);
 	addEventListener("keydown", onDragKey);
 	drag.frame = requestAnimationFrame(dragFrame);
+	return true;
 }
 
 /** @param {PointerEvent} e */
@@ -468,7 +532,10 @@ function applyRole() {
 		/** @type {HTMLButtonElement} */ (li.querySelector(".item__delete")).hidden = !editItems;
 		/** @type {HTMLElement} */ (li.querySelector(".item__grip")).hidden = !editItems;
 	}
-	if (!editItems) cancelDrag();
+	if (!editItems) {
+		hold?.stop(false);
+		cancelDrag();
+	}
 }
 
 /**
@@ -545,8 +612,8 @@ function render() {
 			fresh.delete(id);
 		}
 	}
-	// A drag owns the row order until it ends.
-	if (!drag) place(items, order);
+	// A drag, or a hold that may become one, owns the row order until it ends.
+	if (!drag && !hold) place(items, order);
 }
 
 /**
