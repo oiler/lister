@@ -48,8 +48,12 @@ function setSelecting(on) {
 	update();
 }
 
-/** How long a press on a phone starts selecting, in milliseconds. */
-const LONG_PRESS_MS = 500;
+/** How long a press on a phone starts selecting, in milliseconds. Shorter
+ * than the usual 500 ms, so it comes before the browser's own long press. */
+const LONG_PRESS_MS = 400;
+
+// The hover mark needs this script, so CSS shows it only once it has run.
+document.body.classList.add("can-select");
 
 $("select").addEventListener("click", () => setSelecting(true));
 $("select-done").addEventListener("click", () => setSelecting(false));
@@ -73,27 +77,35 @@ for (const li of items) {
 		if (timer) clearTimeout(timer);
 		timer = null;
 	};
+	const startSelecting = () => {
+		cancel();
+		pressed = true;
+		setSelecting(true);
+		box.checked = true;
+		update();
+		navigator.vibrate?.(10);
+	};
+	// A long press that ended with no click must not swallow the next tap.
+	const release = () => {
+		cancel();
+		if (pressed) setTimeout(() => (pressed = false), 0);
+	};
 	row.addEventListener("pointerdown", (e) => {
-		if (e.pointerType !== "touch" || selecting) return;
 		pressed = false;
+		if (e.pointerType !== "touch" || selecting) return;
 		startX = e.clientX;
 		startY = e.clientY;
-		timer = setTimeout(() => {
-			timer = null;
-			pressed = true;
-			setSelecting(true);
-			box.checked = true;
-			update();
-			navigator.vibrate?.(10);
-		}, LONG_PRESS_MS);
+		timer = setTimeout(startSelecting, LONG_PRESS_MS);
 	});
 	row.addEventListener("pointermove", (e) => {
 		if (timer && Math.hypot(e.clientX - startX, e.clientY - startY) > 10) cancel();
 	});
-	row.addEventListener("pointerup", cancel);
-	row.addEventListener("pointercancel", cancel);
+	row.addEventListener("pointerup", release);
+	row.addEventListener("pointercancel", release);
 	row.addEventListener("contextmenu", (e) => {
-		if (pressed || timer) e.preventDefault();
+		// If the browser's long press comes first, it starts selecting instead.
+		if (timer) startSelecting();
+		if (pressed) e.preventDefault();
 	});
 
 	// In select mode, a tap on the row selects it instead of opening the list.

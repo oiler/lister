@@ -557,19 +557,30 @@ html.christmas body::after {
 
 .selecting .index-list__select { display: block; }
 
-/* On a desktop, the mark shows in the left margin when the row is hovered. */
-@media (hover: hover) and (pointer: fine) {
-	.index-list__item:hover .index-list__select, .index-list__select:focus-visible {
+/* On a desktop wide enough for a left margin, the mark shows there when the
+   row is hovered. The row's hover area reaches into the margin, so the mark
+   stays while the pointer moves to it. The script adds can-select, so the
+   mark never shows without it. */
+@media (hover: hover) and (pointer: fine) and (min-width: 46rem) {
+	.can-select:not(.selecting) .index-list__item::before {
+		content: "";
+		position: absolute;
+		inset: 0 100% 0 -2.5rem;
+	}
+
+	.can-select .index-list__item:hover .index-list__select {
 		display: block;
 		position: absolute;
-		left: -2.25rem;
+		left: -2rem;
 	}
 
 	.selecting .index-list__item .index-list__select { position: static; }
 }
 
-/* A long press selects, so phones don't also open the link's menu. */
-.index-list__row { -webkit-touch-callout: none; user-select: none; }
+/* A long press selects, so phones don't also select text or open the link's menu. */
+@media (hover: none) {
+	.index-list__row { -webkit-touch-callout: none; user-select: none; }
+}
 .index-list__main { display: flex; flex-direction: column; gap: 0.125rem; flex: 1; min-width: 0; }
 .index-list__tags { display: flex; flex-wrap: wrap; gap: 0.25rem; }
 
