@@ -494,3 +494,77 @@ html.christmas body::after {
 .agents__row strong { overflow-wrap: anywhere; }
 .agents__row form { margin: 0; }
 .agents__dates { color: var(--muted); font-size: 0.8125rem; }
+
+/* Organizing the index */
+
+.visually-hidden {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip-path: inset(50%);
+	white-space: nowrap;
+}
+
+.views { display: flex; gap: 0.25rem; margin: 0 0 0.5rem; }
+
+.views__link {
+	padding: 0.375rem 0.75rem;
+	color: var(--muted);
+	font-size: 0.9375rem;
+	text-decoration: none;
+	border-radius: 999px;
+}
+
+.views__link:hover { background: var(--hover); }
+.views__link[aria-current="page"] { color: var(--ink); font-weight: 600; background: var(--hover); }
+
+.filters { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0 0 1rem; }
+.filters__search { flex: 1 1 10rem; }
+
+.filters input, .filters select {
+	width: 100%;
+	min-height: 2.5rem;
+	padding: 0.4rem 0.6rem;
+	font-size: 1rem;
+	color: var(--ink);
+	background: var(--raised);
+	border: 1px solid var(--field);
+	border-radius: 0.375rem;
+}
+
+.index-list__item { display: flex; align-items: center; gap: 0.75rem; }
+.index-list__item .index-list__row { flex: 1; min-width: 0; }
+.index-list__select { width: 1.375rem; height: 1.375rem; accent-color: var(--accent); }
+.index-list__main { display: flex; flex-direction: column; gap: 0.125rem; flex: 1; min-width: 0; }
+.index-list__tags { display: flex; flex-wrap: wrap; gap: 0.25rem; }
+
+.index-list__tag {
+	padding: 0 0.4rem;
+	color: var(--muted);
+	font-size: 0.75rem;
+	border: 1px solid var(--divider);
+	border-radius: 0.25rem;
+}
+
+.index-list__tag--mark { color: var(--accent); border-color: currentColor; }
+.index-list--pinned { margin-bottom: 1rem; }
+
+.select-bar {
+	position: fixed;
+	inset: auto 0 0;
+	z-index: 1;
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.25rem;
+	/* Lines the bar's contents up with the page column. */
+	padding: 0.5rem max(var(--gutter), calc((100% - 40rem) / 2 + var(--gutter))) calc(0.5rem + env(safe-area-inset-bottom));
+	background: var(--raised);
+	box-shadow: var(--shadow-2);
+}
+
+.select-bar__count { margin-right: auto; color: var(--muted); font-size: 0.875rem; }
+.selecting .page-foot { padding-bottom: 6rem; }
+.tag-list { display: grid; gap: 0.25rem; margin: 1rem 0 0; padding: 0; list-style: none; }
+.tag-list label { display: flex; align-items: center; gap: 0.5rem; min-height: 2.5rem; overflow-wrap: anywhere; }

@@ -52,3 +52,5 @@ form.addEventListener("submit", async (e) => {
 		busy = false;
 	}
 });
+
+export {};

@@ -315,3 +315,26 @@ func TestEditToolsRefuseBlankAndAreMarkedDestructive(t *testing.T) {
 		}
 	}
 }
+
+func TestListListsShowsTagsArchiveAndPin(t *testing.T) {
+	e := newEnv(t)
+	ana := lists.Actor{ID: 1, Email: "ana@example.com"}
+	home, _ := e.lists.Create(ctx, ana, "Home", nil)
+	old, _ := e.lists.Create(ctx, ana, "Old", nil)
+	e.lists.Bulk(ctx, ana, []string{home}, lists.BulkTag, "house")
+	e.lists.Bulk(ctx, ana, []string{home}, lists.BulkPin, "")
+	e.lists.Bulk(ctx, ana, []string{old}, lists.BulkArchive, "")
+	cs := e.session(t, e.token(t, 1))
+	var out listListsOut
+	call(t, cs, "list_lists", nil, &out)
+	got := map[string]listSummary{}
+	for _, l := range out.Lists {
+		got[l.Name] = l
+	}
+	if h := got["Home"]; len(h.Tags) != 1 || h.Tags[0] != "house" || !h.Pinned || h.Archived {
+		t.Fatalf("Home: %+v", h)
+	}
+	if o := got["Old"]; !o.Archived {
+		t.Fatalf("Old: %+v", o)
+	}
+}

@@ -13,6 +13,7 @@ import (
 	"net/url"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -563,5 +564,33 @@ func TestRightCodeGivesBrakeTokenBack(t *testing.T) {
 		if loc := resp.Header.Get("Location"); loc != "/" {
 			t.Fatalf("sign-in %d: redirect to %q, want /", i, loc)
 		}
+	}
+}
+
+func TestIndexViewsAndFilters(t *testing.T) {
+	ts, mail := newServer(t)
+	c := signInClient(t, ts.URL, mail, "ana@example.com")
+	for id, name := range map[string]string{listA: "Books", listB: "Packing"} {
+		body(t, send(t, c, "PUT", ts.URL+"/api/lists/"+id, "application/json", `{"name":"`+name+`","create":true}`))
+	}
+	body(t, send(t, c, "POST", ts.URL+"/api/lists/bulk", "application/json", `{"ids":["`+listB+`"],"action":"archive"}`))
+	body(t, send(t, c, "POST", ts.URL+"/api/lists/bulk", "application/json", `{"ids":["`+listA+`"],"action":"tag","tag":"home"}`))
+	for u, want := range map[string][]string{
+		"/":                 {"Books"},
+		"/?view=archived":   {"Packing"},
+		"/?view=all":        {"Books", "Packing"},
+		"/?tag=HOME":        {"Books"},
+		"/?view=all&q=pack": {"Packing"},
+	} {
+		page := body(t, send(t, c, "GET", ts.URL+u, "", ""))
+		for _, name := range []string{"Books", "Packing"} {
+			has := strings.Contains(page, ">"+name+"</span>")
+			if has != slices.Contains(want, name) {
+				t.Errorf("%s: %s shown = %v", u, name, has)
+			}
+		}
+	}
+	if page := body(t, send(t, c, "GET", ts.URL+"/?view=archived&q=zzz", "", "")); !strings.Contains(page, `href="/?view=archived">Clear filters`) {
+		t.Errorf("clear link doesn't keep the view")
 	}
 }

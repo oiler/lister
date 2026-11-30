@@ -364,6 +364,34 @@ const optCheckedLast = $("opt-checked-last");
 /** @type {HTMLInputElement} */
 const optCollab = $("opt-collab");
 /** @type {HTMLInputElement} */
+const optPin = $("opt-pin");
+
+// Pinning is the owner's own index, not a list option, so it goes through
+// the index's bulk route (D120).
+optPin.addEventListener("change", async () => {
+	const want = optPin.checked;
+	// A new list must reach the server before it can be pinned.
+	if (sync.seen === 0 && sync.written === 0) {
+		sync.setName(sync.name);
+		sync.flushAll();
+		await Promise.race([sync.whenIdle(), new Promise((ok) => setTimeout(ok, LEAVE_WAIT_MS))]);
+	}
+	const res = await fetch("/api/lists/bulk", {
+		method: "POST",
+		headers: { "Content-Type": "application/json" },
+		body: JSON.stringify({ ids: [listId], action: want ? "pin" : "unpin" }),
+	}).catch(() => null);
+	if (res?.ok) {
+		sync.pinned = want;
+		optionsNote.textContent = "Saved";
+		optionsNote.dataset.state = "";
+	} else {
+		optPin.checked = !want;
+		optionsNote.textContent = "Couldn't save that option. Try again.";
+		optionsNote.dataset.state = "error";
+	}
+});
+/** @type {HTMLInputElement} */
 const optChristmas = $("opt-christmas");
 const optionsNote = $("options-note");
 // Export after pending edits land, so they're in the file.
@@ -411,6 +439,7 @@ $("options").addEventListener("click", () => {
 	optCheckedLast.checked = sync.options.checkedLast;
 	optChristmas.checked = !!sync.options.christmas;
 	optCollab.checked = !!sync.options.collab;
+	optPin.checked = sync.pinned;
 	syncChristmasBox();
 	optionsNote.textContent = "";
 	optionsDialog.showModal();

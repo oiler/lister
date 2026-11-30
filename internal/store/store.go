@@ -148,6 +148,26 @@ var migrations = []string{
 	CREATE INDEX oauth_codes_created ON oauth_codes (created_at);`,
 	// Collab mode (v0.10.0): shared people add, edit, and remove items.
 	`ALTER TABLE lists ADD COLUMN collab INTEGER NOT NULL DEFAULT 0;`,
+	// Each person's own organization of lists (v0.11.0): archive, pin, and
+	// tags. tag_key is the tag in lowercase, in every script, for matching;
+	// tag keeps the person's spelling.
+	`CREATE TABLE list_marks (
+		user_id     INTEGER NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+		list_id     TEXT    NOT NULL REFERENCES lists (id) ON DELETE CASCADE,
+		archived_at INTEGER,
+		pinned      INTEGER NOT NULL DEFAULT 0,
+		PRIMARY KEY (user_id, list_id)
+	);
+	CREATE INDEX list_marks_list ON list_marks (list_id);
+	CREATE UNIQUE INDEX list_marks_one_pin ON list_marks (user_id) WHERE pinned = 1;
+	CREATE TABLE list_tags (
+		user_id INTEGER NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+		list_id TEXT    NOT NULL REFERENCES lists (id) ON DELETE CASCADE,
+		tag     TEXT    NOT NULL,
+		tag_key TEXT    NOT NULL,
+		PRIMARY KEY (user_id, list_id, tag_key)
+	);
+	CREATE INDEX list_tags_list ON list_tags (list_id);`,
 }
 
 // Open opens the database at path and brings its schema up to date.

@@ -10,6 +10,7 @@ import (
 	"log/slog"
 	"mime"
 	"net/http"
+	"net/url"
 	"strings"
 	"time"
 
@@ -25,7 +26,10 @@ func init() {
 	mime.AddExtensionType(".webmanifest", "application/manifest+json")
 }
 
-var pages = template.Must(template.ParseFS(files, "templates/*.html"))
+var pages = template.Must(template.New("").Funcs(template.FuncMap{
+	// lines joins tags for a data attribute; tags can't hold newlines.
+	"lines": func(xs []string) string { return strings.Join(xs, "\n") },
+}).ParseFS(files, "templates/*.html"))
 
 const (
 	sessionCookie     = "lister_session"
@@ -147,8 +151,11 @@ func (s *Server) headers(next http.Handler) http.Handler {
 			h.Set("Strict-Transport-Security", "max-age=63072000; includeSubDomains")
 		}
 		limit := int64(maxBodyBytes)
-		if r.URL.Path == "/mcp" || r.URL.Path == "/api/lists/import" {
+		switch r.URL.Path {
+		case "/mcp", "/api/lists/import":
 			limit = maxAgentBodyBytes
+		case "/api/lists/bulk":
+			limit = maxBulkBodyBytes
 		}
 		r.Body = http.MaxBytesReader(w, r.Body, limit)
 		next.ServeHTTP(w, r)
@@ -174,12 +181,8 @@ func (s *Server) home(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/signin", http.StatusSeeOther)
 		return
 	}
-	sums, err := s.Lists.Index(r.Context(), actor(user))
-	if err != nil {
-		s.fail(w, err)
-		return
-	}
-	shared, err := s.Lists.Shared(r.Context(), actor(user))
+	q := indexQuery(r)
+	v, err := s.Lists.View(r.Context(), actor(user), q)
 	if err != nil {
 		s.fail(w, err)
 		return
@@ -189,7 +192,64 @@ func (s *Server) home(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, err)
 		return
 	}
-	s.render(w, http.StatusOK, "home.html", map[string]any{"Email": user.Email, "Lists": sums, "Shared": shared, "InvitesOff": off})
+	filtered := q.Q != "" || q.Tag != ""
+	clear := "/"
+	if q.View != "" {
+		clear += "?view=" + url.QueryEscape(q.View)
+	}
+	s.render(w, http.StatusOK, "home.html", map[string]any{
+		"Email": user.Email, "Pinned": v.Pinned, "Lists": v.Own, "Shared": v.Shared, "Tags": v.Tags, "Tag": v.Tag, "ArchivedCount": v.Archived,
+		"Q": q, "Filtered": filtered, "ClearHref": clear, "Views": views(q), "InvitesOff": off,
+		"Empty": v.Pinned == nil && len(v.Own) == 0 && len(v.Shared) == 0,
+	})
+}
+
+// indexQuery reads the index's filters from the URL. Unknown sorts and
+// views fall back to the defaults.
+func indexQuery(r *http.Request) lists.IndexQuery {
+	p := r.URL.Query()
+	q := lists.IndexQuery{Q: strings.TrimSpace(p.Get("q")), Tag: strings.TrimSpace(p.Get("tag"))}
+	switch p.Get("sort") {
+	case lists.SortName, lists.SortCreated:
+		q.Sort = p.Get("sort")
+	}
+	switch p.Get("view") {
+	case lists.ViewArchived, lists.ViewAll:
+		q.View = p.Get("view")
+	}
+	return q
+}
+
+// viewLink is one entry in the index's view switcher.
+type viewLink struct {
+	Label, Href string
+	Current     bool
+}
+
+// views returns the view switcher's links, keeping the other filters.
+func views(q lists.IndexQuery) []viewLink {
+	var out []viewLink
+	for _, v := range []struct{ label, view string }{{"Lists", lists.ViewMain}, {"Archived", lists.ViewArchived}, {"All", lists.ViewAll}} {
+		p := url.Values{}
+		if v.view != "" {
+			p.Set("view", v.view)
+		}
+		if q.Q != "" {
+			p.Set("q", q.Q)
+		}
+		if q.Tag != "" {
+			p.Set("tag", q.Tag)
+		}
+		if q.Sort != "" {
+			p.Set("sort", q.Sort)
+		}
+		href := "/"
+		if len(p) > 0 {
+			href += "?" + p.Encode()
+		}
+		out = append(out, viewLink{v.label, href, q.View == v.view})
+	}
+	return out
 }
 
 // newList sends the browser to a fresh list ID. Nothing is saved until the

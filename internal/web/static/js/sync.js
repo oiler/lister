@@ -6,7 +6,7 @@
 /**
  * @typedef {{id: string, text: string, checked: boolean, position: number}} Item
  * @typedef {{hideSharedChecks: boolean, hideOwnerChecks: boolean, checkedLast: boolean, christmas?: boolean, collab?: boolean}} ListOptions
- * @typedef {{id: string, name: string, version: number, items: Item[], role?: "owner" | "shared", owner?: string, options?: ListOptions, createdAt?: number, editedAt?: number}} ListData
+ * @typedef {{id: string, name: string, version: number, items: Item[], role?: "owner" | "shared", owner?: string, options?: ListOptions, createdAt?: number, editedAt?: number, pinned?: boolean}} ListData
  * @typedef {{method: "PUT" | "DELETE", path: string, key: string, body?: Record<string, unknown>, sent?: boolean}} Op
  * @typedef {{ok: boolean, status: number, data?: any}} Result
  * @typedef {"saved" | "saving" | "offline" | "error" | "signedout"} Status
@@ -39,6 +39,8 @@ export class ListSync {
 		this.textDelay = o.textDelay ?? 400;
 
 		this.name = "";
+		/** Whether the caller pinned this list to the top of their index (D120). */
+		this.pinned = false;
 		/** The caller's role. A new list is the caller's own. @type {"owner" | "shared"} */
 		this.role = "owner";
 		/** The owner's email address, for a shared person. */
@@ -236,6 +238,7 @@ export class ListSync {
 		this.owner = data.owner ?? "";
 		this.createdAt = data.createdAt ?? 0;
 		this.editedAt = data.editedAt ?? 0;
+		this.pinned = !!data.pinned;
 		if (!this.pending(LIST_KEY)) this.name = data.name;
 
 		/** @type {Map<string, Item>} */

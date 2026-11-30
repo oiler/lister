@@ -17,13 +17,16 @@ import (
 // they're marked destructive for clients that ask before such calls.
 
 type listSummary struct {
-	ID        string `json:"id"`
-	Name      string `json:"name" jsonschema:"the list's title; empty for an untitled list"`
-	Role      string `json:"role" jsonschema:"owner, or shared when someone else owns it"`
-	Owner     string `json:"owner,omitempty" jsonschema:"the owner's email address, for a list shared with the person"`
-	ItemsLeft int    `json:"itemsLeft" jsonschema:"items not checked off"`
-	Total     int    `json:"total"`
-	URL       string `json:"url"`
+	ID        string   `json:"id"`
+	Name      string   `json:"name" jsonschema:"the list's title; empty for an untitled list"`
+	Role      string   `json:"role" jsonschema:"owner, or shared when someone else owns it"`
+	Owner     string   `json:"owner,omitempty" jsonschema:"the owner's email address, for a list shared with the person"`
+	ItemsLeft int      `json:"itemsLeft" jsonschema:"items not checked off"`
+	Total     int      `json:"total"`
+	URL       string   `json:"url"`
+	Tags      []string `json:"tags" jsonschema:"the person's own tags on the list"`
+	Archived  bool     `json:"archived" jsonschema:"the person archived it: it's off their main index but still there"`
+	Pinned    bool     `json:"pinned" jsonschema:"the person's one pinned list, shown first on their index"`
 }
 
 type listListsOut struct {
@@ -115,7 +118,7 @@ func (s *Server) addTools(srv *mcp.Server) {
 	mcp.AddTool(srv, &mcp.Tool{
 		Name:        "list_lists",
 		Title:       "List my lists",
-		Description: "Lists the person's own lists and the lists other people shared with them, with each list's ID and how many items are left.",
+		Description: "Lists the person's own lists and the lists other people shared with them, with each list's ID, how many items are left, and the person's own tags, archive, and pin on it. Archived lists are included and marked.",
 		Annotations: readOnly,
 	}, s.listLists)
 	mcp.AddTool(srv, &mcp.Tool{
@@ -179,10 +182,12 @@ func (s *Server) listLists(ctx context.Context, req *mcp.CallToolRequest, _ stru
 	}
 	out := listListsOut{Lists: []listSummary{}}
 	for _, l := range own {
-		out.Lists = append(out.Lists, listSummary{ID: l.ID, Name: l.Name, Role: lists.RoleOwner, ItemsLeft: l.Unchecked, Total: l.Total, URL: s.listURL(l.ID)})
+		out.Lists = append(out.Lists, listSummary{ID: l.ID, Name: l.Name, Role: lists.RoleOwner, ItemsLeft: l.Unchecked, Total: l.Total, URL: s.listURL(l.ID),
+			Tags: l.Tags, Archived: l.Archived, Pinned: l.Pinned})
 	}
 	for _, l := range shared {
-		out.Lists = append(out.Lists, listSummary{ID: l.ID, Name: l.Name, Role: lists.RoleShared, Owner: l.Owner, ItemsLeft: l.Unchecked, Total: l.Total, URL: s.listURL(l.ID)})
+		out.Lists = append(out.Lists, listSummary{ID: l.ID, Name: l.Name, Role: lists.RoleShared, Owner: l.Owner, ItemsLeft: l.Unchecked, Total: l.Total, URL: s.listURL(l.ID),
+			Tags: l.Tags, Archived: l.Archived, Pinned: l.Pinned})
 	}
 	return nil, out, nil
 }

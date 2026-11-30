@@ -64,7 +64,12 @@ type Summary struct {
 	Unchecked int    `json:"unchecked"`
 	Total     int    `json:"total"`
 	UpdatedAt int64  `json:"updatedAt"`
+	CreatedAt int64  `json:"createdAt"`
 	Owner     string `json:"owner,omitempty"` // set for lists shared with the caller
+	// The caller's own organization of the list (D117, D118, D120).
+	Tags     []string `json:"tags"`
+	Archived bool     `json:"archived"`
+	Pinned   bool     `json:"pinned"`
 }
 
 type Item struct {
@@ -97,6 +102,8 @@ type List struct {
 	// Unix seconds. EditedAt moves with the title and items, not with checks.
 	CreatedAt int64 `json:"createdAt"`
 	EditedAt  int64 `json:"editedAt"`
+	// Pinned is the caller's own pin (D120).
+	Pinned bool `json:"pinned"`
 }
 
 // ItemPatch holds the fields a PutItem call sets. Nil fields stay as they
@@ -221,8 +228,8 @@ func (s *Service) Index(ctx context.Context, a Actor) ([]Summary, error) {
 		a.ID, s.now()-int64(emptyListAge.Seconds())); err != nil {
 		return nil, err
 	}
-	return s.summaries(ctx,
-		`SELECT l.id, l.name, l.updated_at, count(i.id), coalesce(sum(i.id IS NOT NULL AND NOT `+ownerSeesChecked+`), 0), ''
+	return s.summaries(ctx, a,
+		`SELECT l.id, l.name, l.updated_at, l.created_at, count(i.id), coalesce(sum(i.id IS NOT NULL AND NOT `+ownerSeesChecked+`), 0), ''
 		 FROM lists l LEFT JOIN items i ON i.list_id = l.id
 		 WHERE l.owner_id = ?
 		 GROUP BY l.id ORDER BY l.updated_at DESC, l.id`, a.ID)
@@ -230,8 +237,8 @@ func (s *Service) Index(ctx context.Context, a Actor) ([]Summary, error) {
 
 // Shared returns lists other people shared with the caller.
 func (s *Service) Shared(ctx context.Context, a Actor) ([]Summary, error) {
-	return s.summaries(ctx,
-		`SELECT l.id, l.name, l.updated_at, count(i.id), coalesce(sum(i.id IS NOT NULL AND NOT `+sharedSeesChecked+`), 0), u.email
+	return s.summaries(ctx, a,
+		`SELECT l.id, l.name, l.updated_at, l.created_at, count(i.id), coalesce(sum(i.id IS NOT NULL AND NOT `+sharedSeesChecked+`), 0), u.email
 		 FROM shares sh
 		 JOIN lists l ON l.id = sh.list_id
 		 JOIN users u ON u.id = l.owner_id
@@ -240,21 +247,26 @@ func (s *Service) Shared(ctx context.Context, a Actor) ([]Summary, error) {
 		 GROUP BY l.id ORDER BY l.updated_at DESC, l.id`, a.Email, a.ID)
 }
 
-func (s *Service) summaries(ctx context.Context, query string, args ...any) ([]Summary, error) {
+// summaries runs an index query and adds the caller's tags, archive, and pin.
+func (s *Service) summaries(ctx context.Context, a Actor, query string, args ...any) ([]Summary, error) {
 	rows, err := s.DB.QueryContext(ctx, query, args...)
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
 	out := []Summary{}
 	for rows.Next() {
-		var x Summary
-		if err := rows.Scan(&x.ID, &x.Name, &x.UpdatedAt, &x.Total, &x.Unchecked, &x.Owner); err != nil {
+		x := Summary{Tags: []string{}}
+		if err := rows.Scan(&x.ID, &x.Name, &x.UpdatedAt, &x.CreatedAt, &x.Total, &x.Unchecked, &x.Owner); err != nil {
+			rows.Close()
 			return nil, err
 		}
 		out = append(out, x)
 	}
-	return out, rows.Err()
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return out, s.annotate(ctx, a, out)
 }
 
 // Get returns a list the caller can see, with its items in order.
@@ -295,7 +307,15 @@ func (s *Service) Get(ctx context.Context, a Actor, listID string) (List, error)
 		}
 		l.Items = append(l.Items, it)
 	}
-	return l, rows.Err()
+	if err := rows.Err(); err != nil {
+		return List{}, err
+	}
+	err = s.DB.QueryRowContext(ctx,
+		`SELECT pinned FROM list_marks WHERE user_id = ? AND list_id = ?`, a.ID, listID).Scan(&l.Pinned)
+	if errors.Is(err, sql.ErrNoRows) {
+		err = nil
+	}
+	return l, err
 }
 
 // PutList renames a list the caller owns. With create, it also makes the
@@ -646,8 +666,10 @@ func (s *Service) RemoveShare(ctx context.Context, a Actor, listID, email string
 		if err := s.ownerOnly(ctx, tx, a, listID); err != nil {
 			return err
 		}
-		_, err := tx.ExecContext(ctx, `DELETE FROM shares WHERE list_id = ? AND email = ?`, listID, email)
-		return err
+		if _, err := tx.ExecContext(ctx, `DELETE FROM shares WHERE list_id = ? AND email = ?`, listID, email); err != nil {
+			return err
+		}
+		return forgetMarks(ctx, tx, listID, email)
 	})
 }
 
@@ -692,7 +714,10 @@ func (s *Service) Leave(ctx context.Context, a Actor, listID string) error {
 			return ErrForbidden
 		}
 		_, err = tx.ExecContext(ctx, `DELETE FROM shares WHERE list_id = ? AND email = ?`, listID, a.Email)
-		return err
+		if err != nil {
+			return err
+		}
+		return forgetMarks(ctx, tx, listID, a.Email)
 	})
 }
 

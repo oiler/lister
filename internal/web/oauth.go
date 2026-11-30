@@ -28,6 +28,9 @@ const (
 	// maxAgentBodyBytes fits a list at its limits: 1,000 items of 1,000
 	// characters, at up to 4 bytes each, with room for JSON.
 	maxAgentBodyBytes = lists.MaxItems*lists.MaxTextRunes*4 + 64<<10
+	// maxBulkBodyBytes fits a bulk action on every list a person can own:
+	// about 40 bytes for each ID in the JSON, with room for a tag.
+	maxBulkBodyBytes = lists.MaxListsOwned*40 + 4<<10
 )
 
 func (s *Server) agentServer() *agent.Server {

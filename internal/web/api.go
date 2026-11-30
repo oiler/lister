@@ -19,6 +19,7 @@ import (
 func (s *Server) apiRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/lists", s.api(s.apiIndex))
 	mux.HandleFunc("POST /api/lists/import", s.api(s.apiImport))
+	mux.HandleFunc("POST /api/lists/bulk", s.api(s.apiBulk))
 	mux.HandleFunc("GET /api/lists/{list}", s.api(s.apiGetList))
 	mux.HandleFunc("PUT /api/lists/{list}", s.api(s.apiPutList))
 	mux.HandleFunc("DELETE /api/lists/{list}", s.api(s.apiDeleteList))
@@ -149,12 +150,32 @@ func (s *Server) apiImport(w http.ResponseWriter, r *http.Request, u auth.User) 
 	return nil
 }
 
+// apiBulk applies one action to several lists: archive, unarchive, pin,
+// unpin, tag, untag, or delete. It counts as one write.
+func (s *Server) apiBulk(w http.ResponseWriter, r *http.Request, u auth.User) error {
+	var in struct {
+		IDs    []string `json:"ids"`
+		Action string   `json:"action"`
+		Tag    string   `json:"tag"`
+	}
+	if err := readJSON(r, &in); err != nil {
+		return err
+	}
+	res, err := s.Lists.Bulk(r.Context(), actor(u), in.IDs, in.Action, in.Tag)
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusOK, res)
+	return nil
+}
+
 func (s *Server) apiGetList(w http.ResponseWriter, r *http.Request, u auth.User) error {
 	l, err := s.Lists.Get(r.Context(), actor(u), r.PathValue("list"))
 	if err != nil {
 		return err
 	}
-	etag := fmt.Sprintf(`"v%d"`, l.Version)
+	// The pin is the caller's own and doesn't change the version (D120).
+	etag := fmt.Sprintf(`"v%d-p%t"`, l.Version, l.Pinned)
 	w.Header().Set("ETag", etag)
 	if r.Header.Get("If-None-Match") == etag {
 		w.WriteHeader(http.StatusNotModified)

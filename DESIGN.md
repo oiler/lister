@@ -109,6 +109,13 @@ None in M2.
 - **Leave:** for a shared person, a quiet button at the end of the list page's top bar, where the owner's **Share** and **Options** sit. It opens a confirm dialog.
 - **Copy link:** a quiet button at the bottom left of the share dialog, across from **Done**. Its result shows in the dialog's note.
 - **Dates:** a muted 0.8125rem line below the items: "Created Nov 27 · Edited today at 3:40 PM".
+- **Index views:** below the heading, a row of rounded links: **Lists**, **Archived**, and **All**. The current one is bold on the hover color.
+- **Filter bar:** a search field, a tag menu, and a sort menu in one row that wraps on a phone. Menus apply on change.
+- **Row labels:** tags show under the title as small muted outlined labels. "Pinned" and "Archived" use the same shape in the accent color.
+- **Select mode:** a quiet **Select** button left of **Import**.
+    - Each row gains a checkbox, and a tap selects instead of opening.
+    - A bar sticks to the bottom with the count, then quiet **Archive**, **Tag**, **Pin**, and **Delete**, and a primary **Done**.
+    - **Tag** opens a dialog of the person's tags with checkboxes, mixed when only some selected lists have the tag, and a field to add a new one.
 - **Import:** a quiet button left of **New list** on the index. It opens a dialog with a text box for a Markdown checklist, a note for errors, and **Cancel** and **Import**.
 - **Agents:** a page listing each connected agent by the name it gave itself, with when it connected and was last used, and a quiet **Disconnect** button on each row.
 - **Consent:** a narrow page that names the app in bold, the person's address, what the app can do, and the host it returns to, with **Cancel** and a primary **Allow** at the right.

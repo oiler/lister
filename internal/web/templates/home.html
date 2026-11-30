@@ -1,3 +1,14 @@
+{{define "row"}}<li class="index-list__item" data-id="{{.ID}}" data-role="{{if .Owner}}shared{{else}}owner{{end}}" data-tags="{{lines .Tags}}"{{if .Pinned}} data-pinned{{end}}{{if .Archived}} data-archived{{end}}>
+	<input class="index-list__select" type="checkbox" aria-label="Select {{if .Name}}{{.Name}}{{else}}Untitled{{end}}" hidden>
+	<a class="index-list__row" href="/lists/{{.ID}}">
+		<span class="index-list__main">
+			<span class="index-list__title{{if not .Name}} index-list__title--untitled{{end}}">{{if .Name}}{{.Name}}{{else}}Untitled{{end}}</span>
+			{{if or .Tags .Archived .Pinned}}<span class="index-list__tags">{{if .Pinned}}<span class="index-list__tag index-list__tag--mark">Pinned</span>{{end}}{{if .Archived}}<span class="index-list__tag index-list__tag--mark">Archived</span>{{end}}{{range .Tags}}<span class="index-list__tag">{{.}}</span>{{end}}</span>{{end}}
+		</span>
+		{{if .Owner}}<span class="index-list__owner">{{.Owner}}</span>{{end}}
+		<span class="index-list__count">{{.Unchecked}} left</span>
+	</a>
+</li>{{end}}
 {{template "head" "Lists"}}
 <header class="app-bar">
 	<span class="app-bar__brand">lister</span>
@@ -7,38 +18,56 @@
 	<div class="index-head">
 		<h1>Lists</h1>
 		<span class="index-head__actions">
+			<button class="button button--quiet" id="select" type="button">Select</button>
 			<button class="button button--quiet" id="import" type="button">Import</button>
 			<a class="button button--primary" href="/lists/new">New list</a>
 		</span>
 	</div>
-	{{if .Lists}}
-	<ul class="index-list">
-		{{range .Lists}}
-		<li><a class="index-list__row" href="/lists/{{.ID}}">
-			<span class="index-list__title{{if not .Name}} index-list__title--untitled{{end}}">{{if .Name}}{{.Name}}{{else}}Untitled{{end}}</span>
-			<span class="index-list__count">{{.Unchecked}} left</span>
-		</a></li>
-		{{end}}
-	</ul>
-	{{else}}
-	<p class="index-empty">No lists yet. Select <strong>New list</strong> to start one.</p>
-	{{end}}
 
-	{{if .Shared}}
-	<section class="index-shared" aria-labelledby="shared-heading">
-		<h2 class="index-shared__heading" id="shared-heading">Shared with you</h2>
-		<ul class="index-list">
-			{{range .Shared}}
-			<li><a class="index-list__row" href="/lists/{{.ID}}">
-				<span class="index-list__title{{if not .Name}} index-list__title--untitled{{end}}">{{if .Name}}{{.Name}}{{else}}Untitled{{end}}</span>
-				<span class="index-list__owner">{{.Owner}}</span>
-				<span class="index-list__count">{{.Unchecked}} left</span>
-			</a></li>
-			{{end}}
-		</ul>
-	</section>
+	<nav class="views" aria-label="Views">
+		{{range .Views}}<a class="views__link" href="{{.Href}}"{{if .Current}} aria-current="page"{{end}}>{{.Label}}</a>{{end}}
+	</nav>
+
+	<form class="filters" method="get" action="/" role="search">
+		{{if .Q.View}}<input type="hidden" name="view" value="{{.Q.View}}">{{end}}
+		<label class="filters__search"><span class="visually-hidden">Search titles</span><input type="search" name="q" value="{{.Q.Q}}" placeholder="Search"></label>
+		<label><span class="visually-hidden">Tag</span><select name="tag" data-autosubmit>
+			<option value="">All tags</option>
+			{{$tag := .Tag}}{{range .Tags}}<option value="{{.}}"{{if eq . $tag}} selected{{end}}>{{.}}</option>{{end}}
+		</select></label>
+		<label><span class="visually-hidden">Sort</span><select name="sort" data-autosubmit>
+			<option value=""{{if eq .Q.Sort ""}} selected{{end}}>Last change</option>
+			<option value="name"{{if eq .Q.Sort "name"}} selected{{end}}>Name</option>
+			<option value="created"{{if eq .Q.Sort "created"}} selected{{end}}>Date created</option>
+		</select></label>
+		<button class="button button--quiet filters__go" id="filters-go" type="submit">Apply</button>
+	</form>
+
+	{{if .Empty}}
+		{{if .Filtered}}<p class="index-empty">No lists match. <a href="{{.ClearHref}}">Clear filters</a></p>
+		{{else if eq .Q.View "archived"}}<p class="index-empty">No archived lists.</p>
+		{{else if .ArchivedCount}}<p class="index-empty">No lists here. Your {{if eq .ArchivedCount 1}}archived list is{{else}}{{.ArchivedCount}} archived lists are{{end}} under <a href="/?view=archived">Archived</a>.</p>
+		{{else}}<p class="index-empty">No lists yet. Select <strong>New list</strong> to start one.</p>{{end}}
+	{{else}}
+		{{if .Pinned}}<ul class="index-list index-list--pinned">{{template "row" .Pinned}}</ul>{{end}}
+		{{if .Lists}}<ul class="index-list">{{range .Lists}}{{template "row" .}}{{end}}</ul>{{end}}
+		{{if .Shared}}
+		<section class="index-shared" aria-labelledby="shared-heading">
+			<h2 class="index-shared__heading" id="shared-heading">Shared with you</h2>
+			<ul class="index-list">{{range .Shared}}{{template "row" .}}{{end}}</ul>
+		</section>
+		{{end}}
 	{{end}}
 </main>
+
+<div class="select-bar" id="select-bar" hidden>
+	<span class="select-bar__count" id="select-count" role="status">0 selected</span>
+	<button class="button button--quiet" id="act-archive" type="button" disabled>Archive</button>
+	<button class="button button--quiet" id="act-tag" type="button" disabled>Tag</button>
+	<button class="button button--quiet" id="act-pin" type="button" disabled>Pin</button>
+	<button class="button button--quiet" id="act-delete" type="button" disabled>Delete</button>
+	<button class="button button--primary" id="select-done" type="button">Done</button>
+</div>
 
 <footer class="page-foot">
 	<p>Signed in as {{.Email}}.</p>
@@ -78,5 +107,31 @@
 	</form>
 </dialog>
 
+<dialog class="confirm share" id="tag-dialog" aria-labelledby="tag-heading">
+	<h2 id="tag-heading">Tags</h2>
+	<p>Check a tag to add it to the selected lists, or uncheck it to remove it.</p>
+	<ul class="tag-list" id="tag-list" data-tags="{{lines .Tags}}"></ul>
+	<form class="share__add" id="tag-form">
+		<label for="tag-new">New tag</label>
+		<input id="tag-new" type="text" maxlength="30" required autocomplete="off">
+		<button class="button button--primary" type="submit">Add</button>
+	</form>
+	<p class="share__note" id="tag-note" data-state="error" role="status"></p>
+	<form method="dialog" class="confirm__actions">
+		<button class="button button--quiet" value="close">Done</button>
+	</form>
+</dialog>
+
+<dialog class="confirm" id="delete-dialog" aria-labelledby="delete-heading">
+	<h2 id="delete-heading">Delete lists?</h2>
+	<p id="delete-text"></p>
+	<p class="share__note" id="delete-note" data-state="error" role="status"></p>
+	<form method="dialog" class="confirm__actions">
+		<button class="button button--quiet" value="cancel">Cancel</button>
+		<button class="button button--danger" id="delete-confirm" value="delete">Delete</button>
+	</form>
+</dialog>
+
 <script type="module" src="/static/js/import.js"></script>
+<script type="module" src="/static/js/index.js"></script>
 {{template "end"}}

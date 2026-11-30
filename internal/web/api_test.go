@@ -2,6 +2,7 @@ package web
 
 import (
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -573,5 +574,51 @@ func TestOptionsWithoutCollabKeepIt(t *testing.T) {
 	}
 	if got := body(t, send(t, ana, "GET", base, "", "")); !strings.Contains(got, `"collab":true`) || !strings.Contains(got, `"checkedLast":true`) {
 		t.Fatalf("options: %s", got)
+	}
+}
+
+func TestBulkAPI(t *testing.T) {
+	ts, mail := newServer(t)
+	ana := signInClient(t, ts.URL, mail, "ana@example.com")
+	body(t, send(t, ana, "PUT", ts.URL+"/api/lists/"+listA, "application/json", `{"name":"A","create":true}`))
+	body(t, send(t, ana, "PUT", ts.URL+"/api/lists/"+listB, "application/json", `{"name":"B","create":true}`))
+	resp := send(t, ana, "POST", ts.URL+"/api/lists/bulk", "application/json", `{"ids":["`+listA+`","`+listB+`"],"action":"delete"}`)
+	if got := body(t, resp); resp.StatusCode != 200 || got != "{\"deleted\":2,\"left\":0}\n" {
+		t.Fatalf("bulk delete: %d %q", resp.StatusCode, got)
+	}
+	resp = send(t, ana, "POST", ts.URL+"/api/lists/bulk", "application/json", `{"ids":["`+listA+`"],"action":"archive"}`)
+	if body(t, resp); resp.StatusCode != 404 {
+		t.Fatalf("bulk on a missing list: %d", resp.StatusCode)
+	}
+}
+
+func TestBulkTakesFiveHundredIDs(t *testing.T) {
+	ts, mail := newServer(t)
+	c := signInClient(t, ts.URL, mail, "ana@example.com")
+	ids := make([]string, 500)
+	for i := range ids {
+		ids[i] = fmt.Sprintf(`"00000000-0000-4000-8000-%012d"`, i)
+	}
+	resp := send(t, c, "POST", ts.URL+"/api/lists/bulk", "application/json", `{"ids":[`+strings.Join(ids, ",")+`],"action":"archive"}`)
+	body(t, resp)
+	// None of these lists exist, so the answer is 404, not 413.
+	if resp.StatusCode != 404 {
+		t.Fatalf("got %d, want 404", resp.StatusCode)
+	}
+}
+
+// Pinning doesn't change the list's version, so the ETag carries the pin.
+func TestETagChangesWithPin(t *testing.T) {
+	ts, mail := newServer(t)
+	c := signInClient(t, ts.URL, mail, "ana@example.com")
+	base := ts.URL + "/api/lists/" + listA
+	body(t, send(t, c, "PUT", base, "application/json", `{"name":"A","create":true}`))
+	resp := send(t, c, "GET", base, "", "")
+	body(t, resp)
+	etag := resp.Header.Get("ETag")
+	body(t, send(t, c, "POST", ts.URL+"/api/lists/bulk", "application/json", `{"ids":["`+listA+`"],"action":"pin"}`))
+	resp = send(t, c, "GET", base, "", "", "If-None-Match", etag)
+	if got := body(t, resp); resp.StatusCode != 200 || !strings.Contains(got, `"pinned":true`) {
+		t.Fatalf("after pinning: %d %s", resp.StatusCode, got)
 	}
 }
