@@ -622,3 +622,28 @@ func TestETagChangesWithPin(t *testing.T) {
 		t.Fatalf("after pinning: %d %s", resp.StatusCode, got)
 	}
 }
+
+func TestAPIMovesItems(t *testing.T) {
+	ts, mail := newServer(t)
+	c := signInClient(t, ts.URL, mail, "ana@example.com")
+	base := ts.URL + "/api/lists/" + listA
+	const itemB = "00000000-0000-4000-8000-000000000011"
+	body(t, send(t, c, "PUT", base, "application/json", `{"name":"","create":true}`))
+	body(t, send(t, c, "PUT", base+"/items/"+itemA, "application/json", `{"text":"a","create":true}`))
+	body(t, send(t, c, "PUT", base+"/items/"+itemB, "application/json", `{"text":"b","create":true}`))
+	resp := send(t, c, "PUT", base+"/items/"+itemB, "application/json", `{"before":"`+itemA+`"}`)
+	if got := body(t, resp); resp.StatusCode != 200 {
+		t.Fatalf("move: %d %s", resp.StatusCode, got)
+	}
+	resp = send(t, c, "PUT", base+"/items/"+itemA, "application/json", `{"before":"x"}`)
+	if body(t, resp); resp.StatusCode != 400 {
+		t.Fatalf("bad anchor: got %d, want 400", resp.StatusCode)
+	}
+	var l struct{ Items []struct{ Text string } }
+	if err := json.Unmarshal([]byte(body(t, send(t, c, "GET", base, "", ""))), &l); err != nil {
+		t.Fatal(err)
+	}
+	if len(l.Items) != 2 || l.Items[0].Text != "b" || l.Items[1].Text != "a" {
+		t.Fatalf("got %+v", l.Items)
+	}
+}

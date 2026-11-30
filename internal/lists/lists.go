@@ -6,7 +6,9 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"math"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 	"unicode"
@@ -118,6 +120,12 @@ type ItemPatch struct {
 	// empty. Only the owner's page sends it, so a shared person can't take
 	// over the ID of a list its owner deleted.
 	Restore bool `json:"restore"`
+	// Before places the item just before the item with this ID, or at the
+	// end of the list when it's "". It moves an existing item, or places a
+	// new one. An anchor that no longer exists puts a new item at the end
+	// and leaves an existing one where it is, so a move that loses a race
+	// with a delete doesn't fail the edits sent with it.
+	Before *string `json:"before"`
 }
 
 type Service struct {
@@ -378,13 +386,14 @@ func (s *Service) DeleteList(ctx context.Context, a Actor, listID string) error 
 }
 
 // PutItem changes the fields set in p. With p.Create, it also makes the item
-// at the end of the list if it doesn't exist. A shared person can only check
+// if it doesn't exist, before p.Before or at the end of the list. A shared person can only check
 // and uncheck existing items, unless the list is in collab mode (itemEditor).
 // It returns the list's new version.
 func (s *Service) PutItem(ctx context.Context, a Actor, listID, itemID string, p ItemPatch) (int64, error) {
 	if !idPattern.MatchString(listID) || !idPattern.MatchString(itemID) ||
-		(p.Text == nil && p.Checked == nil) ||
-		(p.Text != nil && !validText(*p.Text, MaxTextRunes)) {
+		(p.Text == nil && p.Checked == nil && p.Before == nil) ||
+		(p.Text != nil && !validText(*p.Text, MaxTextRunes)) ||
+		(p.Before != nil && *p.Before != "" && !idPattern.MatchString(*p.Before)) {
 		return 0, ErrInvalid
 	}
 	var version int64
@@ -398,7 +407,7 @@ func (s *Service) PutItem(ctx context.Context, a Actor, listID, itemID string, p
 		if err != nil {
 			return err
 		}
-		if role != RoleOwner && (p.Text != nil || p.Create) {
+		if role != RoleOwner && (p.Text != nil || p.Create || p.Before != nil) {
 			if _, err := s.itemEditor(ctx, tx, a, listID); err != nil {
 				return err
 			}
@@ -411,9 +420,8 @@ func (s *Service) PutItem(ctx context.Context, a Actor, listID, itemID string, p
 			return ErrNotFound
 		case errors.Is(err, sql.ErrNoRows):
 			var n int
-			var last float64
 			if err := tx.QueryRowContext(ctx,
-				`SELECT count(*), coalesce(max(position), 0) FROM items WHERE list_id = ?`, listID).Scan(&n, &last); err != nil {
+				`SELECT count(*) FROM items WHERE list_id = ?`, listID).Scan(&n); err != nil {
 				return err
 			}
 			if n >= MaxItems {
@@ -430,10 +438,23 @@ func (s *Service) PutItem(ctx context.Context, a Actor, listID, itemID string, p
 			if total >= MaxItemsPerUser {
 				return ErrLimit
 			}
+			before := ""
+			if p.Before != nil {
+				before = *p.Before
+			}
+			pos, ok, err := s.placeBefore(ctx, tx, listID, itemID, before)
+			if err != nil {
+				return err
+			}
+			if !ok {
+				if pos, _, err = s.placeBefore(ctx, tx, listID, itemID, ""); err != nil {
+					return err
+				}
+			}
 			if _, err := tx.ExecContext(ctx,
 				`INSERT INTO items (id, list_id, text, checked, checked_by, position, created_at, updated_at)
 				 VALUES (?, ?, coalesce(?, ''), coalesce(?, 0), ?, ?, ?, ?)`,
-				itemID, listID, p.Text, p.Checked, checker(p, a), last+1, now, now); err != nil {
+				itemID, listID, p.Text, p.Checked, checker(p, a), pos, now, now); err != nil {
 				return err
 			}
 		case err != nil:
@@ -449,8 +470,19 @@ func (s *Service) PutItem(ctx context.Context, a Actor, listID, itemID string, p
 				p.Text, p.Checked, p.Checked != nil, checker(p, a), now, itemID); err != nil {
 				return err
 			}
+			if p.Before != nil && *p.Before != itemID {
+				pos, ok, err := s.placeBefore(ctx, tx, listID, itemID, *p.Before)
+				if err != nil {
+					return err
+				}
+				if ok {
+					if _, err := tx.ExecContext(ctx, `UPDATE items SET position = ? WHERE id = ?`, pos, itemID); err != nil {
+						return err
+					}
+				}
+			}
 		}
-		if p.Text != nil || p.Create {
+		if p.Text != nil || p.Create || p.Before != nil {
 			if err := s.edited(ctx, tx, listID); err != nil {
 				return err
 			}
@@ -459,6 +491,72 @@ func (s *Service) PutItem(ctx context.Context, a Actor, listID, itemID string, p
 		return err
 	})
 	return version, err
+}
+
+// placeBefore finds the position for itemID just before the item before, or
+// at the end when before is "", among the list's other items. It reports
+// false when the anchor isn't in the list. When halving can't fit a number
+// between two neighbors, it renumbers the list's items 1, 2, 3 in their
+// current order first. sync.js computes the same positions.
+func (s *Service) placeBefore(ctx context.Context, tx *sql.Tx, listID, itemID, before string) (float64, bool, error) {
+	rows, err := tx.QueryContext(ctx,
+		`SELECT id, position FROM items WHERE list_id = ? AND id != ? ORDER BY position, id`, listID, itemID)
+	if err != nil {
+		return 0, false, err
+	}
+	var ids []string
+	var pos []float64
+	for rows.Next() {
+		var id string
+		var p float64
+		if err := rows.Scan(&id, &p); err != nil {
+			rows.Close()
+			return 0, false, err
+		}
+		ids = append(ids, id)
+		pos = append(pos, p)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return 0, false, err
+	}
+	at := len(ids)
+	if before != "" {
+		at = slices.Index(ids, before)
+		if at < 0 {
+			return 0, false, nil
+		}
+	}
+	p, fits := between(pos, at)
+	if fits {
+		return p, true, nil
+	}
+	for i, id := range ids {
+		pos[i] = float64(i + 1)
+		if _, err := tx.ExecContext(ctx, `UPDATE items SET position = ? WHERE id = ?`, pos[i], id); err != nil {
+			return 0, false, err
+		}
+	}
+	p, _ = between(pos, at)
+	return p, true, nil
+}
+
+// between is the position for a new entry at index at of the sorted
+// positions pos, and whether it fits strictly between its neighbors.
+func between(pos []float64, at int) (float64, bool) {
+	switch {
+	case len(pos) == 0:
+		return 1, true
+	case at == len(pos):
+		p := pos[at-1] + 1
+		return p, p > pos[at-1] && !math.IsInf(p, 0)
+	case at == 0:
+		p := pos[0] - 1
+		return p, p < pos[0] && !math.IsInf(p, 0)
+	}
+	lo, hi := pos[at-1], pos[at]
+	p := lo + (hi-lo)/2
+	return p, lo < p && p < hi
 }
 
 // checker is the user to record as checking the item: the caller when p

@@ -28,6 +28,7 @@ Lister is one service that serves three interfaces from one SQLite database:
 - A user's own edits appear in the browser at once and save in the background. They reach the user's other devices within seconds.
 - Changes from shared users appear when the list refreshes. It refreshes every 3 seconds and when the user returns to the tab (D93). Live updates are in the backlog (D114).
 - **Organizing the index:** tags, archive, and one pin belong to each person, not the list (D117, D118, D120), in `list_marks` and `list_tags`. A list is always in some view (**Active**, **Archived**, or **All**); only **Delete** removes it. Filters and sort are URL parameters rendered on the server.
+- **Item order:** items sort by a real-number position. A new item or a move names the item it goes before, not a number, so two devices moving at once don't collide, and the server renumbers a list 1, 2, 3 when halving runs out of room. The browser computes the same position for an instant display.
 - **Who changes items:** the owner, and shared people on a list whose owner turned on collab (D115). Everyone else who can see a list only checks items off. Items anyone adds count against the owner's limits.
 
 ## Hosting and email

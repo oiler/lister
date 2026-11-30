@@ -23,6 +23,37 @@
  */
 
 const LIST_KEY = "list";
+
+/**
+ * The anchor for an item at its place in a display order: the next item in
+ * its group, or "" for the end. Without grouping, every item is one group;
+ * with it, checked and unchecked items are two (checked items last).
+ * @param {{id: string, checked: boolean}[]} order @param {string} id @param {boolean} grouped
+ */
+export function beforeFor(order, id, grouped) {
+	const at = order.findIndex((i) => i.id === id);
+	for (let k = at + 1; k < order.length; k++) {
+		if (!grouped || order[k].checked === order[at].checked) return order[k].id;
+	}
+	return "";
+}
+
+/**
+ * The position for a new entry at index `at` of sorted positions, or null
+ * when no number fits strictly between its neighbors. Matches the server's.
+ * @param {number[]} pos @param {number} at
+ */
+export function between(pos, at) {
+	if (pos.length === 0) return 1;
+	/** @param {number} p @param {boolean} ok */
+	const fits = (p, ok) => (ok && Number.isFinite(p) ? p : null);
+	if (at === pos.length) return fits(pos[at - 1] + 1, pos[at - 1] + 1 > pos[at - 1]);
+	if (at === 0) return fits(pos[0] - 1, pos[0] - 1 < pos[0]);
+	const lo = pos[at - 1];
+	const hi = pos[at];
+	const p = lo + (hi - lo) / 2;
+	return fits(p, lo < p && p < hi);
+}
 const MAX_BACKOFF = 30_000;
 
 export class ListSync {
@@ -135,6 +166,64 @@ export class ListSync {
 		this.enqueue({ method: "PUT", path: this.itemPath(id), key: id, body });
 	}
 
+	/**
+	 * Adds an item just below another one in display order, such as on
+	 * Enter, or just above it. It takes the other item's check, so it stays
+	 * beside it when checked items sort last.
+	 * @param {string} id @param {string} text @param {string} nextTo @param {boolean} [above]
+	 */
+	insertItem(id, text, nextTo, above = false) {
+		const order = this.list();
+		const at = order.findIndex((i) => i.id === nextTo);
+		const checked = at >= 0 && order[at].checked;
+		/** @type {Item} */
+		const item = { id, text, checked, position: 0 };
+		order.splice(at < 0 ? order.length : above ? at : at + 1, 0, item);
+		const before = beforeFor(order, id, this.options.checkedLast);
+		item.position = this.positionBefore(id, before) ?? 0;
+		this.items.set(id, item);
+		this.onChange();
+		if (!this.exists) this.putList();
+		/** @type {Record<string, unknown>} */
+		const body = { text, create: true, before };
+		if (checked) body.checked = true;
+		if (this.role === "owner") body.restore = true;
+		this.enqueue({ method: "PUT", path: this.itemPath(id), key: id, body });
+	}
+
+	/**
+	 * Moves an item to index `to` in display order. With checked items last,
+	 * it stays in its group. Returns whether it moved.
+	 * @param {string} id @param {number} to
+	 */
+	moveTo(id, to) {
+		const order = this.list();
+		const from = order.findIndex((i) => i.id === id);
+		if (from < 0 || to < 0 || to >= order.length || to === from) return false;
+		const grouped = this.options.checkedLast;
+		const [item] = order.splice(from, 1);
+		order.splice(to, 0, item);
+		if (grouped && order.some((it, i) => i > 0 && order[i - 1].checked && !it.checked)) return false;
+		return this.moveBefore(id, beforeFor(order, id, grouped));
+	}
+
+	/**
+	 * Moves an item just before another, or to the end for "". Returns
+	 * whether it moved. The caller keeps it in its group.
+	 * @param {string} id @param {string} before
+	 */
+	moveBefore(id, before) {
+		const item = this.items.get(id);
+		if (!item || before === id) return false;
+		if (beforeFor(this.list(), id, this.options.checkedLast) === before) return false;
+		const pos = this.positionBefore(id, before);
+		if (pos === null) return false;
+		item.position = pos;
+		this.onChange();
+		this.enqueue({ method: "PUT", path: this.itemPath(id), key: id, body: { before } });
+		return true;
+	}
+
 	/** @param {string} id @param {string} text */
 	setText(id, text) {
 		const item = this.items.get(id);
@@ -240,6 +329,10 @@ export class ListSync {
 		this.editedAt = data.editedAt ?? 0;
 		this.pinned = !!data.pinned;
 		if (!this.pending(LIST_KEY)) this.name = data.name;
+		// While a move waits to send, every item keeps its local position: a
+		// move may have renumbered them all, and mixing scales would scramble
+		// the order. The server's order arrives once the moves land.
+		const keepOrder = this.queue.some((op) => op.body && "before" in op.body);
 
 		/** @type {Map<string, Item>} */
 		const next = new Map();
@@ -251,6 +344,7 @@ export class ListSync {
 				...s,
 				text: local && fields.has("text") ? local.text : s.text,
 				checked: local && fields.has("checked") ? local.checked : s.checked,
+				position: local && keepOrder ? local.position : s.position,
 			});
 		}
 		// Keep items created here that the server hasn't seen yet.
@@ -262,6 +356,25 @@ export class ListSync {
 	}
 
 	// Internals.
+
+	/**
+	 * The position for an item placed just before another, or at the end for
+	 * "", among the other items; null when the anchor isn't here. It matches
+	 * the server's placeBefore, renumbering when no number fits between.
+	 * @param {string} id @param {string} before
+	 * @returns {number | null}
+	 */
+	positionBefore(id, before) {
+		const others = [...this.items.values()]
+			.filter((i) => i.id !== id)
+			.sort((a, b) => a.position - b.position || (a.id < b.id ? -1 : 1));
+		const at = before === "" ? others.length : others.findIndex((i) => i.id === before);
+		if (at < 0) return null;
+		const fit = between(others.map((i) => i.position), at);
+		if (fit !== null) return fit;
+		others.forEach((it, i) => (it.position = i + 1));
+		return between(others.map((i) => i.position), at) ?? 0;
+	}
 
 	/** @param {string} id */
 	itemPath(id) {

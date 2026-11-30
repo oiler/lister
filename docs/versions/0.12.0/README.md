@@ -6,6 +6,13 @@ Milestone M13. Enter on an item adds the next item below it, and items move by d
 
 Rulings: D104 (milestone order). No new rulings.
 
+## This folder
+
+| Path | What it is |
+|---|---|
+| `README.md` | This record |
+| `reviews/2026-11-30-code-review.md` | The agent review of this release's change, and what changed because of it |
+
 ## What the release changes
 
 | Path | What it is |
@@ -27,7 +34,7 @@ Items already sort by a real-number `position`. A move names a neighbor instead 
 - **An anchor that's gone:** another device can delete it first. A new item then goes at the end, and a move leaves the item where it is. Neither is an error, so a text edit sent in the same request isn't lost.
 - **Before itself:** a no-op.
 - **Who can:** moving is an item edit, so the owner, and shared people on a collab list (D115). It moves the list's **Edited** date and its version, like a text edit.
-- **The browser computes the same position** for an instant display. The server's number replaces it on the next poll, unless another move of that item is still waiting to send.
+- **The browser computes the same position** for an instant display. While any move waits to send, polls keep every item's local position, because a move may have renumbered them all; the server's order arrives once the moves land.
 
 ### Order with checked items last
 
@@ -40,8 +47,10 @@ With **Move checked items to the end** on, unchecked and checked items sort as t
 
 - **At the end of the text:** adds an empty item below it and moves the cursor there.
 - **In the middle of the text:** splits it. The text after the cursor becomes a new item below, with the cursor at its start.
+- **At the very start of the text:** adds an empty item above, and the cursor stays put, as in a text editor.
+- **A new item takes the check** of the item Enter was pressed on, so the halves of a checked item stay checked, and with checked items last a new item stays beside its neighbor.
 - **On an empty item:** removes it and moves to the add row, so pressing Enter twice ends a run of new items, as in Google Docs.
-- **An empty item made by Enter:** removed when focus leaves it while still empty, so a stray Enter doesn't leave a blank row behind.
+- **An empty item made by Enter:** removed when focus leaves it for another part of the page, or the page closes, while it's still empty, so a stray Enter doesn't leave a blank row behind. Switching apps or tabs doesn't count as leaving.
 - A shared person without collab can't edit text, so Enter does nothing for them, as today.
 - The add row doesn't change: Enter there adds the item at the end and stays in the add row.
 
@@ -50,7 +59,7 @@ With **Move checked items to the end** on, unchecked and checked items sort as t
 - **The grip:** a ⋮⋮ handle at the start of each row, before the checkbox, shown to people who can edit items. On a phone it's always visible; with a mouse, it shows on hover and focus, like the delete button. The row is 48 px tall, and the grip's tap area is 2rem wide by the row's height.
 - **Pointer events,** so touch, pen, and mouse work the same. The grip sets `touch-action: none`, so dragging it doesn't scroll the page; the rest of the row still scrolls.
 - **While dragging:** the row follows the pointer, lifted with the level 1 shadow on the raised color, and other rows move out of its way as the pointer passes their middle. Near the top or bottom of the window, the page scrolls.
-- **On release:** the item takes its new place, and the move is sent. Escape or a cancelled pointer puts the row back.
+- **On release:** the item takes its new place, anchored on the row below it in its group, and the move is sent. Escape or a cancelled pointer puts the row back.
 - **Polls during a drag** update text and checks but don't reorder rows until the drag ends.
 - **Motion:** no animation beyond the 150 ms limit, and none with `prefers-reduced-motion`.
 

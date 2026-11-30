@@ -49,6 +49,18 @@ const sync = new ListSync({ listId, send, onChange: render, onStatus: showStatus
 /** @type {Map<string, HTMLLIElement>} */
 const rows = new Map();
 
+/** Empty items made by Enter, removed if focus leaves them still empty. */
+const fresh = new Set();
+
+/** Set while a move rearranges rows, so the blur it can cause isn't a real leave. */
+let moving = false;
+
+/**
+ * The drag in progress, if any. Rows don't reorder from polls until it ends.
+ * @type {{id: string, li: HTMLLIElement, grip: HTMLElement, pointerId: number, grab: number, y: number, shift: number, frame: number} | null}
+ */
+let drag = null;
+
 // Control characters can't be saved, and Enter makes a new item instead of
 // a new line, so pasted line breaks become spaces.
 /** @param {string} s */
@@ -129,10 +141,22 @@ function makeRow(id) {
 	text.addEventListener("beforeinput", (e) => {
 		if (!isEnter(e)) return;
 		e.preventDefault();
-		add.focus();
+		if (!text.readOnly) enterOnItem(id, text);
+	});
+	text.addEventListener("blur", () => {
+		// Switching apps or tabs isn't leaving the item.
+		if (moving || !fresh.has(id) || !document.hasFocus()) return;
+		fresh.delete(id);
+		if (text.value.trim() === "") sync.deleteItem(id);
 	});
 	text.addEventListener("keydown", (e) => {
 		if (composing(e) || text.readOnly) return;
+		if (e.altKey && (e.key === "ArrowUp" || e.key === "ArrowDown")) {
+			e.preventDefault();
+			const at = sync.list().findIndex((i) => i.id === id);
+			moveItem(id, at + (e.key === "ArrowUp" ? -1 : 1), text);
+			return;
+		}
 		if (e.key === "Backspace" && text.value === "") {
 			e.preventDefault();
 			const prev = /** @type {HTMLLIElement | null} */ (li.previousElementSibling);
@@ -158,8 +182,239 @@ function makeRow(id) {
 	del.addEventListener("click", () => sync.deleteItem(id));
 	del.hidden = !canEditItems();
 
-	li.append(box, text, link, del);
+	const grip = makeGrip();
+	grip.hidden = !canEditItems();
+	grip.addEventListener("pointerdown", (e) => startDrag(e, id, li, grip));
+
+	li.append(grip, box, text, link, del);
 	return li;
+}
+
+/** The drag handle: six dots, drawn inline. */
+function makeGrip() {
+	const grip = document.createElement("span");
+	grip.className = "item__grip";
+	grip.setAttribute("aria-hidden", "true");
+	const ns = "http://www.w3.org/2000/svg";
+	const svg = document.createElementNS(ns, "svg");
+	svg.setAttribute("viewBox", "0 0 10 16");
+	svg.setAttribute("width", "10");
+	svg.setAttribute("height", "16");
+	for (const cx of [2, 8]) {
+		for (const cy of [2, 8, 14]) {
+			const dot = document.createElementNS(ns, "circle");
+			dot.setAttribute("cx", String(cx));
+			dot.setAttribute("cy", String(cy));
+			dot.setAttribute("r", "1.5");
+			svg.append(dot);
+		}
+	}
+	grip.append(svg);
+	return grip;
+}
+
+/**
+ * Enter on an item. At the end of its text, it adds an empty item below; in
+ * the middle, the text after the cursor becomes that item. On an empty item,
+ * it removes the item and moves to the add row.
+ * @param {string} id @param {HTMLTextAreaElement} text
+ */
+function enterOnItem(id, text) {
+	const value = text.value;
+	if (value.trim() === "") {
+		fresh.delete(id);
+		sync.deleteItem(id);
+		add.focus();
+		return;
+	}
+	const head = value.slice(0, text.selectionStart).trimEnd();
+	const tail = value.slice(text.selectionEnd).trimStart();
+	if (head === "" && text.selectionEnd === 0) {
+		// At the very start, an empty item goes above, and the cursor stays.
+		moving = true;
+		sync.insertItem(uuid(), "", id, true);
+		if (document.activeElement !== text) text.focus();
+		text.setSelectionRange(0, 0);
+		moving = false;
+		return;
+	}
+	if (head !== value) {
+		setValue(text, head);
+		showLink(/** @type {HTMLLIElement} */ (text.closest("li")), head);
+		grow(text);
+		sync.setText(id, head);
+	}
+	const next = uuid();
+	if (tail === "") fresh.add(next);
+	moving = true;
+	sync.insertItem(next, tail, id);
+	moving = false;
+	const nextText = /** @type {HTMLTextAreaElement | undefined} */ (rows.get(next)?.querySelector(".item__text"));
+	if (nextText) {
+		nextText.focus();
+		nextText.setSelectionRange(0, 0);
+	}
+}
+
+/**
+ * Moves an item to a place in display order and keeps the cursor in its
+ * text, if it was there. Announces the new place.
+ * @param {string} id @param {number} to @param {HTMLTextAreaElement | null} focused
+ */
+function moveItem(id, to, focused) {
+	const start = focused?.selectionStart ?? 0;
+	const end = focused?.selectionEnd ?? 0;
+	moving = true;
+	const moved = sync.moveTo(id, to);
+	if (!moved) render();
+	if (focused && document.activeElement !== focused) {
+		focused.focus();
+		focused.setSelectionRange(start, end);
+	}
+	moving = false;
+	if (moved) announcePlace(id);
+}
+
+/** @param {string} id */
+function announcePlace(id) {
+	const order = sync.list();
+	announce(`Moved to ${order.findIndex((i) => i.id === id) + 1} of ${order.length}`);
+}
+
+/** @param {string} text */
+function announce(text) {
+	const el = $("announce");
+	// Clearing first makes a repeated message speak again.
+	el.textContent = "";
+	requestAnimationFrame(() => (el.textContent = text));
+}
+
+// Dragging by the grip. Pointer events cover touch, pen, and mouse. The
+// dragged row never leaves the DOM, because that would end the pointer
+// capture; its neighbors move around it instead.
+
+const EDGE = 48; // px from the window's edge where dragging scrolls
+const SCROLL_STEP = 8; // px per frame
+
+/** @param {PointerEvent} e @param {string} id @param {HTMLLIElement} li @param {HTMLElement} grip */
+function startDrag(e, id, li, grip) {
+	if (drag || !e.isPrimary || e.button !== 0 || !canEditItems()) return;
+	e.preventDefault();
+	grip.setPointerCapture(e.pointerId);
+	const top = li.getBoundingClientRect().top;
+	drag = { id, li, grip, pointerId: e.pointerId, grab: e.clientY - top, y: e.clientY, shift: 0, frame: 0 };
+	li.classList.add("item--dragging");
+	items.classList.add("items--dragging");
+	grip.addEventListener("pointermove", onDragMove);
+	grip.addEventListener("pointerup", onDragEnd);
+	grip.addEventListener("pointercancel", cancelDrag);
+	grip.addEventListener("lostpointercapture", cancelDrag);
+	addEventListener("keydown", onDragKey);
+	drag.frame = requestAnimationFrame(dragFrame);
+}
+
+/** @param {PointerEvent} e */
+function onDragMove(e) {
+	if (!drag || e.pointerId !== drag.pointerId) return;
+	drag.y = e.clientY;
+	layoutDrag();
+}
+
+/** Scrolls near the window's edges while a drag holds still there. */
+function dragFrame() {
+	if (!drag) return;
+	if (drag.y < EDGE) scrollBy(0, -SCROLL_STEP);
+	else if (drag.y > innerHeight - EDGE) scrollBy(0, SCROLL_STEP);
+	layoutDrag();
+	drag.frame = requestAnimationFrame(dragFrame);
+}
+
+/** Moves neighbors past the dragged row as its middle crosses theirs, then puts the row under the pointer. */
+function layoutDrag() {
+	const d = drag;
+	if (!d) return;
+	const { li } = d;
+	const grouped = sync.options.checkedLast;
+	const checked = li.classList.contains("item--checked");
+	/** @param {Element | null} el */
+	const sameGroup = (el) => !!el && (!grouped || el.classList.contains("item--checked") === checked);
+	const natural = () => li.getBoundingClientRect().top - d.shift;
+	const middle = () => d.y - d.grab + li.offsetHeight / 2;
+	for (;;) {
+		const prev = li.previousElementSibling;
+		const next = li.nextElementSibling;
+		// Moving a row can blur its field, which isn't the person leaving it.
+		moving = true;
+		if (prev && sameGroup(prev) && middle() < mid(prev)) {
+			items.insertBefore(prev, li.nextElementSibling);
+		} else if (next && sameGroup(next) && middle() > mid(next)) {
+			items.insertBefore(next, li);
+		} else {
+			moving = false;
+			break;
+		}
+		moving = false;
+		li.style.transform = "";
+		d.shift = 0;
+	}
+	d.shift = d.y - d.grab - natural();
+	li.style.transform = `translateY(${d.shift}px)`;
+}
+
+/** @param {Element} el */
+function mid(el) {
+	const r = el.getBoundingClientRect();
+	return r.top + r.height / 2;
+}
+
+/** @param {PointerEvent} e */
+function onDragEnd(e) {
+	if (!drag || e.pointerId !== drag.pointerId) return;
+	const { id, li } = drag;
+	// Anchor on the row below in the same group, not an index: a poll during
+	// the drag can add items that aren't placed in the page yet.
+	const grouped = sync.options.checkedLast;
+	const checked = li.classList.contains("item--checked");
+	let before = "";
+	for (let el = li.nextElementSibling; el; el = el.nextElementSibling) {
+		const other = /** @type {HTMLElement} */ (el).dataset.id ?? "";
+		if (sync.items.has(other) && (!grouped || el.classList.contains("item--checked") === checked)) {
+			before = other;
+			break;
+		}
+	}
+	endDrag();
+	moving = true;
+	const moved = sync.moveBefore(id, before);
+	moving = false;
+	render();
+	if (moved) announcePlace(id);
+}
+
+function cancelDrag() {
+	if (!drag) return;
+	endDrag();
+	render();
+}
+
+/** @param {KeyboardEvent} e */
+function onDragKey(e) {
+	if (e.key === "Escape") cancelDrag();
+}
+
+function endDrag() {
+	if (!drag) return;
+	const { li, grip, frame } = drag;
+	drag = null;
+	cancelAnimationFrame(frame);
+	grip.removeEventListener("pointermove", onDragMove);
+	grip.removeEventListener("pointerup", onDragEnd);
+	grip.removeEventListener("pointercancel", cancelDrag);
+	grip.removeEventListener("lostpointercapture", cancelDrag);
+	removeEventListener("keydown", onDragKey);
+	li.style.transform = "";
+	li.classList.remove("item--dragging");
+	items.classList.remove("items--dragging");
 }
 
 /** Shows the open-link button when the item's text holds a web address. @param {HTMLLIElement} li @param {string} text */
@@ -211,7 +466,9 @@ function applyRole() {
 	for (const li of rows.values()) {
 		/** @type {HTMLTextAreaElement} */ (li.querySelector(".item__text")).readOnly = !editItems;
 		/** @type {HTMLButtonElement} */ (li.querySelector(".item__delete")).hidden = !editItems;
+		/** @type {HTMLElement} */ (li.querySelector(".item__grip")).hidden = !editItems;
 	}
+	if (!editItems) cancelDrag();
 }
 
 /**
@@ -265,7 +522,7 @@ function render() {
 	for (const item of sync.list()) {
 		seen.add(item.id);
 		let li = rows.get(item.id);
-		const fresh = !li;
+		const created = !li;
 		if (!li) {
 			li = makeRow(item.id);
 			rows.set(item.id, li);
@@ -278,15 +535,18 @@ function render() {
 		const changed = (document.activeElement !== text || !sync.isPending(item.id, "text")) && setValue(text, item.text);
 		showLink(li, text.value);
 		order.push(li);
-		if (fresh || changed) requestAnimationFrame(() => grow(text));
+		if (created || changed) requestAnimationFrame(() => grow(text));
 	}
 	for (const [id, li] of rows) {
 		if (!seen.has(id)) {
+			if (drag?.id === id) endDrag();
 			li.remove();
 			rows.delete(id);
+			fresh.delete(id);
 		}
 	}
-	place(items, order);
+	// A drag owns the row order until it ends.
+	if (!drag) place(items, order);
 }
 
 /**
@@ -349,7 +609,12 @@ $("back").addEventListener("click", (e) => {
 	leave();
 });
 // A tab that closes can't wait for the queue, so send what's left at once.
-addEventListener("pagehide", () => sync.sendAllNow());
+// An empty item made by Enter goes with it.
+addEventListener("pagehide", () => {
+	for (const id of fresh) if (sync.items.get(id)?.text.trim() === "") sync.deleteItem(id);
+	fresh.clear();
+	sync.sendAllNow();
+});
 
 // Options (owner only).
 

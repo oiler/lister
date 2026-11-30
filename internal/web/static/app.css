@@ -311,6 +311,45 @@ form > button[type="submit"]:not(.button) {
 	text-decoration: line-through;
 }
 
+/* The grip moves an item. It's always visible on touch screens, and shows
+   on hover and focus with a mouse, like the delete button. */
+.item__grip {
+	flex: none;
+	display: grid;
+	place-items: center;
+	width: 2rem;
+	height: 3rem;
+	margin-right: -0.25rem;
+	color: var(--muted);
+	cursor: grab;
+	opacity: 0;
+	touch-action: none;
+	user-select: none;
+	-webkit-user-select: none;
+	-webkit-touch-callout: none;
+}
+
+.item__grip circle { fill: currentColor; }
+.item:hover .item__grip, .item:focus-within .item__grip, .item--dragging .item__grip { opacity: 1; }
+
+@media (hover: none) {
+	.item__grip { opacity: 1; }
+}
+
+/* The add row lines up with items that have a grip. Only people who can
+   edit items see both. */
+.add-row { padding-left: 2rem; }
+
+.item--dragging {
+	position: relative;
+	z-index: 1;
+	background: var(--raised);
+	box-shadow: var(--shadow-1);
+}
+
+.item--dragging .item__grip { cursor: grabbing; }
+.items--dragging { user-select: none; -webkit-user-select: none; }
+
 .add-row__plus {
 	flex: none;
 	width: 3rem;
@@ -387,7 +426,7 @@ form > button[type="submit"]:not(.button) {
 .share__note[data-state="error"] { color: var(--error); }
 
 @media (prefers-reduced-motion: no-preference) {
-	.item__delete { transition: opacity 150ms; }
+	.item__delete, .item__grip { transition: opacity 150ms; }
 }
 
 /* Christmas mode: a list the owner turns it on for looks like a
