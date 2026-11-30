@@ -26,9 +26,6 @@ Everything not promised yet.
     - Bullet and number lists also hide the check options: the hide-checks options, Christmas mode, and **Move checked items to the end**.
     - The style applies for everyone who opens the list. Export writes `- text` or `1. text` to match.
     - Import sets the style from the Markdown: a checklist imports as checkboxes, a numbered list as numbers, and a plain bullet list as bullets. The owner can change it afterward in the list's options.
-- **Pin a list:** keep one list at the top of your lists page, as Google Keep does.
-    - One pin per person. Pinning another list moves the pin. Each person pins their own, so pinning a shared list doesn't change it for anyone else.
-    - Pin and unpin from the list's options.
 - **Export all lists:** download a zip with one Markdown file per list, in the same format as a single export.
     - A checkbox also includes lists shared with you, in their own folder, each as you see it, so hidden checks stay hidden.
     - File names come from list titles, as now, with a number added when two match.
