@@ -89,6 +89,13 @@ Record each step's result under Results.
 
 ## Results
 
+### Deploy, 2026-11-30
+
+- **Run by:** Claude, with the owner's Fly account.
+- **Result:** `fly deploy` built remotely, and machine version 15 passes its health check. `https://li.uselister.com/healthz` answers `ok`, and the served `list.js` and `sync.js` have the drag, Enter, and move code. The log's only errors are the health check failing while the machine started, before it passed.
+- **Found:** nothing.
+- **Changed:** nothing.
+
 ## Close-out
 
 - [ ] Every file in this folder listed under "This folder", and the human test recorded under "Results"
