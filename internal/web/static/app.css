@@ -520,7 +520,13 @@ html.christmas body::after {
 .views__link[aria-current="page"] { color: var(--ink); font-weight: 600; background: var(--hover); }
 
 .filters { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0 0 1rem; }
-.filters__search { flex: 1 1 10rem; }
+.filters__search { flex: 2 1 10rem; }
+.filters label:not(.filters__search) { flex: 1 1 7rem; }
+
+/* On a phone, search takes its own row, and the two menus share the next one. */
+@media (max-width: 34rem) {
+	.filters__search { flex-basis: 100%; }
+}
 
 .filters input, .filters select {
 	width: 100%;

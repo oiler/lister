@@ -110,7 +110,7 @@ None in M2.
 - **Copy link:** a quiet button at the bottom left of the share dialog, across from **Done**. Its result shows in the dialog's note.
 - **Dates:** a muted 0.8125rem line below the items: "Created Nov 27 · Edited today at 3:40 PM".
 - **Index views:** below the heading, a row of rounded links: **Active**, **Archived**, and **All**. The current one is bold on the hover color.
-- **Filter bar:** a search field, a tag menu, and a sort menu in one row that wraps on a phone. Menus apply on change.
+- **Filter bar:** a search field, a tag menu, and a sort menu in one row on a desktop. On a phone, search takes a full row and the two menus share the next. Menus apply on change.
 - **Row labels:** tags show under the title as small muted outlined labels. "Pinned" and "Archived" use the same shape in the accent color.
 - **Select mode:** a quiet **Select** button left of **Import**, a long press on a row on a phone, or the round mark that shows left of a hovered row on a desktop.
     - The selection mark is a round outline, filled with the accent when selected, so it doesn't look like an item's square checkbox.
