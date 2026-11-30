@@ -4,6 +4,18 @@ What shipped, for someone who uses it. The format is based on [Keep a Changelog]
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-11-30
+
+### Added
+
+- **Active**, **Archived**, and **All** views at the top of your lists. A list is always in one of them; only **Delete** removes it.
+- Search your lists by title, filter by tag, and sort by last change, name, or date created.
+- Select lists to archive, tag, pin, or delete several at once. Start with **Select**, a long press on a phone, or the round mark beside a list on a desktop.
+- Tags, archive, and pin are your own: nobody you share with sees them.
+- Pin one list to the top of your lists, from its options or from select mode.
+- Deleting a list shared with you leaves it, and the owner keeps it.
+- Claude sees your tags, and which lists are archived or pinned.
+
 ## [0.10.0] - 2026-11-30
 
 ### Added

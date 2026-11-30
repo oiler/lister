@@ -1,7 +1,7 @@
 # v0.11.0: organizing lists
 
 Created: 2026-11-30 09:39
-Last modified: 2026-11-30 14:10
+Last modified: 2026-11-30 15:40
 
 Milestone M12. Tags on lists, archiving, deleting from the index, filtering and sorting the index, actions on several lists at once, and one pinned list at the top.
 
@@ -113,6 +113,13 @@ Record each step's result under Results.
 - **Found:** **Lists** read better as **Active**, and **Select** alone was a clunky way to start selecting.
 - **Changed:** the view is named **Active**. A long press on a phone, or the round mark on hover on a desktop, starts select mode with that list chosen. Claude checked the round mark in Chrome on a desktop; the long press needs a check on a phone.
 
+### Phone layout and Cancel, 2026-11-30
+
+- **Run by:** the owner on a phone, and Claude.
+- **Result:** the long press works on the owner's phone.
+- **Found:** on a phone, the sort menu fell to its own line beside a wide search box, and the select bar's **Done** read wrong before any action.
+- **Changed:** on a phone, search takes a full row and the two menus share the next. The select bar's button reads **Cancel**, because every action ends select mode. Both deployed on 2026-11-30.
+
 ### Second deploy, 2026-11-30
 
 - **Run by:** Claude, with the owner's Fly account.
@@ -129,9 +136,9 @@ Record each step's result under Results.
 
 ## Close-out
 
-- [ ] Every file in this folder listed under "This folder", and the human test recorded under "Results"
-- [ ] The version added to `CHANGELOG.md`
-- [ ] The milestone's row and log entry added to `docs/history.md`
-- [ ] The milestone removed from `ROADMAP.md`, so the next milestone is first in its list
+- [x] Every file in this folder listed under "This folder", and the human test recorded under "Results"
+- [x] The version added to `CHANGELOG.md`
+- [x] The milestone's row and log entry added to `docs/history.md`
+- [x] The milestone removed from `ROADMAP.md`, so the next milestone is first in its list
 - Release branch, tag, and next-branch steps don't apply: the project works on `master` and doesn't tag releases yet.
-- [ ] The branch releases build on pushed to the remote, with the close-out commit
+- [x] The branch releases build on pushed to the remote, with the close-out commit

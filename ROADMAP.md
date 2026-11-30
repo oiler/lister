@@ -34,12 +34,6 @@ The owner and one other person each use lister in their phones' browsers for a r
 
 v1 is complete. The order below is D104, from 2026-11-27: small back-end and front-end milestones around the two large ones.
 
-- **M12: Organizing lists.**
-    - Tags on lists, and the index filtered by tag (D105: tags, not folders).
-    - Archive a list, and delete from the index.
-    - Filter and sort the index by name, last change, or date created.
-    - Bulk actions on the index: archive, delete, or tag several lists at once.
-    - Pin one list to the top of your index (D120), moved from the backlog.
 - **M13: Insert and reorder items.**
     - Enter on an item adds the next item below it.
     - Drag to reorder, with a grip handle and pointer events for touch, and Alt+↑ and Alt+↓ for keyboards. A move syncs like a text edit.
