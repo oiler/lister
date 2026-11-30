@@ -69,7 +69,7 @@ Tags, archive, and pin belong to the person, not the list (D117, D118). A shared
 
 ### Select mode and actions on several lists
 
-- A quiet **Select** button by **Import** and **New list** turns on select mode: each row gains a checkbox, rows stop opening the list, and an action bar appears at the bottom with the count selected and **Archive**, **Tag**, **Pin**, and **Delete**, then **Done**. **Archive** reads **Unarchive** when every selected list is archived.
+- A quiet **Select** button by **Import** and **New list** turns on select mode: each row gains a checkbox, rows stop opening the list, and an action bar appears at the bottom with the count selected and **Archive**, **Tag**, **Pin**, and **Delete**, then **Cancel**, which leaves select mode. Each action also ends select mode. **Archive** reads **Unarchive** when every selected list is archived.
 - Two more ways in, added after the human test, because **Select** alone was clunky:
     - On a phone, pressing and holding a row for half a second starts select mode with it chosen, as Google Keep does. Moving the finger cancels it, so scrolling doesn't select.
     - On a desktop, a round mark shows in the left margin when a row is hovered; clicking it starts select mode with that row chosen.

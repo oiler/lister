@@ -115,7 +115,7 @@ None in M2.
 - **Select mode:** a quiet **Select** button left of **Import**, a long press on a row on a phone, or the round mark that shows left of a hovered row on a desktop.
     - The selection mark is a round outline, filled with the accent when selected, so it doesn't look like an item's square checkbox.
     - Each row gains a checkbox, and a tap selects instead of opening.
-    - A bar sticks to the bottom with the count, then quiet **Archive**, **Tag**, **Pin**, and **Delete**, and a primary **Done**.
+    - A bar sticks to the bottom with the count, then quiet **Archive**, **Tag**, **Pin**, and **Delete**, and a primary **Cancel**. Each action ends select mode, so the bar never needs a **Done**.
     - **Tag** opens a dialog of the person's tags with checkboxes, mixed when only some selected lists have the tag, and a field to add a new one.
 - **Import:** a quiet button left of **New list** on the index. It opens a dialog with a text box for a Markdown checklist, a note for errors, and **Cancel** and **Import**.
 - **Agents:** a page listing each connected agent by the name it gave itself, with when it connected and was last used, and a quiet **Disconnect** button on each row.
