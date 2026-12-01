@@ -32,14 +32,20 @@ The owner and one other person each use lister in their phones' browsers for a r
 
 ## Milestones
 
-v1 is complete. The milestones D104 set on 2026-11-27, M8 to M13, are finished. The order below is D136, from 2026-12-01: three small, defined milestones, then a larger one chosen after a discussion.
+v1 is complete. The milestones D104 set on 2026-11-27, M8 to M13, are finished. The order below is D136, from 2026-12-01, with the item trash added to M14 by D137: three small, defined milestones, then a larger one chosen after a discussion.
 
 - **M14: Everyday polish II.**
     - **Sessions that renew with use:** a sign-in lasts 30 days from signing in, even for someone who uses lister daily (`auth.SessionTTL`). Extend it on use, at most once a day so every request doesn't write, and send a fresh cookie with the new expiry. Keep **Sign out everywhere** ending them all. On iOS, the home screen app keeps its own cookies apart from Safari, so it signs in separately either way.
     - **Delete all checked items:** one action that removes every checked item from a list, for clearing a grocery list after a trip. From the owner's ideas list, 2026-12-01.
         - For the owner, and shared people on a collab list.
-        - `DESIGN.md` allows confirm dialogs only for deleting a list, so this needs either an exception or an **Undo** that brings the items back.
         - With hidden checks, it removes only the checks the person can see.
+        - No confirm dialog: the deleted items go to the trash, with **Undo** (D137).
+    - **Trash and Undo for items (D137):** deleting is permanent today, for items and lists.
+        - Every item delete, whether the × button, Backspace on an empty item, or delete all checked, shows an **Undo** bar for a few seconds. Undo puts the items back where they were.
+        - Deleted items stay in the list's trash for 30 days, then are removed for good. A **Trash** view in the list's options restores them one at a time.
+        - Anyone who can edit the list's items sees its trash: the owner, and shared people on a collab list. A restore syncs like any other edit.
+        - Items in the trash don't count against the item limits.
+        - Lists aren't covered: deleting a list keeps its confirm dialog.
     - **Copy list as Markdown:** a button that copies the whole list, title and every item with its check, in the export's format, next to **Export as Markdown**.
     - **A "Checked" heading:** with "Move checked items to the end" on, which shipped in v0.4.0, show the checked items under a "Checked" heading.
 - **M15: List styles.** A list shows its items with checkboxes (the default), bullets, or numbers, set in the list's options.
