@@ -99,6 +99,13 @@ Record each step's result under Results.
 
 ## Results
 
+### Machine-led tests, 2026-12-01
+
+- **Run by:** Claude, in the owner's Chrome with Claude in Chrome, on production, on a new list "M14 test (Claude)".
+- **Result:** pass. Delete checked items removed the three checked items, with "Deleted 3 items"; Undo put all three back in place and checked. × showed "Deleted "milk"", the Trash dialog listed it with "Deleted today at 10:52 AM", and Restore put it back. With checked items last, the "Checked" heading and its list showed, with Add item above. Backspace on a cleared item deleted it with no bar and nothing in the trash. Copy as Markdown said "Copied."; the clipboard's contents weren't read back, because that needs a permission prompt. The status stayed "Saved" throughout.
+- **Found:** nothing.
+- **Changed:** nothing.
+
 ### Deploy, 2026-12-01
 
 - **Run by:** Claude, with the owner's Fly account.
