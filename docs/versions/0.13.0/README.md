@@ -99,6 +99,13 @@ Record each step's result under Results.
 
 ## Results
 
+### Deploy, 2026-12-01
+
+- **Run by:** Claude, with the owner's Fly account.
+- **Result:** `fly deploy` built remotely, and machine version 17 passes its health check. `https://li.uselister.com/healthz` answers `ok`, the served `sync.js` has the delete-checked and restore code, and the trash route answers `401` without a session. The log's only errors are the health check failing while the machine started, before it passed.
+- **Found:** nothing.
+- **Changed:** nothing.
+
 ## Close-out
 
 - [ ] Every file in this folder listed under "This folder", and the human test recorded under "Results"
