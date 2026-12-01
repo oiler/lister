@@ -32,10 +32,16 @@ The owner and one other person each use lister in their phones' browsers for a r
 
 ## Milestones
 
-v1 is complete. The milestones D104 set on 2026-11-27, M8 to M13, are finished. The order below is D136, from 2026-12-01. M14 and M15 are finished; what remains is one small, defined milestone, then a larger one chosen after a discussion.
+v1 is complete. The milestones D104 set on 2026-11-27, M8 to M13, are finished. The order below is D136, from 2026-12-01, with M17 added by D142 the same day. M14 and M15 are finished; what remains is one small, defined milestone, a design pass, then a larger one chosen after a discussion.
 
 - **M16: Export all lists.** Download a zip with one Markdown file per list, in the same format as a single export.
     - A checkbox also includes lists shared with you, in their own folder, each as you see it, so hidden checks stay hidden.
     - File names come from list titles, as now, with a number added when two match.
     - The button sits next to **Delete account** in the lists page footer, as the way to take your data with you. It can move later.
-- **M17: chosen after M16.** Either sharing to lister from a phone, Android first, which also covers the "mobile app" idea, or the marketing page with the logo and the MCP documentation. Both need a discussion before they're defined; their details are in `BACKLOG.md`.
+- **M17: Header, footer, and controls.** A front-end and design pass that organizes the controls added in v0.8 to v0.14 and gives the app a real header and footer. The designs are still being refined before the build starts.
+    - A header on every page with a slot for the mark and a plain "lister" wordmark until the logo is chosen, and New list at the right of the index (D143).
+    - An Account page replaces the Agents page and holds Sign out everywhere, Import, Export all, connected agents, invite emails, and Delete account. The index footer keeps the address, Sign out, and Account (D143).
+    - The sharing options move from Options into the Share dialog; Delete list goes last in Options in red text; Leave moves below the items (D144).
+    - Navy `#041e42` replaces the ink and the blue accent, links gain underlines, marigold `#ffbf2e` is a sparing accent never on controls, and dark mode goes. A hand-drawn pen strikethrough marks checked items.
+    - `DESIGN.md` is updated with what's decided.
+- **M18: chosen after M16.** Either sharing to lister from a phone, Android first, which also covers the "mobile app" idea, or the marketing page with the logo and the MCP documentation. Both need a discussion before they're defined; their details are in `BACKLOG.md`.
