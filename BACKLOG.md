@@ -15,7 +15,7 @@ Everything not promised yet.
 - **Browser-based MCP clients:** send CORS headers on `/mcp` and the token endpoint, so a client running in a web page, such as the MCP Inspector, can connect.
 - **Check OAuth limits against real traffic:** Claude registers and refreshes from servers many people share. v0.9.0 allows 20 registrations per IP refilling over an hour and 60 token requests per IP refilling over a minute.
 - **IPv6 loopback redirects for agents:** let desktop MCP clients register `http://[::1]` return addresses, which v0.9.0 refuses because CSP's `form-action` can't name an IPv6 address. Fix with a short "Returning you to the app" page after **Allow**, which form-action doesn't cover; never by allowing any `http:` address in form-action. Only worth doing if a client needs it.
-- **Share to lister from a phone:** while browsing, such as on Twitter, share a link from the phone's share sheet into a list to look into later. Replaces the earlier "App store wrapper" item, because this is the reason to build one.
+- **Share to lister from a phone:** while browsing, such as on Twitter, share a link from the phone's share sheet into a list to look into later. Replaces the earlier "App store wrapper" item, because this is the reason to build one. The owner's ideas list also has "mobile app", which this covers.
     - A setting picks the default list that shares go to. The share screen also offers a new list instead.
     - The item is the shared page's title and link. Items already open links (v0.6.0).
     - Android: an installed web app can be a share target through the manifest's `share_target`, so this needs no app store.
@@ -39,4 +39,12 @@ Everything not promised yet.
 - **MCP documentation:** a public page on the marketing site, built after the marketing page: how to connect Claude and Claude Code, what each tool does, and what agents can't do.
 - **Scaling to different users:** to define in a longer discussion.
 - **Sessions that renew with use:** a sign-in lasts 30 days from signing in, even for someone who uses lister daily (`auth.SessionTTL`). Extend it on use, at most once a day so every request doesn't write, and send a fresh cookie with the new expiry. Keep **Sign out everywhere** ending them all. On iOS, the home screen app keeps its own cookies apart from Safari, so it signs in separately either way.
+- **Delete all checked items:** one action that removes every checked item from a list, for clearing a grocery list after a trip. From the owner's ideas list, 2026-12-01.
+    - For the owner, and shared people on a collab list.
+    - `DESIGN.md` allows confirm dialogs only for deleting a list, so this needs either an exception or an **Undo** that brings the items back.
+    - With hidden checks, it removes only the checks the person can see.
+- **Open tabs to a list:** turn every open browser tab into a list, each item the page's title and link. From the owner's ideas list, 2026-12-01. A web page can't read the browser's tabs, so this needs a browser extension, which would be lister's first. It could post to the existing API or MCP server.
+- **Search inside lists:** find items by their text across all of a person's lists. The index's search, from v0.11.0, matches only titles. From the owner's ideas list, 2026-12-01, where it reads "search"; this is a guess at what it means.
+- **Pagination:** from the owner's ideas list, 2026-12-01. Not defined yet: it could mean the index once a person has many lists, or long lists. Neither is slow today; lists hold up to 1,000 items and a person owns up to 500 lists.
+- **Analytics:** from the owner's ideas list, 2026-12-01. Not defined yet. If it means usage counts for the owner, such as active people and lists made each week, it should come from lister's own database or server logs, with no third-party tracker, in keeping with the hashed security log.
 - **Live updates:** show another person's changes as they happen, instead of on the next check. Moved out of M11 (D114): open lists already check every 3 seconds and when the tab returns, so this saves about 1.5 seconds on average, and it needs long-lived connections through Fly's proxy and the 15-second write timeout, plus polling kept as a fallback because iOS drops connections in the background. Revisit if collab lists feel slow in use.
