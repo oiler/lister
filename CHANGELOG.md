@@ -4,6 +4,8 @@ What shipped, for someone who uses it. The format is based on [Keep a Changelog]
 
 ## [Unreleased]
 
+## [0.13.0] - 2026-12-01
+
 ### Added
 
 - Deleted items go to the list's trash for 30 days. Right after a delete, **Undo** at the bottom of the page puts the item back where it was, and **Trash** below the list restores items later.
