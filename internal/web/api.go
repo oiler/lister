@@ -131,7 +131,7 @@ func (s *Server) apiIndex(w http.ResponseWriter, r *http.Request, u auth.User) e
 	return nil
 }
 
-// apiImport creates a list from a Markdown checklist. A refused line comes
+// apiImport creates a list from a Markdown list. A refused line comes
 // back in the error, so the page can say which.
 func (s *Server) apiImport(w http.ResponseWriter, r *http.Request, u auth.User) error {
 	var in struct {
@@ -361,21 +361,32 @@ func (s *Server) apiLeave(w http.ResponseWriter, r *http.Request, u auth.User) e
 func (s *Server) apiSetOptions(w http.ResponseWriter, r *http.Request, u auth.User) error {
 	var in struct {
 		lists.Options
-		// A page loaded before v0.10.0 leaves collab out, which keeps it as is.
-		Collab *bool `json:"collab"`
+		// A page loaded before v0.10.0 leaves collab out, and one before
+		// v0.14.0 leaves style out, which keeps each as is.
+		Collab *bool   `json:"collab"`
+		Style  *string `json:"style"`
 	}
 	if err := readJSON(r, &in); err != nil {
 		return err
 	}
 	o := in.Options
-	if in.Collab != nil {
-		o.Collab = *in.Collab
-	} else {
+	if in.Collab == nil || in.Style == nil {
 		cur, err := s.Lists.Get(r.Context(), actor(u), r.PathValue("list"))
 		if err != nil {
 			return err
 		}
-		o.Collab = cur.Options.Collab
+		o.Collab, o.Style = cur.Options.Collab, cur.Options.Style
+	}
+	if in.Collab != nil {
+		o.Collab = *in.Collab
+	}
+	if in.Style != nil {
+		// SetOptions reads an empty style as checkbox, for Go callers; here
+		// it's a request for an unknown style.
+		if *in.Style == "" {
+			return lists.ErrInvalid
+		}
+		o.Style = *in.Style
 	}
 	v, err := s.Lists.SetOptions(r.Context(), actor(u), r.PathValue("list"), o)
 	if err != nil {

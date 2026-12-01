@@ -27,7 +27,7 @@ func TestParseMarkdown(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			title, items, err := ParseMarkdown(c.md)
+			title, items, _, err := ParseMarkdown(c.md)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -47,12 +47,12 @@ func TestParseMarkdownRefuses(t *testing.T) {
 		"too many":     strings.Repeat("- a\n", MaxItems+1),
 	} {
 		t.Run(name, func(t *testing.T) {
-			if _, _, err := ParseMarkdown(md); !errors.Is(err, ErrInvalid) {
+			if _, _, _, err := ParseMarkdown(md); !errors.Is(err, ErrInvalid) {
 				t.Fatalf("got %v, want ErrInvalid", err)
 			}
 		})
 	}
-	_, _, err := ParseMarkdown("- ok\n" + long + "\n")
+	_, _, _, err := ParseMarkdown("- ok\n" + long + "\n")
 	var ie *ImportError
 	if !errors.As(err, &ie) || ie.Line != 2 {
 		t.Fatalf("got %v, want an ImportError on line 2", err)
@@ -92,18 +92,18 @@ func TestCreateRespectsLimits(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if _, err := s.Create(ctx, ana, "", []NewItem{{Text: "a"}}); !errors.Is(err, ErrLimit) {
+	if _, err := s.Create(ctx, ana, "", "", []NewItem{{Text: "a"}}); !errors.Is(err, ErrLimit) {
 		t.Fatalf("got %v, want ErrLimit", err)
 	}
 	s2, ana2, _ := newService(t)
-	if _, err := s2.Create(ctx, ana2, "", make([]NewItem, MaxItems+1)); !errors.Is(err, ErrLimit) && !errors.Is(err, ErrInvalid) {
+	if _, err := s2.Create(ctx, ana2, "", "", make([]NewItem, MaxItems+1)); !errors.Is(err, ErrLimit) && !errors.Is(err, ErrInvalid) {
 		t.Fatalf("got %v, want a refusal", err)
 	}
 }
 
 func TestAddItems(t *testing.T) {
 	s, ana, bo := newService(t)
-	listID, err := s.Create(ctx, ana, "Groceries", []NewItem{{Text: "milk"}})
+	listID, err := s.Create(ctx, ana, "Groceries", "", []NewItem{{Text: "milk"}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -153,7 +153,7 @@ func FuzzExportImportRoundTrip(f *testing.F) {
 			t.Skip()
 		}
 		want := []NewItem{{a, checkA}, {b, false}}
-		listID, err := s.Create(ctx, ana, name, want)
+		listID, err := s.Create(ctx, ana, name, "", want)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -162,7 +162,7 @@ func FuzzExportImportRoundTrip(f *testing.F) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		gotName, got, err := ParseMarkdown(md)
+		gotName, got, _, err := ParseMarkdown(md)
 		if err != nil {
 			t.Fatalf("%q: %v", md, err)
 		}

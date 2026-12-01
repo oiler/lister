@@ -6,6 +6,13 @@ Milestone M15. A list shows its items with checkboxes, the default, or with bull
 
 Rulings: D136 (milestone order).
 
+## This folder
+
+| Path | What it is |
+|---|---|
+| `README.md` | This record |
+| `reviews/2026-12-01-code-review.md` | The agent review of this release's change, and what changed because of it |
+
 ## What the release changes
 
 | Path | What it is |
@@ -23,7 +30,7 @@ Rulings: D136 (milestone order).
 
 - **Values:** `checkbox`, `bullet`, or `number`, in `lists.style`, default `checkbox`. It's one of the list's options, so only the owner sets it, and it applies for everyone who opens the list.
 - **The options route** takes `"style"`. A page loaded before v0.14.0 leaves it out, which keeps the style as is, as `collab` already works. Any other value is `400`.
-- **Agents:** `get_list` includes the style. `set_checked` on a bullet or number list returns an error that says the list has no checkboxes. Adding and editing items work as for any list.
+- **Agents:** `get_list` and `list_lists` include the style. `set_checked` on a bullet or number list returns an error that says the list has no checkboxes. Adding and editing items work as for any list.
 
 ### Checks on bullet and number lists
 
@@ -42,7 +49,7 @@ Rulings: D136 (milestone order).
 
 - **Export,** and **Copy as Markdown,** write `- [ ] text` and `- [x] text` for checkboxes, `- text` for bullets, and `1. text`, `2. text` for numbers.
 - **Import** sets the style from the Markdown: any item with `[ ]` or `[x]` makes a checkbox list; otherwise, a list whose items are all numbered makes a number list, and anything else a bullet list. `import_markdown` for agents follows the same rule.
-- Export then import gives back the same style and items.
+- Export then import gives back the same style and items. Text that would read as a checkbox, such as "[x] done" on a bullet list, and text starting with a backslash, are exported with a backslash in front, which import removes.
 
 ## Human test
 

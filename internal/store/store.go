@@ -172,6 +172,8 @@ var migrations = []string{
 	// for 30 days.
 	`ALTER TABLE items ADD COLUMN deleted_at INTEGER;
 	CREATE INDEX items_trash ON items (deleted_at) WHERE deleted_at IS NOT NULL;`,
+	// List styles (v0.14.0): checkbox, bullet, or number.
+	`ALTER TABLE lists ADD COLUMN style TEXT NOT NULL DEFAULT 'checkbox';`,
 }
 
 // Open opens the database at path and brings its schema up to date.

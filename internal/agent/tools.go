@@ -21,8 +21,9 @@ type listSummary struct {
 	Name      string   `json:"name" jsonschema:"the list's title; empty for an untitled list"`
 	Role      string   `json:"role" jsonschema:"owner, or shared when someone else owns it"`
 	Owner     string   `json:"owner,omitempty" jsonschema:"the owner's email address, for a list shared with the person"`
-	ItemsLeft int      `json:"itemsLeft" jsonschema:"items not checked off"`
+	ItemsLeft int      `json:"itemsLeft" jsonschema:"items not checked off; every item on a bullet or number list"`
 	Total     int      `json:"total"`
+	Style     string   `json:"style" jsonschema:"checkbox, bullet, or number; only checkbox lists show checks"`
 	URL       string   `json:"url"`
 	Tags      []string `json:"tags" jsonschema:"the person's own tags on the list"`
 	Archived  bool     `json:"archived" jsonschema:"the person archived it: it's off their main index but still there"`
@@ -49,6 +50,7 @@ type listOut struct {
 	Role    string `json:"role" jsonschema:"owner, or shared when someone else owns it"`
 	Owner   string `json:"owner,omitempty"`
 	CanEdit bool   `json:"canEdit" jsonschema:"whether the person can add and edit items: true for the owner, and for a shared person when the owner turned on collab"`
+	Style   string `json:"style" jsonschema:"checkbox, bullet, or number; only checkbox lists show checks"`
 	URL     string `json:"url"`
 	Items   []item `json:"items"`
 }
@@ -102,7 +104,7 @@ type renameIn struct {
 }
 
 type importIn struct {
-	Markdown string `json:"markdown" jsonschema:"a Markdown checklist: an optional '# Title' line, then lines such as '- [ ] milk', '- [x] eggs', or '- bread'"`
+	Markdown string `json:"markdown" jsonschema:"a Markdown list: an optional '# Title' line, then lines such as '- [ ] milk', '- [x] eggs', '- bread', or '1. step'"`
 }
 
 var (
@@ -154,13 +156,13 @@ func (s *Server) addTools(srv *mcp.Server) {
 	mcp.AddTool(srv, &mcp.Tool{
 		Name:        "set_checked",
 		Title:       "Check or uncheck an item",
-		Description: "Checks an item off, or unchecks it, on a list the person owns or that's shared with them.",
+		Description: "Checks an item off, or unchecks it, on a list the person owns or that's shared with them. Only checkbox lists have checks; bullet and number lists don't.",
 		Annotations: idempotent,
 	}, s.setChecked)
 	mcp.AddTool(srv, &mcp.Tool{
 		Name:        "import_markdown",
 		Title:       "Create a list from Markdown",
-		Description: "Creates a list the person owns from a Markdown checklist. The first '# ' heading is the title; bullet and numbered lines are items, checked when they start with [x]. Other lines are skipped.",
+		Description: "Creates a list the person owns from Markdown. The first '# ' heading is the title; bullet and numbered lines are items, checked when they start with [x]. Other lines are skipped. Any [ ] or [x] makes a checkbox list; otherwise all-numbered lines make a number list, and anything else a bullet list.",
 		Annotations: additive,
 	}, s.importMarkdown)
 }
@@ -182,11 +184,11 @@ func (s *Server) listLists(ctx context.Context, req *mcp.CallToolRequest, _ stru
 	}
 	out := listListsOut{Lists: []listSummary{}}
 	for _, l := range own {
-		out.Lists = append(out.Lists, listSummary{ID: l.ID, Name: l.Name, Role: lists.RoleOwner, ItemsLeft: l.Unchecked, Total: l.Total, URL: s.listURL(l.ID),
+		out.Lists = append(out.Lists, listSummary{ID: l.ID, Name: l.Name, Role: lists.RoleOwner, ItemsLeft: l.Unchecked, Total: l.Total, Style: l.Style, URL: s.listURL(l.ID),
 			Tags: l.Tags, Archived: l.Archived, Pinned: l.Pinned})
 	}
 	for _, l := range shared {
-		out.Lists = append(out.Lists, listSummary{ID: l.ID, Name: l.Name, Role: lists.RoleShared, Owner: l.Owner, ItemsLeft: l.Unchecked, Total: l.Total, URL: s.listURL(l.ID),
+		out.Lists = append(out.Lists, listSummary{ID: l.ID, Name: l.Name, Role: lists.RoleShared, Owner: l.Owner, ItemsLeft: l.Unchecked, Total: l.Total, Style: l.Style, URL: s.listURL(l.ID),
 			Tags: l.Tags, Archived: l.Archived, Pinned: l.Pinned})
 	}
 	return nil, out, nil
@@ -204,7 +206,7 @@ func (s *Server) getList(ctx context.Context, req *mcp.CallToolRequest, in listI
 	if err != nil {
 		return nil, listOut{}, s.explain(err, "")
 	}
-	out := listOut{ID: l.ID, Name: l.Name, Role: l.Role, Owner: l.Owner, CanEdit: l.Role == lists.RoleOwner || l.Options.Collab, URL: s.listURL(l.ID), Items: []item{}}
+	out := listOut{ID: l.ID, Name: l.Name, Role: l.Role, Owner: l.Owner, CanEdit: l.Role == lists.RoleOwner || l.Options.Collab, Style: l.Options.Style, URL: s.listURL(l.ID), Items: []item{}}
 	for _, it := range l.Items {
 		out.Items = append(out.Items, item{ID: it.ID, Text: it.Text, Checked: it.Checked})
 	}
@@ -220,7 +222,7 @@ func (s *Server) createList(ctx context.Context, req *mcp.CallToolRequest, in cr
 	for i, t := range in.Items {
 		items[i] = lists.NewItem{Text: t}
 	}
-	id, err := s.Lists.Create(ctx, a, in.Name, items)
+	id, err := s.Lists.Create(ctx, a, in.Name, lists.StyleCheckbox, items)
 	if err != nil {
 		return nil, createdOut{}, s.explain(err, "")
 	}
@@ -287,6 +289,14 @@ func (s *Server) setChecked(ctx context.Context, req *mcp.CallToolRequest, in ch
 	if !lists.ValidID(in.ListID) || !lists.ValidID(in.ItemID) {
 		return nil, checkOut{}, errNoItem
 	}
+	// A check on a bullet or number list would save but never show.
+	style, err := s.Lists.Style(ctx, a, in.ListID)
+	if err != nil {
+		return nil, checkOut{}, s.explain(err, "")
+	}
+	if style != lists.StyleCheckbox {
+		return nil, checkOut{}, fmt.Errorf("This list uses %ss, so it has no checkboxes. The owner can switch it to checkboxes in its options.", style)
+	}
 	if _, err := s.Lists.PutItem(ctx, a, in.ListID, in.ItemID, lists.ItemPatch{Checked: &in.Checked}); err != nil {
 		if errors.Is(err, lists.ErrNotFound) {
 			return nil, checkOut{}, errNoItem
@@ -301,11 +311,11 @@ func (s *Server) importMarkdown(ctx context.Context, req *mcp.CallToolRequest, i
 	if err != nil {
 		return nil, createdOut{}, err
 	}
-	name, items, err := lists.ParseMarkdown(in.Markdown)
+	name, items, style, err := lists.ParseMarkdown(in.Markdown)
 	if err != nil {
 		return nil, createdOut{}, s.explain(err, "")
 	}
-	id, err := s.Lists.Create(ctx, a, name, items)
+	id, err := s.Lists.Create(ctx, a, name, style, items)
 	if err != nil {
 		return nil, createdOut{}, s.explain(err, "")
 	}

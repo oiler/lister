@@ -6,7 +6,7 @@
 			{{if or .Tags .Archived .Pinned}}<span class="index-list__tags">{{if .Pinned}}<span class="index-list__tag index-list__tag--mark">Pinned</span>{{end}}{{if .Archived}}<span class="index-list__tag index-list__tag--mark">Archived</span>{{end}}{{range .Tags}}<span class="index-list__tag">{{.}}</span>{{end}}</span>{{end}}
 		</span>
 		{{if .Owner}}<span class="index-list__owner">{{.Owner}}</span>{{end}}
-		<span class="index-list__count">{{.Unchecked}} left</span>
+		<span class="index-list__count">{{if eq .Style "checkbox"}}{{.Unchecked}} left{{else}}{{.Total}} {{if eq .Total 1}}item{{else}}items{{end}}{{end}}</span>
 	</a>
 </li>{{end}}
 {{template "head" "Lists"}}
@@ -97,7 +97,7 @@
 <dialog class="confirm share" id="import-dialog" aria-labelledby="import-heading">
 	<h2 id="import-heading">Import a list</h2>
 	<form class="import" id="import-form">
-		<label for="import-text">Paste a Markdown checklist</label>
+		<label for="import-text">Paste a Markdown list</label>
 		<textarea id="import-text" rows="8" required placeholder="# Groceries&#10;- [ ] Milk&#10;- [x] Eggs"></textarea>
 		<p class="share__note" id="import-note" data-state="error" role="status"></p>
 		<div class="confirm__actions">

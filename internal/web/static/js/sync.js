@@ -5,7 +5,7 @@
 
 /**
  * @typedef {{id: string, text: string, checked: boolean, position: number}} Item
- * @typedef {{hideSharedChecks: boolean, hideOwnerChecks: boolean, checkedLast: boolean, christmas?: boolean, collab?: boolean}} ListOptions
+ * @typedef {{hideSharedChecks: boolean, hideOwnerChecks: boolean, checkedLast: boolean, christmas?: boolean, collab?: boolean, style?: "checkbox" | "bullet" | "number"}} ListOptions
  * @typedef {{id: string, name: string, version: number, items: Item[], role?: "owner" | "shared", owner?: string, options?: ListOptions, createdAt?: number, editedAt?: number, pinned?: boolean}} ListData
  * @typedef {{method: "PUT" | "DELETE" | "POST", path: string, key: string, keys?: string[], drop?: boolean, body?: Record<string, unknown>, sent?: boolean}} Op
  *   keys: the items a request about several items covers, such as delete-checked; drop: it removes them.
@@ -84,7 +84,7 @@ export class ListSync {
 		this.createdAt = 0;
 		this.editedAt = 0;
 		/** @type {ListOptions} */
-		this.options = { hideSharedChecks: false, hideOwnerChecks: false, checkedLast: false, christmas: false, collab: false };
+		this.options = { hideSharedChecks: false, hideOwnerChecks: false, checkedLast: false, christmas: false, collab: false, style: "checkbox" };
 		/** @type {Map<string, Item>} */
 		this.items = new Map();
 		/** Whether the server has this list, or a queued op creates it. */

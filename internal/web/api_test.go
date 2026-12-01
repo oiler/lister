@@ -698,3 +698,43 @@ func TestDeleteCheckedTakesAThousandIDs(t *testing.T) {
 		t.Fatalf("got %d %s", resp.StatusCode, got)
 	}
 }
+
+// A page loaded before list styles sends options without a style, which
+// must keep the list's style.
+func TestOptionsWithoutStyleKeepIt(t *testing.T) {
+	ts, mail := newServer(t)
+	ana := signInClient(t, ts.URL, mail, "ana@example.com")
+	base := ts.URL + "/api/lists/" + listA
+	body(t, send(t, ana, "PUT", base, "application/json", `{"name":"Steps","create":true}`))
+	body(t, send(t, ana, "PUT", base+"/options", "application/json", `{"hideSharedChecks":false,"hideOwnerChecks":false,"checkedLast":false,"christmas":false,"collab":false,"style":"number"}`))
+	resp := send(t, ana, "PUT", base+"/options", "application/json", `{"hideSharedChecks":false,"hideOwnerChecks":false,"checkedLast":true,"christmas":false,"collab":true}`)
+	if b := body(t, resp); resp.StatusCode != 200 {
+		t.Fatalf("old options body: %d %s", resp.StatusCode, b)
+	}
+	if got := body(t, send(t, ana, "GET", base, "", "")); !strings.Contains(got, `"style":"number"`) || !strings.Contains(got, `"collab":true`) {
+		t.Fatalf("options: %s", got)
+	}
+	resp = send(t, ana, "PUT", base+"/options", "application/json", `{"hideSharedChecks":false,"hideOwnerChecks":false,"checkedLast":false,"christmas":false,"collab":false,"style":"stars"}`)
+	if body(t, resp); resp.StatusCode != 400 {
+		t.Fatalf("bad style: got %d, want 400", resp.StatusCode)
+	}
+	resp = send(t, ana, "PUT", base+"/options", "application/json", `{"hideSharedChecks":false,"hideOwnerChecks":false,"checkedLast":false,"christmas":false,"collab":false,"style":""}`)
+	if body(t, resp); resp.StatusCode != 400 {
+		t.Fatalf("empty style: got %d, want 400", resp.StatusCode)
+	}
+}
+
+func TestIndexCountsByStyle(t *testing.T) {
+	ts, mail := newServer(t)
+	ana := signInClient(t, ts.URL, mail, "ana@example.com")
+	base := ts.URL + "/api/lists/" + listA
+	body(t, send(t, ana, "PUT", base, "application/json", `{"name":"Steps","create":true}`))
+	body(t, send(t, ana, "PUT", base+"/items/"+itemA, "application/json", `{"text":"a","create":true,"checked":true}`))
+	if got := body(t, send(t, ana, "GET", ts.URL+"/", "", "")); !strings.Contains(got, "0 left") {
+		t.Fatalf("checkbox list: %s", got)
+	}
+	body(t, send(t, ana, "PUT", base+"/options", "application/json", `{"hideSharedChecks":false,"hideOwnerChecks":false,"checkedLast":false,"christmas":false,"collab":false,"style":"bullet"}`))
+	if got := body(t, send(t, ana, "GET", ts.URL+"/", "", "")); !strings.Contains(got, "1 item<") {
+		t.Fatalf("bullet list: %s", got)
+	}
+}

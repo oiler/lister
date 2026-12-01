@@ -47,6 +47,16 @@ var (
 	ErrNotEmpty = errors.New("lists: not empty")
 )
 
+// List styles: how a list shows its items. Bullet and number lists keep
+// their items' checks but don't show them.
+const (
+	StyleCheckbox = "checkbox"
+	StyleBullet   = "bullet"
+	StyleNumber   = "number"
+)
+
+func validStyle(s string) bool { return s == StyleCheckbox || s == StyleBullet || s == StyleNumber }
+
 // Roles a caller can have on a list.
 const (
 	RoleOwner  = "owner"
@@ -67,6 +77,7 @@ type Summary struct {
 	UpdatedAt int64  `json:"updatedAt"`
 	CreatedAt int64  `json:"createdAt"`
 	Owner     string `json:"owner,omitempty"` // set for lists shared with the caller
+	Style     string `json:"style"`
 	// The caller's own organization of the list (D117, D118, D120).
 	Tags     []string `json:"tags"`
 	Archived bool     `json:"archived"`
@@ -90,6 +101,9 @@ type Options struct {
 	Christmas bool `json:"christmas"`
 	// Collab lets shared people add, edit, and remove items (D115).
 	Collab bool `json:"collab"`
+	// Style is StyleCheckbox, StyleBullet, or StyleNumber. Only checkbox
+	// lists show checks; the check options above have no effect on others.
+	Style string `json:"style"`
 }
 
 type List struct {
@@ -221,10 +235,11 @@ func (s *Service) itemEditor(ctx context.Context, q queryer, a Actor, listID str
 
 // Whether an item shows as checked, in SQL, for each view. A check with no
 // checked_by, made before it existed or by a deleted user, is never hidden,
-// so it shows the same as it did before the hide options existed.
+// so it shows the same as it did before the hide options existed. Only a
+// checkbox list shows checks; other styles keep them hidden.
 const (
-	ownerSeesChecked  = `(i.checked = 1 AND NOT (l.hide_shared_checks = 1 AND i.checked_by IS NOT NULL AND i.checked_by != l.owner_id))`
-	sharedSeesChecked = `(i.checked = 1 AND NOT (l.hide_owner_checks = 1 AND i.checked_by IS NOT NULL AND i.checked_by = l.owner_id))`
+	ownerSeesChecked  = `(l.style = 'checkbox' AND i.checked = 1 AND NOT (l.hide_shared_checks = 1 AND i.checked_by IS NOT NULL AND i.checked_by != l.owner_id))`
+	sharedSeesChecked = `(l.style = 'checkbox' AND i.checked = 1 AND NOT (l.hide_owner_checks = 1 AND i.checked_by IS NOT NULL AND i.checked_by = l.owner_id))`
 )
 
 // Index returns the caller's own lists, most recently changed first. It
@@ -236,7 +251,7 @@ func (s *Service) Index(ctx context.Context, a Actor) ([]Summary, error) {
 		return nil, err
 	}
 	return s.summaries(ctx, a,
-		`SELECT l.id, l.name, l.updated_at, l.created_at, count(i.id), coalesce(sum(i.id IS NOT NULL AND NOT `+ownerSeesChecked+`), 0), ''
+		`SELECT l.id, l.name, l.updated_at, l.created_at, count(i.id), coalesce(sum(i.id IS NOT NULL AND NOT `+ownerSeesChecked+`), 0), '', l.style
 		 FROM lists l LEFT JOIN items i ON i.list_id = l.id AND i.deleted_at IS NULL
 		 WHERE l.owner_id = ?
 		 GROUP BY l.id ORDER BY l.updated_at DESC, l.id`, a.ID)
@@ -245,7 +260,7 @@ func (s *Service) Index(ctx context.Context, a Actor) ([]Summary, error) {
 // Shared returns lists other people shared with the caller.
 func (s *Service) Shared(ctx context.Context, a Actor) ([]Summary, error) {
 	return s.summaries(ctx, a,
-		`SELECT l.id, l.name, l.updated_at, l.created_at, count(i.id), coalesce(sum(i.id IS NOT NULL AND NOT `+sharedSeesChecked+`), 0), u.email
+		`SELECT l.id, l.name, l.updated_at, l.created_at, count(i.id), coalesce(sum(i.id IS NOT NULL AND NOT `+sharedSeesChecked+`), 0), u.email, l.style
 		 FROM shares sh
 		 JOIN lists l ON l.id = sh.list_id
 		 JOIN users u ON u.id = l.owner_id
@@ -263,7 +278,7 @@ func (s *Service) summaries(ctx context.Context, a Actor, query string, args ...
 	out := []Summary{}
 	for rows.Next() {
 		x := Summary{Tags: []string{}}
-		if err := rows.Scan(&x.ID, &x.Name, &x.UpdatedAt, &x.CreatedAt, &x.Total, &x.Unchecked, &x.Owner); err != nil {
+		if err := rows.Scan(&x.ID, &x.Name, &x.UpdatedAt, &x.CreatedAt, &x.Total, &x.Unchecked, &x.Owner, &x.Style); err != nil {
 			rows.Close()
 			return nil, err
 		}
@@ -285,10 +300,10 @@ func (s *Service) Get(ctx context.Context, a Actor, listID string) (List, error)
 	l := List{ID: listID, Role: role, Items: []Item{}}
 	var owner string
 	if err := s.DB.QueryRowContext(ctx,
-		`SELECT l.name, l.version, u.email, l.hide_shared_checks, l.hide_owner_checks, l.checked_last, l.christmas, l.collab, l.created_at, l.edited_at
+		`SELECT l.name, l.version, u.email, l.hide_shared_checks, l.hide_owner_checks, l.checked_last, l.christmas, l.collab, l.style, l.created_at, l.edited_at
 		 FROM lists l JOIN users u ON u.id = l.owner_id WHERE l.id = ?`,
 		listID).Scan(&l.Name, &l.Version, &owner, &l.Options.HideSharedChecks, &l.Options.HideOwnerChecks, &l.Options.CheckedLast, &l.Options.Christmas,
-		&l.Options.Collab, &l.CreatedAt, &l.EditedAt); err != nil {
+		&l.Options.Collab, &l.Options.Style, &l.CreatedAt, &l.EditedAt); err != nil {
 		return List{}, err
 	}
 	seesChecked := ownerSeesChecked
@@ -297,7 +312,7 @@ func (s *Service) Get(ctx context.Context, a Actor, listID string) (List, error)
 		// Shared people learn that the owner can't see their checks, so the
 		// page can tell them (the owner's call, v0.6.0). They don't learn
 		// whether the owner hides their own checks.
-		l.Options = Options{HideSharedChecks: l.Options.HideSharedChecks, CheckedLast: l.Options.CheckedLast, Christmas: l.Options.Christmas, Collab: l.Options.Collab}
+		l.Options = Options{HideSharedChecks: l.Options.HideSharedChecks, CheckedLast: l.Options.CheckedLast, Christmas: l.Options.Christmas, Collab: l.Options.Collab, Style: l.Options.Style}
 		seesChecked = sharedSeesChecked
 	}
 	rows, err := s.DB.QueryContext(ctx,
@@ -323,6 +338,16 @@ func (s *Service) Get(ctx context.Context, a Actor, listID string) (List, error)
 		err = nil
 	}
 	return l, err
+}
+
+// Style returns the style of a list the caller can see.
+func (s *Service) Style(ctx context.Context, a Actor, listID string) (string, error) {
+	if _, err := s.access(ctx, s.DB, a, listID); err != nil {
+		return "", err
+	}
+	var style string
+	err := s.DB.QueryRowContext(ctx, `SELECT style FROM lists WHERE id = ?`, listID).Scan(&style)
+	return style, err
 }
 
 // PutList renames a list the caller owns. With create, it also makes the
@@ -582,17 +607,24 @@ func checker(p ItemPatch, a Actor) any {
 	return nil
 }
 
-// SetOptions sets a list's options. Owner only. It returns the list's new
-// version, so other open pages pick up the change.
+// SetOptions sets a list's options. Owner only. An empty style is
+// checkbox. It returns the list's new version, so other open pages pick up
+// the change.
 func (s *Service) SetOptions(ctx context.Context, a Actor, listID string, o Options) (int64, error) {
+	if o.Style == "" {
+		o.Style = StyleCheckbox
+	}
+	if !validStyle(o.Style) {
+		return 0, ErrInvalid
+	}
 	var version int64
 	err := s.inTx(ctx, func(tx *sql.Tx) error {
 		if err := s.ownerOnly(ctx, tx, a, listID); err != nil {
 			return err
 		}
 		if _, err := tx.ExecContext(ctx,
-			`UPDATE lists SET hide_shared_checks = ?, hide_owner_checks = ?, checked_last = ?, christmas = ?, collab = ? WHERE id = ?`,
-			o.HideSharedChecks, o.HideOwnerChecks, o.CheckedLast, o.Christmas && o.HideSharedChecks, o.Collab, listID); err != nil {
+			`UPDATE lists SET hide_shared_checks = ?, hide_owner_checks = ?, checked_last = ?, christmas = ?, collab = ?, style = ? WHERE id = ?`,
+			o.HideSharedChecks, o.HideOwnerChecks, o.CheckedLast, o.Christmas && o.HideSharedChecks, o.Collab, o.Style, listID); err != nil {
 			return err
 		}
 		var err error
@@ -616,12 +648,20 @@ func (s *Service) Export(ctx context.Context, a Actor, listID string) (string, s
 	if l.Name != "" {
 		fmt.Fprintf(&b, "# %s\n\n", l.Name)
 	}
-	for _, it := range l.Items {
-		box := " "
-		if it.Checked {
-			box = "x"
+	for n, it := range l.Items {
+		text := escapeItem(it.Text)
+		switch l.Options.Style {
+		case StyleBullet:
+			fmt.Fprintf(&b, "- %s\n", text)
+		case StyleNumber:
+			fmt.Fprintf(&b, "%d. %s\n", n+1, text)
+		default:
+			box := " "
+			if it.Checked {
+				box = "x"
+			}
+			fmt.Fprintf(&b, "- [%s] %s\n", box, text)
 		}
-		fmt.Fprintf(&b, "- [%s] %s\n", box, it.Text)
 	}
 	return l.Name, b.String(), nil
 }

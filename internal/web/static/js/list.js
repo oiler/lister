@@ -132,6 +132,10 @@ function makeRow(id) {
 	box.setAttribute("aria-label", "Done");
 	box.addEventListener("change", () => sync.setChecked(id, box.checked));
 
+	// Bullet and number lists show this in place of the checkbox.
+	const marker = document.createElement("span");
+	marker.className = "item__marker";
+
 	const text = document.createElement("textarea");
 	text.className = "item__text";
 	text.rows = 1;
@@ -203,7 +207,7 @@ function makeRow(id) {
 	// Android's long press would open a menu during a hold.
 	grip.addEventListener("contextmenu", (e) => (hold || drag) && e.preventDefault());
 
-	li.append(grip, box, text, link, del);
+	li.append(grip, box, marker, text, link, del);
 	return li;
 }
 
@@ -519,6 +523,11 @@ function focusEnd(el) {
 	el.setSelectionRange(el.value.length, el.value.length);
 }
 
+/** The list's style; only checkbox lists show checks and their options. */
+function style() {
+	return sync.options.style ?? "checkbox";
+}
+
 /** Whether this person can add, edit, and remove items: the owner, or a shared person on a collab list. */
 function canEditItems() {
 	return sync.role !== "shared" || !!sync.options.collab;
@@ -561,7 +570,10 @@ function applyRole() {
 function showSharedBy() {
 	const sharedView = sync.role === "shared";
 	const by = $("shared-by");
-	const can = sync.options.collab ? "You can add, edit, and check items." : "You can check items off.";
+	const checks = style() === "checkbox";
+	const can = sync.options.collab
+		? checks ? "You can add, edit, and check items." : "You can add and edit items."
+		: checks ? "You can check items off." : "You can view it.";
 	const byText = sharedView ? `Shared by ${sync.owner}. ${can}` : "";
 	if (by.textContent !== byText) by.textContent = byText;
 	by.hidden = !sharedView;
@@ -570,7 +582,7 @@ function showSharedBy() {
 	// was taken (D97), just not who took it or when.
 	const note = $("shared-note");
 	let noteText = "";
-	if (sharedView && sync.options.hideSharedChecks) {
+	if (sharedView && checks && sync.options.hideSharedChecks) {
 		noteText = sync.options.christmas
 			? `${sync.owner} won't see which items you check, so you can pick a gift without spoiling the surprise. Anyone else this list is shared with can, so you won't pick the same thing.`
 			: `${sync.owner} won't see which items you check. Anyone else this list is shared with can.`;
@@ -591,7 +603,9 @@ function render() {
 	if (loaded && `${sync.role}:${canEditItems()}` !== shownMode) applyRole();
 	showSharedBy();
 	showDates();
-	const christmas = !!sync.options.christmas;
+	main.dataset.style = style();
+	// Christmas mode is a check option, so it's off on bullet and number lists.
+	const christmas = !!sync.options.christmas && style() === "checkbox";
 	document.documentElement.classList.toggle("christmas", christmas);
 	// The browser bar matches the page. Keep these in step with app.css and layout.html.
 	$("theme-light").setAttribute("content", christmas ? "#fbf5ea" : "#fbfaf7");
@@ -623,6 +637,11 @@ function render() {
 		li.classList.toggle("item--checked", item.checked);
 		const changed = (document.activeElement !== text || !sync.isPending(item.id, "text")) && setValue(text, item.text);
 		showLink(li, text.value);
+		const marker = /** @type {HTMLElement} */ (li.querySelector(".item__marker"));
+		const mark = style() === "number" ? `${order.length + checkedOrder.length + 1}.` : style() === "bullet" ? "•" : "";
+		if (marker.textContent !== mark) marker.textContent = mark;
+		// A number is part of the item for a screen reader; a bullet isn't.
+		marker.toggleAttribute("aria-hidden", style() !== "number");
 		(grouped && item.checked ? checkedOrder : order).push(li);
 		if (created || changed) requestAnimationFrame(() => grow(text));
 	}
@@ -976,10 +995,27 @@ $("options").addEventListener("click", () => {
 	optChristmas.checked = !!sync.options.christmas;
 	optCollab.checked = !!sync.options.collab;
 	optPin.checked = sync.pinned;
+	for (const r of styleRadios) r.checked = r.value === style();
+	showCheckOptions();
 	syncChristmasBox();
 	optionsNote.textContent = "";
 	optionsDialog.showModal();
 });
+
+/** @type {HTMLInputElement[]} */
+const styleRadios = [...optionsDialog.querySelectorAll("input[name=style]")].map((el) => /** @type {HTMLInputElement} */ (el));
+
+/** The chosen style in the dialog. @returns {"checkbox" | "bullet" | "number"} */
+function chosenStyle() {
+	const v = styleRadios.find((r) => r.checked)?.value;
+	return v === "bullet" || v === "number" ? v : "checkbox";
+}
+
+/** Bullet and number lists hide the check options; their values are kept. */
+function showCheckOptions() {
+	const checks = chosenStyle() === "checkbox";
+	optionsDialog.querySelectorAll(".options__check").forEach((el) => /** @type {HTMLElement} */ (el).hidden = !checks);
+}
 
 /** Christmas mode is a sub-option of hiding others' checks, for gift lists. */
 function syncChristmasBox() {
@@ -1006,6 +1042,7 @@ async function saveOptions() {
 		checkedLast: optCheckedLast.checked,
 		christmas: optChristmas.checked,
 		collab: optCollab.checked,
+		style: chosenStyle(),
 	};
 	const res = await fetch(`${apiPath}/options`, {
 		method: "PUT",
@@ -1021,6 +1058,9 @@ async function saveOptions() {
 		const data = await res.json().catch(() => ({}));
 		if (typeof data.version === "number") sync.written = Math.max(sync.written, data.version);
 		sync.options = options;
+		// The server hides checks on bullet and number lists; hide them here
+		// until the poll brings its copy, so nothing shows as checked meanwhile.
+		if (options.style !== "checkbox") for (const item of sync.items.values()) item.checked = false;
 		render();
 		poll();
 	} else {
@@ -1029,6 +1069,12 @@ async function saveOptions() {
 	}
 }
 for (const box of [optHideShared, optHideOwner, optCheckedLast, optChristmas, optCollab]) box.addEventListener("change", saveOptions);
+for (const r of styleRadios) {
+	r.addEventListener("change", () => {
+		showCheckOptions();
+		saveOptions();
+	});
+}
 
 $("delete-list").addEventListener("click", () => {
 	optionsDialog.close();

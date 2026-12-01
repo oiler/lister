@@ -99,6 +99,7 @@ None. Lists sit on the page. The index shows lists as rows separated by dividers
 - **Undo bar:** after a delete, a bar along the bottom on the raised color with the level 1 shadow: "Deleted "milk"" or "Deleted 4 items", and a quiet **Undo** on the right. It goes after 6 seconds, but not while the pointer or focus is in it. Deleting an empty item shows no bar.
 - **Trash:** a dialog listing deleted items, newest first, each with its text, a muted "Deleted today at 3:40 PM", and a quiet **Restore**. A line says items stay for 30 days.
 - **Title:** a borderless field with the placeholder "Title". It can stay empty.
+- **List styles:** the options dialog starts with a **Style** group of radio buttons: **Checkboxes**, **Bullets**, and **Numbers**. Bullet and number lists show a muted marker in the checkbox's 3rem place, "•" centered or "1." aligned right in tabular figures, and the dialog hides the check options. The index's count reads "5 items" for them instead of "3 left".
 - **Checkbox:** uses `accent-color` with the accent token. A checked item stays where it is, and its text takes the checked color with a line through it.
 
 ### Badges and pills

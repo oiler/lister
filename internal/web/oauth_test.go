@@ -300,7 +300,7 @@ func TestImportAPI(t *testing.T) {
 		t.Fatalf("imported list: %s", got)
 	}
 	resp = send(t, c, "POST", ts.URL+"/api/lists/import", "application/json", `{"markdown":"no items here"}`)
-	if got := body(t, resp); resp.StatusCode != 400 || !strings.Contains(got, "No checklist items found.") {
+	if got := body(t, resp); resp.StatusCode != 400 || !strings.Contains(got, "No list items found.") {
 		t.Fatalf("bad import: %d %s", resp.StatusCode, got)
 	}
 	// A 1,000-item import is over the usual 16 KB body limit.

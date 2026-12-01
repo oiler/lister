@@ -54,13 +54,19 @@
 <dialog class="confirm share" id="options-dialog" aria-labelledby="options-heading">
 	<h2 id="options-heading">List options</h2>
 	<fieldset class="options">
-		<legend>When this list is shared</legend>
-		<label><input type="checkbox" id="opt-hide-shared"> Hide what others check from me</label>
-		<label class="options__sub"><input type="checkbox" id="opt-christmas" disabled> Christmas mode, for everyone who opens this list. Needs the option above.</label>
-		<label><input type="checkbox" id="opt-hide-owner"> Hide what I check from others</label>
-		<label><input type="checkbox" id="opt-collab"> Let people I share with add, edit, and remove items</label>
+		<legend>Style</legend>
+		<label><input type="radio" name="style" value="checkbox"> Checkboxes</label>
+		<label><input type="radio" name="style" value="bullet"> Bullets</label>
+		<label><input type="radio" name="style" value="number"> Numbers</label>
 	</fieldset>
 	<fieldset class="options">
+		<legend>When this list is shared</legend>
+		<label class="options__check"><input type="checkbox" id="opt-hide-shared"> Hide what others check from me</label>
+		<label class="options__sub options__check"><input type="checkbox" id="opt-christmas" disabled> Christmas mode, for everyone who opens this list. Needs the option above.</label>
+		<label class="options__check"><input type="checkbox" id="opt-hide-owner"> Hide what I check from others</label>
+		<label><input type="checkbox" id="opt-collab"> Let people I share with add, edit, and remove items</label>
+	</fieldset>
+	<fieldset class="options options__check">
 		<legend>Order</legend>
 		<label><input type="checkbox" id="opt-checked-last"> Move checked items to the end</label>
 	</fieldset>
@@ -81,7 +87,7 @@
 
 <dialog class="confirm share" id="share-dialog" aria-labelledby="share-heading">
 	<h2 id="share-heading">Share this list</h2>
-	<p>People you add can see the list and check items off. They sign in with their email address.</p>
+	<p>People you add can see the list, and check items off on a checkbox list. They sign in with their email address.</p>
 	<ul class="share__people" id="share-people"></ul>
 	<form class="share__add" id="share-form">
 		<label for="share-email">Email address</label>

@@ -273,6 +273,23 @@ form > button[type="submit"]:not(.button) {
 
 .item__text:focus-visible { outline: none; }
 
+/* Bullet and number lists: a marker as wide as the checkbox and its margins. */
+.item__marker { display: none; }
+[data-style="bullet"] .item__check, [data-style="number"] .item__check { display: none; }
+[data-style="bullet"] .item__marker, [data-style="number"] .item__marker {
+	display: block;
+	flex: none;
+	/* Grows for "1000." instead of running into the text. */
+	min-width: 3rem;
+	padding: 0.75rem 0.625rem 0.75rem 0;
+	font-size: 1.0625rem;
+	line-height: 1.45;
+	color: var(--muted);
+	text-align: right;
+	font-variant-numeric: tabular-nums;
+}
+[data-style="bullet"] .item__marker { padding-right: 0; text-align: center; }
+
 .item__link {
 	flex: none;
 	display: grid;

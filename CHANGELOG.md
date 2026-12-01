@@ -4,6 +4,12 @@ What shipped, for someone who uses it. The format is based on [Keep a Changelog]
 
 ## [Unreleased]
 
+### Added
+
+- A list can show bullets or numbers instead of checkboxes: choose **Style** in its options. Checks are kept while hidden and come back when you switch to checkboxes again.
+- Export and **Copy as Markdown** write bullet and number lists as `- item` and `1. item`.
+- Importing Markdown picks the style: a checklist imports with checkboxes, a numbered list with numbers, and a plain list with bullets.
+
 ## [0.13.0] - 2026-12-01
 
 ### Added

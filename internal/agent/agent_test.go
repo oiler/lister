@@ -189,11 +189,11 @@ func TestOwnerFlow(t *testing.T) {
 func TestSharedPersonPermissions(t *testing.T) {
 	e := newEnv(t)
 	ana := lists.Actor{ID: 1, Email: "ana@example.com"}
-	listID, err := e.lists.Create(ctx, ana, "Gifts", []lists.NewItem{{Text: "scarf"}})
+	listID, err := e.lists.Create(ctx, ana, "Gifts", "", []lists.NewItem{{Text: "scarf"}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	private, _ := e.lists.Create(ctx, ana, "Private", []lists.NewItem{{Text: "secret"}})
+	private, _ := e.lists.Create(ctx, ana, "Private", "", []lists.NewItem{{Text: "secret"}})
 	if _, err := e.lists.AddShare(ctx, ana, listID, "bo@example.com"); err != nil {
 		t.Fatal(err)
 	}
@@ -229,7 +229,7 @@ func TestImportMarkdown(t *testing.T) {
 	if created.Name != "Trip" || created.Items != 2 {
 		t.Fatalf("got %+v", created)
 	}
-	if msg := call(t, cs, "import_markdown", map[string]any{"markdown": "just prose"}, nil); msg != "No checklist items found." {
+	if msg := call(t, cs, "import_markdown", map[string]any{"markdown": "just prose"}, nil); msg != "No list items found." {
 		t.Fatalf("got %q", msg)
 	}
 }
@@ -252,7 +252,7 @@ func TestWriteLimit(t *testing.T) {
 func TestCollabAndEditTools(t *testing.T) {
 	e := newEnv(t)
 	ana := lists.Actor{ID: 1, Email: "ana@example.com"}
-	listID, _ := e.lists.Create(ctx, ana, "Groceries", []lists.NewItem{{Text: "coffee"}})
+	listID, _ := e.lists.Create(ctx, ana, "Groceries", "", []lists.NewItem{{Text: "coffee"}})
 	if _, err := e.lists.AddShare(ctx, ana, listID, "bo@example.com"); err != nil {
 		t.Fatal(err)
 	}
@@ -295,7 +295,7 @@ func TestCollabAndEditTools(t *testing.T) {
 func TestEditToolsRefuseBlankAndAreMarkedDestructive(t *testing.T) {
 	e := newEnv(t)
 	ana := lists.Actor{ID: 1, Email: "ana@example.com"}
-	listID, _ := e.lists.Create(ctx, ana, "Groceries", []lists.NewItem{{Text: "coffee"}})
+	listID, _ := e.lists.Create(ctx, ana, "Groceries", "", []lists.NewItem{{Text: "coffee"}})
 	cs := e.session(t, e.token(t, 1))
 	var l listOut
 	call(t, cs, "get_list", map[string]any{"list_id": listID}, &l)
@@ -319,8 +319,8 @@ func TestEditToolsRefuseBlankAndAreMarkedDestructive(t *testing.T) {
 func TestListListsShowsTagsArchiveAndPin(t *testing.T) {
 	e := newEnv(t)
 	ana := lists.Actor{ID: 1, Email: "ana@example.com"}
-	home, _ := e.lists.Create(ctx, ana, "Home", nil)
-	old, _ := e.lists.Create(ctx, ana, "Old", nil)
+	home, _ := e.lists.Create(ctx, ana, "Home", "", nil)
+	old, _ := e.lists.Create(ctx, ana, "Old", "", nil)
 	e.lists.Bulk(ctx, ana, []string{home}, lists.BulkTag, "house")
 	e.lists.Bulk(ctx, ana, []string{home}, lists.BulkPin, "")
 	e.lists.Bulk(ctx, ana, []string{old}, lists.BulkArchive, "")
@@ -336,5 +336,28 @@ func TestListListsShowsTagsArchiveAndPin(t *testing.T) {
 	}
 	if o := got["Old"]; !o.Archived {
 		t.Fatalf("Old: %+v", o)
+	}
+}
+
+func TestStylesForAgents(t *testing.T) {
+	e := newEnv(t)
+	cs := e.session(t, e.token(t, 1))
+	var created createdOut
+	if msg := call(t, cs, "import_markdown", map[string]any{"markdown": "1. one\n2. two\n"}, &created); msg != "" {
+		t.Fatal(msg)
+	}
+	var l listOut
+	call(t, cs, "get_list", map[string]any{"list_id": created.ID}, &l)
+	if l.Style != lists.StyleNumber {
+		t.Fatalf("style: %+v", l)
+	}
+	msg := call(t, cs, "set_checked", map[string]any{"list_id": created.ID, "item_id": l.Items[0].ID, "checked": true}, nil)
+	if !strings.Contains(msg, "no checkboxes") {
+		t.Fatalf("set_checked on a number list: %q", msg)
+	}
+	var all listListsOut
+	call(t, cs, "list_lists", nil, &all)
+	if all.Lists[0].Style != lists.StyleNumber {
+		t.Fatalf("list_lists: %+v", all.Lists)
 	}
 }

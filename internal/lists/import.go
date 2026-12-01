@@ -31,25 +31,41 @@ func (e *ImportError) Error() string {
 
 func (e *ImportError) Unwrap() error { return ErrInvalid }
 
+// boxLike matches item text that import would read as a checkbox.
+var boxLike = regexp.MustCompile(`^\[[ xX]\](?:[ \t]|$)`)
+
+// escapeItem writes an item's text for Export so ParseMarkdown reads it
+// back as text: a backslash goes before text that would read as a checkbox,
+// such as "[x] done" on a bullet list, and before a leading backslash.
+func escapeItem(text string) string {
+	if strings.HasPrefix(text, `\`) || boxLike.MatchString(text) {
+		return `\` + text
+	}
+	return text
+}
+
 // A list item: a bullet or number, then an optional [ ], [x], or [X]
 // followed by a space or the end of the line, then the text.
 var itemLine = regexp.MustCompile(`^(?:[-*+]|\d{1,9}[.)])[ \t]+(?:\[([ xX])\](?:[ \t]+|$))?(.*)$`)
 
-// ParseMarkdown reads a Markdown checklist: the first "# " heading before any
+// ParseMarkdown reads a Markdown list: the first "# " heading before any
 // item is the title, and each bullet or numbered line is an item, checked
 // when it starts with [x]. Other lines are skipped, and so are items with no
-// text and rules such as "* * *". It reads Export's output back exactly,
-// apart from those items and spaces at the ends of the title and items.
-func ParseMarkdown(md string) (string, []NewItem, error) {
+// text and rules such as "* * *". It also returns the list's style: checkbox
+// when any item has a box, number when every item is numbered, and bullet
+// otherwise. It reads Export's output back exactly, apart from those items
+// and spaces at the ends of the title and items.
+func ParseMarkdown(md string) (string, []NewItem, string, error) {
 	var title string
 	items := []NewItem{}
+	boxes, numbered := false, true
 	for n, line := range strings.Split(md, "\n") {
 		// Tabs would fail validText, and in pasted text they're spacing.
 		line = strings.TrimSpace(strings.ReplaceAll(line, "\t", " "))
 		if len(items) == 0 && title == "" && strings.HasPrefix(line, "# ") {
 			title = strings.TrimSpace(line[2:])
 			if !validText(title, MaxNameRunes) {
-				return "", nil, &ImportError{n + 1, fmt.Sprintf("The title is over %d characters or has a control character.", MaxNameRunes)}
+				return "", nil, "", &ImportError{n + 1, fmt.Sprintf("The title is over %d characters or has a control character.", MaxNameRunes)}
 			}
 			continue
 		}
@@ -58,31 +74,44 @@ func ParseMarkdown(md string) (string, []NewItem, error) {
 			continue
 		}
 		text := strings.TrimSpace(m[2])
+		// A backslash keeps a leading "[" or "\" as text, as escapeItem writes it.
+		if strings.HasPrefix(text, `\[`) || strings.HasPrefix(text, `\\`) {
+			text = text[1:]
+		}
 		if strings.Trim(text, "-*_ ") == "" {
 			continue // empty, or a rule such as "* * *" or "- - -"
 		}
 		if !validText(text, MaxTextRunes) {
-			return "", nil, &ImportError{n + 1, fmt.Sprintf("The item is over %d characters or has a control character.", MaxTextRunes)}
+			return "", nil, "", &ImportError{n + 1, fmt.Sprintf("The item is over %d characters or has a control character.", MaxTextRunes)}
 		}
 		if len(items) == MaxItems {
-			return "", nil, &ImportError{0, fmt.Sprintf("A list holds up to %d items.", MaxItems)}
+			return "", nil, "", &ImportError{0, fmt.Sprintf("A list holds up to %d items.", MaxItems)}
 		}
 		items = append(items, NewItem{Text: text, Checked: m[1] == "x" || m[1] == "X"})
+		boxes = boxes || m[1] != ""
+		numbered = numbered && line[0] >= '0' && line[0] <= '9'
 	}
 	if len(items) == 0 {
-		return "", nil, &ImportError{0, "No checklist items found."}
+		return "", nil, "", &ImportError{0, "No list items found."}
 	}
-	return title, items, nil
+	style := StyleBullet
+	switch {
+	case boxes:
+		style = StyleCheckbox
+	case numbered:
+		style = StyleNumber
+	}
+	return title, items, style, nil
 }
 
-// Import creates a list the caller owns from a Markdown checklist, and
-// returns its ID. A refused line creates nothing.
+// Import creates a list the caller owns from a Markdown list, in the style
+// the Markdown uses, and returns its ID. A refused line creates nothing.
 func (s *Service) Import(ctx context.Context, a Actor, md string) (string, error) {
-	title, items, err := ParseMarkdown(md)
+	title, items, style, err := ParseMarkdown(md)
 	if err != nil {
 		return "", err
 	}
-	return s.Create(ctx, a, title, items)
+	return s.Create(ctx, a, title, style, items)
 }
 
 // NewID returns a random UUID version 4, the form of list and item IDs.
@@ -94,10 +123,13 @@ func NewID() string {
 	return fmt.Sprintf("%x-%x-%x-%x-%x", b[0:4], b[4:6], b[6:8], b[8:10], b[10:16])
 }
 
-// Create makes a list the caller owns, with a title and items, in one
-// transaction, and returns its ID.
-func (s *Service) Create(ctx context.Context, a Actor, name string, items []NewItem) (string, error) {
-	if !validText(name, MaxNameRunes) || len(items) > MaxItems {
+// Create makes a list the caller owns, with a title, a style, and items, in
+// one transaction, and returns its ID. An empty style is checkbox.
+func (s *Service) Create(ctx context.Context, a Actor, name, style string, items []NewItem) (string, error) {
+	if style == "" {
+		style = StyleCheckbox
+	}
+	if !validText(name, MaxNameRunes) || !validStyle(style) || len(items) > MaxItems {
 		return "", ErrInvalid
 	}
 	for _, it := range items {
@@ -108,6 +140,9 @@ func (s *Service) Create(ctx context.Context, a Actor, name string, items []NewI
 	listID := NewID()
 	err := s.inTx(ctx, func(tx *sql.Tx) error {
 		if err := s.createList(ctx, tx, a, listID, name); err != nil {
+			return err
+		}
+		if _, err := tx.ExecContext(ctx, `UPDATE lists SET style = ? WHERE id = ?`, style, listID); err != nil {
 			return err
 		}
 		return s.appendItems(ctx, tx, a, listID, items)
