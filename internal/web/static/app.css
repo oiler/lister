@@ -364,6 +364,30 @@ form > button[type="submit"]:not(.button) {
 
 .missing { color: var(--muted); }
 
+.items__heading { margin: 1.5rem 0 0.25rem; color: var(--muted); font-size: 0.875rem; font-weight: 400; }
+/* Quiet actions below the items: Delete checked items and Trash. */
+.list-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 1rem 0 0; }
+
+/* Undo after a delete: a bar along the bottom, like the index's select bar. */
+.undo-bar {
+	position: fixed;
+	inset: auto 0 0;
+	z-index: 1;
+	display: flex;
+	align-items: center;
+	gap: 0.5rem;
+	padding: 0.5rem max(var(--gutter), calc((100% - 40rem) / 2 + var(--gutter))) calc(0.5rem + env(safe-area-inset-bottom));
+	background: var(--raised);
+	box-shadow: var(--shadow-1);
+}
+
+.undo-bar__text { flex: 1; min-width: 0; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.undoing .page { padding-bottom: 5rem; }
+
+.trash__item { padding-block: 0.5rem; }
+.trash__text { display: grid; gap: 0.125rem; min-width: 0; overflow-wrap: anywhere; }
+.trash__when { color: var(--muted); font-size: 0.8125rem; }
+
 /* Confirm dialog */
 
 .confirm {

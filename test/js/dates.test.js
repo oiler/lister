@@ -1,7 +1,7 @@
 // @ts-check
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { describeDates } from "../../internal/web/static/js/dates.js";
+import { describeDates, describeDeleted } from "../../internal/web/static/js/dates.js";
 
 const opts = { locale: "en-US", timeZone: "UTC" };
 const at = (/** @type {string} */ iso) => Date.parse(iso) / 1000;
@@ -33,4 +33,9 @@ test("days follow the time zone", () => {
 
 test("no dates yet, no line", () => {
 	assert.equal(describeDates(0, 0, now, opts), "");
+});
+
+test("when a trashed item was deleted", () => {
+	assert.equal(describeDeleted(at("2026-11-27T15:40:00Z"), now, opts), "Deleted today at 3:40 PM");
+	assert.equal(describeDeleted(at("2026-11-20T08:05:00Z"), now, opts), "Deleted Nov 20");
 });

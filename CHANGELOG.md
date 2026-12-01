@@ -4,6 +4,18 @@ What shipped, for someone who uses it. The format is based on [Keep a Changelog]
 
 ## [Unreleased]
 
+### Added
+
+- Deleted items go to the list's trash for 30 days. Right after a delete, **Undo** at the bottom of the page puts the item back where it was, and **Trash** below the list restores items later.
+- **Delete checked items** below the list clears every checked item at once, such as after a grocery trip. With hidden checks, it deletes only the checks you can see.
+- **Copy as Markdown** in a list's options copies the whole list, in the same format as **Export as Markdown**.
+- With **Move checked items to the end** on, checked items show under a "Checked" heading, and **Add item** sits above it.
+
+### Changed
+
+- Staying signed in: a sign-in now lasts 30 days from the last time you use lister, not from when you signed in.
+- Deleting an empty item is permanent and doesn't go to the trash.
+
 ## [0.12.1] - 2026-11-30
 
 ### Changed

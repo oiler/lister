@@ -25,6 +25,9 @@ func (s *Server) apiRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("DELETE /api/lists/{list}", s.api(s.apiDeleteList))
 	mux.HandleFunc("PUT /api/lists/{list}/items/{item}", s.api(s.apiPutItem))
 	mux.HandleFunc("DELETE /api/lists/{list}/items/{item}", s.api(s.apiDeleteItem))
+	mux.HandleFunc("POST /api/lists/{list}/delete-checked", s.api(s.apiDeleteChecked))
+	mux.HandleFunc("GET /api/lists/{list}/trash", s.api(s.apiTrash))
+	mux.HandleFunc("POST /api/lists/{list}/trash/restore", s.api(s.apiRestore))
 	mux.HandleFunc("PUT /api/lists/{list}/options", s.api(s.apiSetOptions))
 	mux.HandleFunc("GET /api/lists/{list}/export", s.api(s.apiExport))
 	mux.HandleFunc("GET /api/lists/{list}/shares", s.api(s.apiShares))
@@ -230,6 +233,47 @@ func (s *Server) apiPutItem(w http.ResponseWriter, r *http.Request, u auth.User)
 
 func (s *Server) apiDeleteItem(w http.ResponseWriter, r *http.Request, u auth.User) error {
 	v, err := s.Lists.DeleteItem(r.Context(), actor(u), r.PathValue("list"), r.PathValue("item"))
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusOK, map[string]int64{"version": v})
+	return nil
+}
+
+// itemIDs is a request body naming items, for deleting checked items and
+// restoring from the trash.
+type itemIDs struct {
+	IDs []string `json:"ids"`
+}
+
+func (s *Server) apiDeleteChecked(w http.ResponseWriter, r *http.Request, u auth.User) error {
+	var in itemIDs
+	if err := readJSON(r, &in); err != nil {
+		return err
+	}
+	v, ids, err := s.Lists.DeleteChecked(r.Context(), actor(u), r.PathValue("list"), in.IDs)
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"version": v, "ids": ids})
+	return nil
+}
+
+func (s *Server) apiTrash(w http.ResponseWriter, r *http.Request, u auth.User) error {
+	items, err := s.Lists.Trash(r.Context(), actor(u), r.PathValue("list"))
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"items": items})
+	return nil
+}
+
+func (s *Server) apiRestore(w http.ResponseWriter, r *http.Request, u auth.User) error {
+	var in itemIDs
+	if err := readJSON(r, &in); err != nil {
+		return err
+	}
+	v, err := s.Lists.Restore(r.Context(), actor(u), r.PathValue("list"), in.IDs)
 	if err != nil {
 		return err
 	}

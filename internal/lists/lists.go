@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"math"
 	"regexp"
-	"slices"
 	"strings"
 	"time"
 	"unicode"
@@ -238,7 +237,7 @@ func (s *Service) Index(ctx context.Context, a Actor) ([]Summary, error) {
 	}
 	return s.summaries(ctx, a,
 		`SELECT l.id, l.name, l.updated_at, l.created_at, count(i.id), coalesce(sum(i.id IS NOT NULL AND NOT `+ownerSeesChecked+`), 0), ''
-		 FROM lists l LEFT JOIN items i ON i.list_id = l.id
+		 FROM lists l LEFT JOIN items i ON i.list_id = l.id AND i.deleted_at IS NULL
 		 WHERE l.owner_id = ?
 		 GROUP BY l.id ORDER BY l.updated_at DESC, l.id`, a.ID)
 }
@@ -250,7 +249,7 @@ func (s *Service) Shared(ctx context.Context, a Actor) ([]Summary, error) {
 		 FROM shares sh
 		 JOIN lists l ON l.id = sh.list_id
 		 JOIN users u ON u.id = l.owner_id
-		 LEFT JOIN items i ON i.list_id = l.id
+		 LEFT JOIN items i ON i.list_id = l.id AND i.deleted_at IS NULL
 		 WHERE sh.email = ? AND l.owner_id != ?
 		 GROUP BY l.id ORDER BY l.updated_at DESC, l.id`, a.Email, a.ID)
 }
@@ -303,7 +302,7 @@ func (s *Service) Get(ctx context.Context, a Actor, listID string) (List, error)
 	}
 	rows, err := s.DB.QueryContext(ctx,
 		`SELECT i.id, i.text, `+seesChecked+`, i.position FROM items i JOIN lists l ON l.id = i.list_id
-		 WHERE i.list_id = ? ORDER BY i.position, i.id`, listID)
+		 WHERE i.list_id = ? AND i.deleted_at IS NULL ORDER BY i.position, i.id`, listID)
 	if err != nil {
 		return List{}, err
 	}
@@ -413,30 +412,15 @@ func (s *Service) PutItem(ctx context.Context, a Actor, listID, itemID string, p
 			}
 		}
 		var itemList string
-		err = tx.QueryRowContext(ctx, `SELECT list_id FROM items WHERE id = ?`, itemID).Scan(&itemList)
+		var trashed bool
+		err = tx.QueryRowContext(ctx, `SELECT list_id, deleted_at IS NOT NULL FROM items WHERE id = ?`, itemID).Scan(&itemList, &trashed)
 		now := s.now()
 		switch {
 		case errors.Is(err, sql.ErrNoRows) && !p.Create:
 			return ErrNotFound
 		case errors.Is(err, sql.ErrNoRows):
-			var n int
-			if err := tx.QueryRowContext(ctx,
-				`SELECT count(*) FROM items WHERE list_id = ?`, listID).Scan(&n); err != nil {
+			if err := s.roomFor(ctx, tx, listID, 1); err != nil {
 				return err
-			}
-			if n >= MaxItems {
-				return ErrLimit
-			}
-			// Items count against the list's owner, whoever adds them.
-			var total int
-			if err := tx.QueryRowContext(ctx,
-				`SELECT count(*) FROM items JOIN lists ON lists.id = items.list_id
-				 WHERE lists.owner_id = (SELECT owner_id FROM lists WHERE id = ?)`,
-				listID).Scan(&total); err != nil {
-				return err
-			}
-			if total >= MaxItemsPerUser {
-				return ErrLimit
 			}
 			before := ""
 			if p.Before != nil {
@@ -460,6 +444,14 @@ func (s *Service) PutItem(ctx context.Context, a Actor, listID, itemID string, p
 		case err != nil:
 			return err
 		case itemList != listID:
+			return ErrNotFound
+		case trashed && p.Create:
+			// A create that arrives after someone else deleted the item, such
+			// as a retry whose first answer was lost. The delete stands, and
+			// the page carries on; a 404 on a create would mean the list is gone.
+			return tx.QueryRowContext(ctx, `SELECT version FROM lists WHERE id = ?`, listID).Scan(&version)
+		case trashed:
+			// A trashed item is gone for edits, as a deleted one is.
 			return ErrNotFound
 		default:
 			// Checking records who checked, even over an existing check;
@@ -493,25 +485,49 @@ func (s *Service) PutItem(ctx context.Context, a Actor, listID, itemID string, p
 	return version, err
 }
 
+// roomFor returns ErrLimit unless the list can take n more items within
+// MaxItems, and its owner within MaxItemsPerUser. Items count against the
+// list's owner, whoever adds them; items in the trash don't count.
+func (s *Service) roomFor(ctx context.Context, tx *sql.Tx, listID string, n int) error {
+	var inList, total int
+	if err := tx.QueryRowContext(ctx,
+		`SELECT coalesce(sum(items.list_id = ?), 0), count(*) FROM items JOIN lists ON lists.id = items.list_id
+		 WHERE lists.owner_id = (SELECT owner_id FROM lists WHERE id = ?) AND items.deleted_at IS NULL`,
+		listID, listID).Scan(&inList, &total); err != nil {
+		return err
+	}
+	if inList+n > MaxItems || total+n > MaxItemsPerUser {
+		return ErrLimit
+	}
+	return nil
+}
+
 // placeBefore finds the position for itemID just before the item before, or
 // at the end when before is "", among the list's other items. It reports
 // false when the anchor isn't in the list. When halving can't fit a number
 // between two neighbors, it renumbers the list's items 1, 2, 3 in their
-// current order first. sync.js computes the same positions.
+// current order first. Items in the trash keep their places among the
+// others, and the end is after them too, so a restore puts an item back
+// where it was. sync.js computes the same order among the items it shows.
 func (s *Service) placeBefore(ctx context.Context, tx *sql.Tx, listID, itemID, before string) (float64, bool, error) {
 	rows, err := tx.QueryContext(ctx,
-		`SELECT id, position FROM items WHERE list_id = ? AND id != ? ORDER BY position, id`, listID, itemID)
+		`SELECT id, position, deleted_at IS NOT NULL FROM items WHERE list_id = ? AND id != ? ORDER BY position, id`, listID, itemID)
 	if err != nil {
 		return 0, false, err
 	}
 	var ids []string
 	var pos []float64
+	at := -1
 	for rows.Next() {
 		var id string
 		var p float64
-		if err := rows.Scan(&id, &p); err != nil {
+		var trashed bool
+		if err := rows.Scan(&id, &p, &trashed); err != nil {
 			rows.Close()
 			return 0, false, err
+		}
+		if id == before && !trashed {
+			at = len(ids)
 		}
 		ids = append(ids, id)
 		pos = append(pos, p)
@@ -520,12 +536,10 @@ func (s *Service) placeBefore(ctx context.Context, tx *sql.Tx, listID, itemID, b
 	if err := rows.Err(); err != nil {
 		return 0, false, err
 	}
-	at := len(ids)
-	if before != "" {
-		at = slices.Index(ids, before)
-		if at < 0 {
-			return 0, false, nil
-		}
+	if before == "" {
+		at = len(ids)
+	} else if at < 0 {
+		return 0, false, nil
 	}
 	p, fits := between(pos, at)
 	if fits {
@@ -612,19 +626,20 @@ func (s *Service) Export(ctx context.Context, a Actor, listID string) (string, s
 	return l.Name, b.String(), nil
 }
 
-// DeleteItem deletes an item, for the owner or a shared person on a collab
-// list. It returns the list's new version.
+// DeleteItem moves an item to the trash, or deletes it for good when its
+// text is empty, for the owner or a shared person on a collab list. It
+// returns the list's new version.
 func (s *Service) DeleteItem(ctx context.Context, a Actor, listID, itemID string) (int64, error) {
 	var version int64
 	err := s.inTx(ctx, func(tx *sql.Tx) error {
 		if _, err := s.itemEditor(ctx, tx, a, listID); err != nil {
 			return err
 		}
-		res, err := tx.ExecContext(ctx, `DELETE FROM items WHERE id = ? AND list_id = ?`, itemID, listID)
+		n, err := s.trashItems(ctx, tx, listID, []string{itemID})
 		if err != nil {
 			return err
 		}
-		if n, _ := res.RowsAffected(); n != 1 {
+		if n != 1 {
 			return ErrNotFound
 		}
 		if err := s.edited(ctx, tx, listID); err != nil {

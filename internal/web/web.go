@@ -109,7 +109,27 @@ func (s *Server) Handler() http.Handler {
 	cop.AddInsecureBypassPattern("POST /oauth/register")
 	cop.AddInsecureBypassPattern("POST /oauth/token")
 	cop.AddInsecureBypassPattern("/mcp")
-	return s.canonicalHost(s.headers(cop.Handler(mux)))
+	return s.canonicalHost(s.headers(cop.Handler(s.renewSession(mux))))
+}
+
+// renewSession keeps a session alive while it's used: a signed-in GET, a
+// page load or a poll, moves its expiry forward at most once a day and
+// sends the cookie again with the new lifetime. POSTs skip it, so signing
+// out never gets a fresh cookie in its response.
+func (s *Server) renewSession(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodGet && !strings.HasPrefix(r.URL.Path, "/static/") && r.URL.Path != "/healthz" {
+			if token := s.cookie(r, sessionCookie); token != "" {
+				renewed, err := s.Auth.RenewSession(r.Context(), token)
+				if err != nil {
+					s.Log.Error("renew session", "err", err)
+				} else if renewed {
+					s.setCookie(w, sessionCookie, token, auth.SessionTTL)
+				}
+			}
+		}
+		next.ServeHTTP(w, r)
+	})
 }
 
 // canonicalHost sends a request for any other host, such as uselister.fly.dev,
@@ -157,9 +177,22 @@ func (s *Server) headers(next http.Handler) http.Handler {
 		case "/api/lists/bulk":
 			limit = maxBulkBodyBytes
 		}
+		if itemIDsRoute(r.URL.Path) {
+			limit = maxItemIDsBodyBytes
+		}
 		r.Body = http.MaxBytesReader(w, r.Body, limit)
 		next.ServeHTTP(w, r)
 	})
+}
+
+// itemIDsRoute reports whether path is /api/lists/{list}/delete-checked or
+// /api/lists/{list}/trash/restore, whose bodies name up to a list's items.
+func itemIDsRoute(path string) bool {
+	p := strings.Split(path, "/")
+	if len(p) < 5 || p[0] != "" || p[1] != "api" || p[2] != "lists" {
+		return false
+	}
+	return (len(p) == 5 && p[4] == "delete-checked") || (len(p) == 6 && p[4] == "trash" && p[5] == "restore")
 }
 
 // healthz answers the proxy's health check without touching sessions.

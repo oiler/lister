@@ -360,6 +360,27 @@ func (s *Service) SessionUser(ctx context.Context, token string) (User, error) {
 	return u, err
 }
 
+// RenewSession moves a live session's expiry to SessionTTL from now, so a
+// session lasts SessionTTL from its last use. It writes only when the
+// expiry is more than a day behind, and reports whether it did, so the
+// caller can send a fresh cookie.
+func (s *Service) RenewSession(ctx context.Context, token string) (bool, error) {
+	now := s.now()
+	until := now.Add(SessionTTL).Unix()
+	var expires int64
+	err := s.DB.QueryRowContext(ctx,
+		`SELECT expires_at FROM sessions WHERE token_hash = ? AND expires_at > ?`, hash(token), now.Unix()).Scan(&expires)
+	if errors.Is(err, sql.ErrNoRows) || (err == nil && expires > until-int64((24*time.Hour).Seconds())) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	_, err = s.DB.ExecContext(ctx,
+		`UPDATE sessions SET expires_at = ? WHERE token_hash = ? AND expires_at > ?`, until, hash(token), now.Unix())
+	return err == nil, err
+}
+
 // SignOut deletes the session.
 func (s *Service) SignOut(ctx context.Context, token string) error {
 	_, err := s.DB.ExecContext(ctx, `DELETE FROM sessions WHERE token_hash = ?`, hash(token))

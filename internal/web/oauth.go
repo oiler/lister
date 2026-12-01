@@ -31,6 +31,8 @@ const (
 	// maxBulkBodyBytes fits a bulk action on every list a person can own:
 	// about 40 bytes for each ID in the JSON, with room for a tag.
 	maxBulkBodyBytes = lists.MaxListsOwned*40 + 4<<10
+	// Deleting checked items and restoring name up to a list's items.
+	maxItemIDsBodyBytes = lists.MaxItems*40 + 4<<10
 )
 
 func (s *Server) agentServer() *agent.Server {

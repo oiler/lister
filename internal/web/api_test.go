@@ -10,6 +10,8 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+
+	"lister/internal/lists"
 )
 
 const (
@@ -645,5 +647,54 @@ func TestAPIMovesItems(t *testing.T) {
 	}
 	if len(l.Items) != 2 || l.Items[0].Text != "b" || l.Items[1].Text != "a" {
 		t.Fatalf("got %+v", l.Items)
+	}
+}
+
+func TestAPITrash(t *testing.T) {
+	ts, mail := newServer(t)
+	c := signInClient(t, ts.URL, mail, "ana@example.com")
+	base := ts.URL + "/api/lists/" + listA
+	const itemB = "00000000-0000-4000-8000-000000000011"
+	body(t, send(t, c, "PUT", base, "application/json", `{"name":"","create":true}`))
+	body(t, send(t, c, "PUT", base+"/items/"+itemA, "application/json", `{"text":"a","create":true,"checked":true}`))
+	body(t, send(t, c, "PUT", base+"/items/"+itemB, "application/json", `{"text":"b","create":true}`))
+
+	resp := send(t, c, "POST", base+"/delete-checked", "application/json", `{"ids":["`+itemA+`","`+itemB+`"]}`)
+	var del struct {
+		Version int64
+		IDs     []string
+	}
+	if err := json.Unmarshal([]byte(body(t, resp)), &del); err != nil || resp.StatusCode != 200 || len(del.IDs) != 1 || del.IDs[0] != itemA || del.Version == 0 {
+		t.Fatalf("delete checked: %d %+v %v", resp.StatusCode, del, err)
+	}
+	resp = send(t, c, "GET", base+"/trash", "", "")
+	if got := body(t, resp); resp.StatusCode != 200 || !strings.Contains(got, `"text":"a"`) || !strings.Contains(got, `"deletedAt"`) {
+		t.Fatalf("trash: %d %s", resp.StatusCode, got)
+	}
+	resp = send(t, c, "POST", base+"/trash/restore", "application/json", `{"ids":["`+itemA+`"]}`)
+	if got := body(t, resp); resp.StatusCode != 200 || !strings.Contains(got, `"version"`) {
+		t.Fatalf("restore: %d %s", resp.StatusCode, got)
+	}
+	if got := body(t, send(t, c, "GET", base, "", "")); !strings.Contains(got, `"text":"a"`) {
+		t.Fatalf("not restored: %s", got)
+	}
+	resp = send(t, c, "POST", base+"/trash/restore", "application/json", `{"ids":["nope"]}`)
+	if body(t, resp); resp.StatusCode != 400 {
+		t.Fatalf("bad id: got %d, want 400", resp.StatusCode)
+	}
+}
+
+func TestDeleteCheckedTakesAThousandIDs(t *testing.T) {
+	ts, mail := newServer(t)
+	c := signInClient(t, ts.URL, mail, "ana@example.com")
+	base := ts.URL + "/api/lists/" + listA
+	body(t, send(t, c, "PUT", base, "application/json", `{"name":"","create":true}`))
+	ids := make([]string, lists.MaxItems)
+	for i := range ids {
+		ids[i] = fmt.Sprintf(`"00000000-0000-4000-8000-%012d"`, i)
+	}
+	resp := send(t, c, "POST", base+"/delete-checked", "application/json", `{"ids":[`+strings.Join(ids, ",")+`]}`)
+	if got := body(t, resp); resp.StatusCode != 200 {
+		t.Fatalf("got %d %s", resp.StatusCode, got)
 	}
 }

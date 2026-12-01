@@ -168,6 +168,10 @@ var migrations = []string{
 		PRIMARY KEY (user_id, list_id, tag_key)
 	);
 	CREATE INDEX list_tags_list ON list_tags (list_id);`,
+	// The trash (v0.13.0): a deleted item keeps its row, with deleted_at set,
+	// for 30 days.
+	`ALTER TABLE items ADD COLUMN deleted_at INTEGER;
+	CREATE INDEX items_trash ON items (deleted_at) WHERE deleted_at IS NOT NULL;`,
 }
 
 // Open opens the database at path and brings its schema up to date.

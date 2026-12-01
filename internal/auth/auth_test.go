@@ -148,6 +148,33 @@ func TestSessionExpires(t *testing.T) {
 	}
 }
 
+func TestSessionRenewsWithUseAtMostDaily(t *testing.T) {
+	f := newFixture(t)
+	ctx := context.Background()
+	tok := f.signIn(t)
+	f.now = f.now.Add(23 * time.Hour)
+	if renewed, err := f.svc.RenewSession(ctx, tok); err != nil || renewed {
+		t.Fatalf("renewed within a day: %v, %v", renewed, err)
+	}
+	f.now = f.now.Add(2 * time.Hour)
+	if renewed, err := f.svc.RenewSession(ctx, tok); err != nil || !renewed {
+		t.Fatalf("not renewed after a day: %v, %v", renewed, err)
+	}
+	// 30 days from the renewal, not from signing in.
+	f.now = f.now.Add(SessionTTL - time.Minute)
+	if _, err := f.svc.SessionUser(ctx, tok); err != nil {
+		t.Fatalf("renewed session ended early: %v", err)
+	}
+	f.now = f.now.Add(2 * time.Minute)
+	if _, err := f.svc.SessionUser(ctx, tok); !errors.Is(err, ErrInvalid) {
+		t.Fatalf("got %v, want ErrInvalid", err)
+	}
+	// An expired session doesn't come back.
+	if renewed, err := f.svc.RenewSession(ctx, tok); err != nil || renewed {
+		t.Fatalf("renewed an expired session: %v, %v", renewed, err)
+	}
+}
+
 func TestEmailRateLimit(t *testing.T) {
 	f := newFixture(t)
 	for range MaxEmailRequests {

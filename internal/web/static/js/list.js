@@ -3,10 +3,11 @@
 import { ListSync } from "./sync.js";
 import { send } from "./api.js";
 import { firstLink } from "./links.js";
-import { describeDates } from "./dates.js";
+import { describeDates, describeDeleted } from "./dates.js";
 
 const POLL_MS = 3000;
 const LEAVE_WAIT_MS = 3000;
+const UNDO_MS = 6000;
 
 /** @template {HTMLElement} T @param {string} id @returns {T} */
 function $(id) {
@@ -22,6 +23,8 @@ const apiPath = `/api/lists/${encodeURIComponent(listId)}`;
 const title = $("title");
 /** @type {HTMLUListElement} */
 const items = $("items");
+/** Checked items, under their heading, when they sort last. @type {HTMLUListElement} */
+const checkedItems = $("checked-items");
 /** @type {HTMLTextAreaElement} */
 const add = $("add");
 const status = $("status");
@@ -44,7 +47,14 @@ function showStatus(s) {
 	status.dataset.state = s;
 }
 
-const sync = new ListSync({ listId, send, onChange: render, onStatus: showStatus, onGone: () => showMissing() });
+const sync = new ListSync({
+	listId,
+	send,
+	onChange: render,
+	onStatus: showStatus,
+	onGone: () => showMissing(),
+	onRestoreRefused: () => tellBar("Couldn't restore: the list is full. Delete something first."),
+});
 
 /** @type {Map<string, HTMLLIElement>} */
 const rows = new Map();
@@ -179,7 +189,10 @@ function makeRow(id) {
 	del.className = "item__delete";
 	del.setAttribute("aria-label", "Delete item");
 	del.textContent = "×";
-	del.addEventListener("click", () => sync.deleteItem(id));
+	del.addEventListener("click", () => {
+		const gone = sync.deleteItem(id);
+		if (gone) offerUndo([gone]);
+	});
 	del.hidden = !canEditItems();
 
 	const grip = makeGrip();
@@ -367,7 +380,7 @@ function startDrag(pointerId, clientY, id, li, grip) {
 	const top = li.getBoundingClientRect().top;
 	drag = { id, li, grip, pointerId, grab: clientY - top, y: clientY, shift: 0, frame: 0 };
 	li.classList.add("item--dragging");
-	items.classList.add("items--dragging");
+	li.parentElement?.classList.add("items--dragging");
 	grip.addEventListener("pointermove", onDragMove);
 	grip.addEventListener("pointerup", onDragEnd);
 	grip.addEventListener("pointercancel", cancelDrag);
@@ -407,12 +420,13 @@ function layoutDrag() {
 	for (;;) {
 		const prev = li.previousElementSibling;
 		const next = li.nextElementSibling;
+		const ul = /** @type {HTMLUListElement} */ (li.parentElement);
 		// Moving a row can blur its field, which isn't the person leaving it.
 		moving = true;
 		if (prev && sameGroup(prev) && middle() < mid(prev)) {
-			items.insertBefore(prev, li.nextElementSibling);
+			ul.insertBefore(prev, li.nextElementSibling);
 		} else if (next && sameGroup(next) && middle() > mid(next)) {
-			items.insertBefore(next, li);
+			ul.insertBefore(next, li);
 		} else {
 			moving = false;
 			break;
@@ -478,7 +492,7 @@ function endDrag() {
 	removeEventListener("keydown", onDragKey);
 	li.style.transform = "";
 	li.classList.remove("item--dragging");
-	items.classList.remove("items--dragging");
+	for (const ul of [items, checkedItems]) ul.classList.remove("items--dragging");
 }
 
 /** Shows the open-link button when the item's text holds a web address. @param {HTMLLIElement} li @param {string} text */
@@ -520,6 +534,8 @@ function applyRole() {
 	const sharedView = sync.role === "shared";
 	title.readOnly = sharedView;
 	$("add-row").hidden = !editItems;
+	$("list-actions").hidden = !editItems;
+	if (!editItems) hideUndo();
 	$("share").hidden = sharedView;
 	$("options").hidden = sharedView;
 	$("leave").hidden = !sharedView;
@@ -584,9 +600,15 @@ function render() {
 	if (document.activeElement !== title || !sync.isPending("list", "name")) setValue(title, sync.name);
 
 	const seen = new Set();
+	const all = sync.list();
+	const anyChecked = all.some((i) => i.checked);
+	// With checked items last, they get their own list under a heading.
+	const grouped = sync.options.checkedLast && anyChecked;
 	/** @type {HTMLLIElement[]} */
 	const order = [];
-	for (const item of sync.list()) {
+	/** @type {HTMLLIElement[]} */
+	const checkedOrder = [];
+	for (const item of all) {
 		seen.add(item.id);
 		let li = rows.get(item.id);
 		const created = !li;
@@ -601,7 +623,7 @@ function render() {
 		li.classList.toggle("item--checked", item.checked);
 		const changed = (document.activeElement !== text || !sync.isPending(item.id, "text")) && setValue(text, item.text);
 		showLink(li, text.value);
-		order.push(li);
+		(grouped && item.checked ? checkedOrder : order).push(li);
 		if (created || changed) requestAnimationFrame(() => grow(text));
 	}
 	for (const [id, li] of rows) {
@@ -612,8 +634,14 @@ function render() {
 			fresh.delete(id);
 		}
 	}
+	/** @type {HTMLButtonElement} */ ($("delete-checked")).hidden = !anyChecked;
 	// A drag, or a hold that may become one, owns the row order until it ends.
-	if (!drag && !hold) place(items, order);
+	if (!drag && !hold) {
+		place(items, order);
+		place(checkedItems, checkedOrder);
+		$("checked-heading").hidden = !grouped;
+		checkedItems.hidden = !grouped;
+	}
 }
 
 /**
@@ -683,6 +711,150 @@ addEventListener("pagehide", () => {
 	sync.sendAllNow();
 });
 
+// Undo, deleting checked items, and the trash.
+
+const undoBar = $("undo-bar");
+/** The items the bar would put back, and its timer. @type {{items: import("./sync.js").Item[], timer: any} | null} */
+let undoing = null;
+
+/**
+ * Shows the Undo bar for items just deleted. It goes after UNDO_MS, but
+ * waits while the pointer or focus is in it. A new delete replaces it.
+ * @param {import("./sync.js").Item[]} gone
+ */
+function offerUndo(gone) {
+	// An item that's empty or only spaces is deleted for good, by the
+	// server's rule, so there's nothing to bring back.
+	const kept = gone.filter((i) => !/^ *$/.test(i.text));
+	if (kept.length === 0) return;
+	const text = kept.length === 1 ? `Deleted “${kept[0].text}”` : `Deleted ${kept.length} items`;
+	showBar(text, kept);
+	announce(`${text}. Undo is at the bottom of the page.`);
+}
+
+/**
+ * Shows a message in the bar, without Undo, such as when a restore fails.
+ * @param {string} text
+ */
+function tellBar(text) {
+	showBar(text, []);
+	announce(text);
+}
+
+/** @param {string} text @param {import("./sync.js").Item[]} back */
+function showBar(text, back) {
+	hideUndo();
+	$("undo-text").textContent = text;
+	$("undo").hidden = back.length === 0;
+	undoBar.hidden = false;
+	document.body.classList.add("undoing");
+	const state = { items: back, timer: /** @type {any} */ (0) };
+	undoing = state;
+	const wait = () => {
+		if (undoing !== state) return;
+		state.timer = setTimeout(() => (undoBar.matches(":hover, :focus-within") ? wait() : hideUndo()), UNDO_MS);
+	};
+	wait();
+}
+
+function hideUndo() {
+	if (undoing) clearTimeout(undoing.timer);
+	undoing = null;
+	undoBar.hidden = true;
+	document.body.classList.remove("undoing");
+}
+
+$("undo").addEventListener("click", () => {
+	if (!undoing || undoing.items.length === 0) return;
+	const { items: back } = undoing;
+	hideUndo();
+	sync.restore(back);
+	announce(back.length === 1 ? "Restored" : `Restored ${back.length} items`);
+	const first = /** @type {HTMLTextAreaElement | null | undefined} */ (rows.get(back[0].id)?.querySelector(".item__text"));
+	if (first) focusEnd(first);
+});
+
+$("delete-checked").addEventListener("click", () => {
+	offerUndo(sync.deleteChecked());
+	// The button hides once nothing is checked, so focus goes to Undo.
+	if (!undoBar.hidden) $("undo").focus();
+});
+
+/** @type {HTMLDialogElement} */
+const trashDialog = $("trash-dialog");
+const trashList = $("trash-items");
+const trashNote = $("trash-note");
+
+/** @param {string} text @param {"" | "error"} [state] */
+function trashSays(text, state = "") {
+	trashNote.textContent = text;
+	trashNote.dataset.state = state;
+}
+
+async function loadTrash() {
+	// Deletes still waiting to send belong in the trash.
+	sync.flushAll();
+	await Promise.race([sync.whenIdle(), new Promise((ok) => setTimeout(ok, LEAVE_WAIT_MS))]);
+	const res = await fetch(`${apiPath}/trash`).catch(() => null);
+	// A list that isn't saved yet has nothing in its trash.
+	if (res?.status === 404) {
+		trashList.replaceChildren();
+		trashSays("Nothing in the trash.");
+		return;
+	}
+	if (!res?.ok) {
+		trashSays("Couldn't load the trash. Try again.", "error");
+		return;
+	}
+	/** @type {{items: {id: string, text: string, deletedAt: number}[]}} */
+	const data = await res.json();
+	trashSays(data.items.length === 0 ? "Nothing in the trash." : "");
+	const now = new Date();
+	trashList.replaceChildren(
+		...data.items.map((it) => {
+			const li = document.createElement("li");
+			li.className = "share__person trash__item";
+			const text = document.createElement("span");
+			text.className = "trash__text";
+			text.textContent = it.text;
+			const when = document.createElement("span");
+			when.className = "trash__when";
+			when.textContent = describeDeleted(it.deletedAt, now);
+			text.append(when);
+			const restore = document.createElement("button");
+			restore.type = "button";
+			restore.className = "button button--quiet";
+			restore.textContent = "Restore";
+			restore.setAttribute("aria-label", `Restore ${it.text}`);
+			restore.addEventListener("click", async () => {
+				restore.disabled = true;
+				const res = await fetch(`${apiPath}/trash/restore`, {
+					method: "POST",
+					headers: { "Content-Type": "application/json" },
+					body: JSON.stringify({ ids: [it.id] }),
+				}).catch(() => null);
+				if (res?.ok) {
+					li.remove();
+					trashSays(`Restored “${it.text}”.`);
+					poll();
+					return;
+				}
+				restore.disabled = false;
+				trashSays(res?.status === 409 ? "The list is full. Delete something first." : "Couldn't restore it. Try again.", "error");
+			});
+			li.append(text, restore);
+			return li;
+		}),
+	);
+}
+
+$("open-trash").addEventListener("click", () => {
+	trashList.replaceChildren();
+	trashSays("Loading…");
+	trashDialog.showModal();
+	loadTrash();
+});
+
 // Options (owner only).
 
 /** @type {HTMLDialogElement} */
@@ -750,6 +922,38 @@ $("export").addEventListener("click", async (e) => {
 	a.click();
 	// Revoking at once can cancel the download in some browsers.
 	setTimeout(() => URL.revokeObjectURL(url), 1000);
+});
+
+// Copies what export would download. Safari allows a copy after a fetch
+// only through a ClipboardItem given a promise, made during the click.
+$("copy-markdown").addEventListener("click", async () => {
+	if (sync.seen === 0 && sync.written === 0) {
+		optionsNote.textContent = "Add something to the list first.";
+		optionsNote.dataset.state = "error";
+		return;
+	}
+	sync.flushAll();
+	const markdown = (async () => {
+		await Promise.race([sync.whenIdle(), new Promise((ok) => setTimeout(ok, LEAVE_WAIT_MS))]);
+		const res = await fetch(`${apiPath}/export`);
+		if (!res.ok) throw new Error(`export: ${res.status}`);
+		return res.text();
+	})();
+	// Handled below; this keeps a rejection from going unhandled meanwhile.
+	markdown.catch(() => null);
+	try {
+		if (typeof ClipboardItem !== "undefined" && navigator.clipboard?.write) {
+			const blob = markdown.then((t) => new Blob([t], { type: "text/plain" }));
+			await navigator.clipboard.write([new ClipboardItem({ "text/plain": blob })]);
+		} else {
+			await navigator.clipboard.writeText(await markdown);
+		}
+		optionsNote.textContent = "Copied.";
+		optionsNote.dataset.state = "";
+	} catch {
+		optionsNote.textContent = "Couldn't copy the list. Try again, or use Export.";
+		optionsNote.dataset.state = "error";
+	}
 });
 
 /** Reads the download name the server chose. @param {string} header */
@@ -1003,6 +1207,7 @@ addEventListener("resize", () => {
 
 function showMissing() {
 	main.querySelectorAll(":scope > :not(#missing)").forEach((el) => el.setAttribute("hidden", ""));
+	hideUndo();
 	$("missing").hidden = false;
 	status.hidden = true;
 	$("options").hidden = true;

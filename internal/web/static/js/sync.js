@@ -7,7 +7,8 @@
  * @typedef {{id: string, text: string, checked: boolean, position: number}} Item
  * @typedef {{hideSharedChecks: boolean, hideOwnerChecks: boolean, checkedLast: boolean, christmas?: boolean, collab?: boolean}} ListOptions
  * @typedef {{id: string, name: string, version: number, items: Item[], role?: "owner" | "shared", owner?: string, options?: ListOptions, createdAt?: number, editedAt?: number, pinned?: boolean}} ListData
- * @typedef {{method: "PUT" | "DELETE", path: string, key: string, body?: Record<string, unknown>, sent?: boolean}} Op
+ * @typedef {{method: "PUT" | "DELETE" | "POST", path: string, key: string, keys?: string[], drop?: boolean, body?: Record<string, unknown>, sent?: boolean}} Op
+ *   keys: the items a request about several items covers, such as delete-checked; drop: it removes them.
  * @typedef {{ok: boolean, status: number, data?: any}} Result
  * @typedef {"saved" | "saving" | "offline" | "error" | "signedout"} Status
  * @typedef {{
@@ -16,6 +17,7 @@
  *   onChange?: () => void,
  *   onStatus?: (s: Status) => void,
  *   onGone?: () => void,
+ *   onRestoreRefused?: () => void,
  *   setTimer?: (fn: () => void, ms: number) => any,
  *   clearTimer?: (t: any) => void,
  *   textDelay?: number,
@@ -65,6 +67,8 @@ export class ListSync {
 		this.onStatus = o.onStatus ?? (() => {});
 		/** Called when the list turns out to exist but not for this caller. */
 		this.onGone = o.onGone ?? (() => {});
+		/** Called when a restore would pass the item limits; the items go again at the next poll. */
+		this.onRestoreRefused = o.onRestoreRefused ?? (() => {});
 		this.setTimer = o.setTimer ?? ((fn, ms) => setTimeout(fn, ms));
 		this.clearTimer = o.clearTimer ?? ((t) => clearTimeout(t));
 		this.textDelay = o.textDelay ?? 400;
@@ -109,6 +113,8 @@ export class ListSync {
 		this.typing = new Map();
 		/** @type {(() => void)[]} */
 		this.idleWaiters = [];
+		/** Numbers requests about several items, which get a key of their own. */
+		this.batches = 0;
 	}
 
 	get base() {
@@ -243,13 +249,79 @@ export class ListSync {
 		this.enqueue({ method: "PUT", path: this.itemPath(id), key: id, body: { checked } });
 	}
 
-	/** @param {string} id */
+	/**
+	 * Deletes an item, to the trash on the server. Returns the item as it
+	 * was, for Undo, or null if it isn't here.
+	 * @param {string} id
+	 */
 	deleteItem(id) {
-		if (!this.items.has(id)) return;
+		const item = this.items.get(id);
+		if (!item) return null;
 		this.flush(id);
 		this.items.delete(id);
 		this.onChange();
 		this.enqueue({ method: "DELETE", path: this.itemPath(id), key: id });
+		return { ...item };
+	}
+
+	/**
+	 * Deletes every item that shows as checked here, in one request. The
+	 * server deletes only those it agrees are checked for this person.
+	 * Returns the items as they were, for Undo.
+	 */
+	deleteChecked() {
+		const gone = this.list().filter((i) => i.checked);
+		if (gone.length === 0) return [];
+		const ids = gone.map((i) => i.id);
+		for (const id of ids) {
+			this.flush(id);
+			this.items.delete(id);
+		}
+		this.onChange();
+		this.enqueue({ method: "POST", path: `${this.base}/delete-checked`, key: `batch:${++this.batches}`, keys: ids, drop: true, body: { ids } });
+		return gone.map((i) => ({ ...i }));
+	}
+
+	/**
+	 * Undo: puts deleted items back as they were. A delete that hasn't been
+	 * sent is taken out of the queue instead, so nothing reaches the server;
+	 * the rest are restored from the trash.
+	 * @param {Item[]} items
+	 */
+	restore(items) {
+		/** @type {string[]} */
+		const ids = [];
+		for (const item of items) {
+			if (this.items.has(item.id)) continue;
+			this.items.set(item.id, { ...item });
+			if (!this.unqueueDelete(item.id)) ids.push(item.id);
+		}
+		this.onChange();
+		if (ids.length > 0) {
+			this.enqueue({ method: "POST", path: `${this.base}/trash/restore`, key: `batch:${++this.batches}`, keys: ids, body: { ids } });
+		} else {
+			this.setStatus();
+			this.checkIdle();
+		}
+	}
+
+	/**
+	 * Takes an item out of an unsent delete. Returns whether it found one.
+	 * @param {string} id
+	 */
+	unqueueDelete(id) {
+		const at = this.queue.findIndex((op) => !op.sent && op.drop && op.keys?.includes(id));
+		if (at >= 0) {
+			const op = this.queue[at];
+			op.keys = op.keys?.filter((k) => k !== id);
+			op.body = { ids: op.keys };
+			if (op.keys?.length === 0) this.queue.splice(at, 1);
+			return true;
+		}
+		const single = this.queue.findIndex((op) => !op.sent && op.method === "DELETE" && op.key === id);
+		if (single < 0) return false;
+		this.queue.splice(single, 1);
+		return true;
 	}
 
 	/** Deletes the list. Resolves when the server has it, or when nothing needed sending. */
@@ -299,12 +371,35 @@ export class ListSync {
 		for (const op of this.queue) {
 			if (op.sent) continue;
 			if (op.method === "DELETE" && out.get(op.key)?.body?.create) out.delete(op.key);
+			else if (op.drop && op.keys) this.closingBatch(op, out);
 			else out.set(op.key, op);
 		}
 		const confirmed = this.seen > 0 || this.written > 0;
 		for (const op of out.values()) {
 			if (op.key === LIST_KEY || confirmed) this.send(op);
 		}
+	}
+
+	/**
+	 * Adds an unsent delete-checked to the requests a closing page sends.
+	 * Those land in any order, and the server deletes only items it has as
+	 * checked, so an item with an unsent create isn't sent at all, and one
+	 * with another unsent edit goes as its own DELETE instead.
+	 * @param {Op} op @param {Map<string, Op>} out
+	 */
+	closingBatch(op, out) {
+		/** @type {string[]} */
+		const ids = [];
+		for (const id of op.keys ?? []) {
+			const edit = out.get(id);
+			if (!edit) ids.push(id);
+			else if (edit.body?.create) out.delete(id);
+			else {
+				out.delete(id);
+				out.set(id, { method: "DELETE", path: this.itemPath(id), key: id });
+			}
+		}
+		if (ids.length > 0) out.set(op.key, { ...op, keys: ids, body: { ids } });
 	}
 
 	/** Whether a field has a change that hasn't reached the server. @param {string} key @param {string} field */
@@ -419,7 +514,7 @@ export class ListSync {
 
 	/** @param {string} key */
 	pending(key) {
-		return this.typing.has(key) || this.queue.some((op) => op.key === key);
+		return this.typing.has(key) || this.queue.some((op) => op.key === key || op.keys?.includes(key));
 	}
 
 	/** @param {string} key */
@@ -427,6 +522,12 @@ export class ListSync {
 		const fields = new Set();
 		if (this.typing.has(key)) fields.add(key === LIST_KEY ? "name" : "text");
 		for (const op of this.queue) {
+			if (op.keys?.includes(key)) {
+				// The latest of a delete and a restore decides.
+				if (op.drop) fields.add("*");
+				else fields.delete("*");
+				continue;
+			}
 			if (op.key !== key) continue;
 			if (op.method === "DELETE") fields.add("*");
 			for (const f of Object.keys(op.body ?? {})) fields.add(f);
@@ -515,7 +616,10 @@ export class ListSync {
 		// so it's reported. Any other rejection is a change the server will
 		// never accept.
 		const lostText = res.status === 404 && op.method === "PUT" && typeof op.body?.text === "string";
-		if (!res.ok && (res.status !== 404 || lostText)) this.failed = true;
+		// A restore past the item limits is reported, and the page carries on.
+		const refused = res.status === 409 && !!op.keys && !op.drop;
+		if (refused) this.onRestoreRefused();
+		else if (!res.ok && (res.status !== 404 || lostText)) this.failed = true;
 		this.setStatus();
 		this.checkIdle();
 		this.pump();

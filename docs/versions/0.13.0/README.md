@@ -6,6 +6,13 @@ Milestone M14. Sign-ins renew with use, deleted items go to a trash with **Undo*
 
 Rulings: D136 (milestone order), D137 (trash and Undo for items).
 
+## This folder
+
+| Path | What it is |
+|---|---|
+| `README.md` | This record |
+| `reviews/2026-12-01-code-review.md` | The agent review of this release's change, and what changed because of it |
+
 ## What the release changes
 
 | Path | What it is |
@@ -31,12 +38,14 @@ Rulings: D136 (milestone order), D137 (trash and Undo for items).
 ### The trash
 
 - **Storage:** an item in the trash keeps its row, with `deleted_at` set to when it was deleted. It keeps its text, check, who checked it, and position, so a restore puts it back exactly as it was.
-- **What goes to the trash:** every delete of an item that has text, from the × button, Backspace, or delete all checked. An item whose text is empty is deleted for good, because there's nothing to bring back.
-- **Everything else leaves trashed items out:** the list, the index's counts, export, the agent tools, item limits, and where a new or moved item goes. An edit to a trashed item is `404`, as for a deleted one.
+- **What goes to the trash:** every delete of an item that has text, from the × button, Backspace, or delete all checked. An item whose text is empty or only spaces is deleted for good, because there's nothing to bring back. The page offers Undo by the same rule.
+- **Everything else leaves trashed items out:** the list, the index's counts, export, the agent tools, and the item limits. An edit to a trashed item is `404`, as for a deleted one. A create for an item that's in the trash, such as a retry after someone else deleted it, succeeds and changes nothing, because the browser reads a `404` on a create as the list being gone.
+- **Places:** trashed items keep their places among the others. A new item at the end goes after them, and renumbering includes them, so a restore puts an item back between the same neighbors. The browser computes positions from the items it shows; the order matches, and the next poll brings the server's numbers.
+- **A cap:** trashed items don't count against the item limits, so an owner's trash holds at most 10,000 items across their lists, and past that the oldest go for good. Without it, deleting and adding again could fill the disk.
 - **30 days:** the trash shows, and a restore accepts, only items deleted in the last 30 days. An hourly sweep, and one at start, removes older ones for good.
-- **Empty lists:** a list with items in its trash isn't empty, so the index doesn't sweep it and leaving it doesn't discard it. Its trash would otherwise go with it.
+- **Empty lists:** a list with items in its trash isn't empty, so the index doesn't sweep it and leaving it doesn't discard it. Its trash would otherwise go with it. An untitled list whose items were all deleted therefore stays in the index until its trash empties; losing a restorable item is worse.
 - **Who:** the owner, and shared people on a collab list, the same people who delete items. Restoring syncs like any other edit: it moves the list's version and **Edited** date.
-- **Limits:** a restore that would take the list past 1,000 items, or the owner past 10,000, restores nothing and returns `409`.
+- **Limits:** a restore that would take the list past 1,000 items, or the owner past 10,000, restores nothing and returns `409`. The page says the list is full, in the Undo bar or the Trash dialog, and keeps saving other edits.
 - **Lists aren't covered:** deleting a list keeps its confirm dialog and is permanent.
 
 ### The routes
@@ -53,6 +62,8 @@ Rulings: D136 (milestone order), D137 (trash and Undo for items).
 - **Backspace on an empty item** shows no bar, because the empty item is deleted for good. Enter on an empty item, and an empty item made by Enter that focus leaves, also delete for good without a bar. This differs from the roadmap's wording, which lists Backspace, because an empty item can't be told apart from a blank row.
 - **Undo** puts the items back at once, where they were, and sends a restore. If the delete hasn't been sent yet, it's dropped from the queue instead, so nothing reaches the server.
 - **In the queue:** a delete-checked or restore request names every item it covers, so a poll that arrives while it waits neither brings back the deleted items nor drops the restored ones.
+- **Closing the page:** a closing page sends what's left at once, in any order. An unsent delete-checked leaves out items whose create never went, and sends an item with another unsent edit as its own `DELETE`, so it can't land before the check it depends on.
+- **The count:** "Deleted 4 items" counts what the page showed as checked. If the server skips one, because someone unchecked it a moment before, it comes back at the next poll. The bar isn't corrected; that case is rare and visible.
 
 ### Delete checked items and Trash
 

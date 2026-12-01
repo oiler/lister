@@ -93,7 +93,11 @@ None. Lists sit on the page. The index shows lists as rows separated by dividers
 - **Grip:** six dots at the start of each item row, 2rem wide, for people who can edit items. Always visible on touch screens; on hover and focus with a mouse. A mouse drags at once; a finger or pen holds the grip still for 300 ms first, so a swipe that starts on it scrolls the page. Dragging it lifts the row on the raised color with the level 1 shadow, and the other rows move aside. With checked items last, a row can't be dragged into the other group.
 - **Enter on an item:** at the end of the text, adds an empty item below; in the middle, splits the text into a new item below; at the very start, adds an empty item above. A new item takes the check of the item it came from. Enter on an empty item removes it and moves to the add row, and an empty item made by Enter goes away when focus leaves it.
 - **Moving by keyboard:** Alt+↑ and Alt+↓ (Option on a Mac) in an item's text move it one place, keeping the cursor. A hidden live region announces "Moved to 3 of 10".
-- **Add item:** a row at the end of the items with a "+" icon and the placeholder "Add item". Enter, or leaving the row, adds the item; focus stays in the add row for the next one.
+- **Add item:** a row at the end of the items with a "+" icon and the placeholder "Add item". Enter, or leaving the row, adds the item; focus stays in the add row for the next one. With checked items under their heading, the add row sits above the heading, at the end of the unchecked items.
+- **Checked heading:** with **Move checked items to the end** on and something checked, the checked items sit in their own list under a muted 0.875rem "Checked" heading.
+- **List actions:** a row of quiet buttons below the items, for people who can edit items: **Delete checked items**, shown when something is checked, and **Trash**. Deleting checked items asks nothing; Undo and the trash cover a mistake.
+- **Undo bar:** after a delete, a bar along the bottom on the raised color with the level 1 shadow: "Deleted "milk"" or "Deleted 4 items", and a quiet **Undo** on the right. It goes after 6 seconds, but not while the pointer or focus is in it. Deleting an empty item shows no bar.
+- **Trash:** a dialog listing deleted items, newest first, each with its text, a muted "Deleted today at 3:40 PM", and a quiet **Restore**. A line says items stay for 30 days.
 - **Title:** a borderless field with the placeholder "Title". It can stay empty.
 - **Checkbox:** uses `accent-color` with the accent token. A checked item stays where it is, and its text takes the checked color with a line through it.
 
@@ -166,7 +170,7 @@ Tight between items, so a whole list fits on screen, and generous around the tit
 | Level | Treatment | Use |
 |-------|-----------|-----|
 | 0 | None | The page, rows, and the title |
-| 1 | `0 1px 2px rgba(0,0,0,0.08), 0 2px 8px rgba(0,0,0,0.06)` | Menus and the status pill |
+| 1 | `0 1px 2px rgba(0,0,0,0.08), 0 2px 8px rgba(0,0,0,0.06)` | Menus, the status pill, and the Undo bar |
 | 2 | `0 8px 24px rgba(0,0,0,0.18)` | Confirm dialogs |
 
 **Shadow philosophy:** shadows mark things that float over the list, and nothing else.

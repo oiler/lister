@@ -594,3 +594,49 @@ func TestIndexViewsAndFilters(t *testing.T) {
 		t.Errorf("clear link doesn't keep the view")
 	}
 }
+
+func TestSessionCookieRenewsOnUse(t *testing.T) {
+	var db *sql.DB
+	ts, mail := newServerWith(t, true, func(_ *Server, d *sql.DB) { db = d })
+	c := signInClient(t, ts.URL, mail, "ana@example.com")
+	renewed := func(method string) bool {
+		t.Helper()
+		resp := send(t, c, method, ts.URL+"/api/lists", "", "")
+		body(t, resp)
+		for _, ck := range resp.Cookies() {
+			if ck.Name == "lister_session" && ck.MaxAge == int(auth.SessionTTL.Seconds()) {
+				return true
+			}
+		}
+		return false
+	}
+	if renewed("GET") {
+		t.Fatal("renewed a new session")
+	}
+	if _, err := db.Exec(`UPDATE sessions SET expires_at = expires_at - 2 * 86400`); err != nil {
+		t.Fatal(err)
+	}
+	if renewed("POST") {
+		t.Fatal("renewed on a POST")
+	}
+	if !renewed("GET") {
+		t.Fatal("not renewed after two days")
+	}
+	if renewed("GET") {
+		t.Fatal("renewed twice in a day")
+	}
+}
+
+func TestItemIDsRoute(t *testing.T) {
+	for path, want := range map[string]bool{
+		"/api/lists/x/delete-checked":       true,
+		"/api/lists/x/trash/restore":        true,
+		"/api/lists/x/items/delete-checked": false,
+		"/api/lists/x/y/trash/restore":      false,
+		"/other/lists/x/delete-checked":     false,
+	} {
+		if got := itemIDsRoute(path); got != want {
+			t.Errorf("%s: got %v, want %v", path, got, want)
+		}
+	}
+}

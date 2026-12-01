@@ -377,3 +377,102 @@ test("a text edit to an item removed elsewhere is reported, not dropped quietly"
 	await h.reply({ ok: false, status: 404 });
 	assert.equal(h.sync.status, "error");
 });
+
+const C = "00000000-0000-4000-8000-00000000000c";
+
+/** A loaded list: A checked, B not, C checked. */
+function threeItems() {
+	const h = harness();
+	h.sync.load({
+		id: L,
+		name: "",
+		version: 1,
+		items: [
+			{ id: A, text: "a", checked: true, position: 1 },
+			{ id: B, text: "b", checked: false, position: 2 },
+			{ id: C, text: "c", checked: true, position: 3 },
+		],
+	});
+	return h;
+}
+
+test("deleting checked items sends their IDs in one request", async () => {
+	const h = threeItems();
+	const gone = h.sync.deleteChecked();
+	assert.deepEqual(gone.map((i) => i.id), [A, C]);
+	assert.deepEqual([...h.sync.items.keys()], [B]);
+	assert.deepEqual(h.sent, [{ method: "POST", path: `/api/lists/${L}/delete-checked`, body: { ids: [A, C] } }]);
+});
+
+test("a poll while delete-checked waits doesn't bring the items back", async () => {
+	const h = threeItems();
+	h.sync.deleteChecked();
+	h.sync.merge({ id: L, name: "", version: 1, items: [{ id: A, text: "a", checked: true, position: 1 }, { id: B, text: "b", checked: false, position: 2 }] });
+	assert.deepEqual([...h.sync.items.keys()], [B]);
+});
+
+test("undo before the delete is sent drops it, and nothing reaches the server", async () => {
+	const h = threeItems();
+	h.sync.setChecked(B, true); // keeps the queue busy, so the delete waits
+	const item = h.sync.items.get(A);
+	h.sync.deleteItem(A);
+	assert.ok(item);
+	h.sync.restore([item]);
+	assert.equal(h.sync.items.get(A)?.text, "a");
+	await h.reply(ok(2));
+	assert.equal(h.sent.length, 1, "only the check was sent");
+	assert.ok(h.sync.idle());
+});
+
+test("undo of a sent delete restores the items, and a poll in between keeps them", async () => {
+	const h = threeItems();
+	const gone = h.sync.deleteChecked();
+	h.sync.restore(gone);
+	assert.deepEqual(h.sync.list().map((i) => i.id), [A, B, C], "back in place at once");
+	h.sync.merge({ id: L, name: "", version: 1, items: [{ id: B, text: "b", checked: false, position: 2 }] });
+	assert.deepEqual(h.sync.list().map((i) => i.id), [A, B, C], "a poll from before the restore keeps them");
+	await h.reply({ ok: true, status: 200, data: { version: 2, ids: [A, C] } });
+	assert.deepEqual(h.sent[1], { method: "POST", path: `/api/lists/${L}/trash/restore`, body: { ids: [A, C] } });
+	await h.reply(ok(3));
+	assert.ok(h.sync.idle());
+});
+
+test("undo of an unsent delete-checked trims it to what's still deleted", async () => {
+	const h = threeItems();
+	h.sync.setText(B, "bb");
+	h.sync.flushAll(); // in flight, so the delete waits
+	const gone = h.sync.deleteChecked();
+	h.sync.restore(gone.filter((i) => i.id === A));
+	await h.reply(ok(2));
+	assert.deepEqual(h.sent[1], { method: "POST", path: `/api/lists/${L}/delete-checked`, body: { ids: [C] } });
+});
+
+test("closing the tab after delete-checked doesn't race the edits it depends on", async () => {
+	const h = threeItems();
+	h.sync.setText(B, "bb");
+	h.sync.flushAll(); // in flight, so the rest waits
+	const D = "00000000-0000-4000-8000-00000000000d";
+	h.sync.addItem(D, "new"); // never sent
+	h.sync.setChecked(D, true);
+	h.sync.setChecked(C, false);
+	h.sync.setChecked(C, true); // an unsent check the server needs before delete-checked
+	h.sync.deleteChecked();
+	h.sync.sendAllNow();
+	// D is never created; C goes as its own delete; A stays in the batch.
+	assert.deepEqual(h.sent.slice(1), [
+		{ method: "DELETE", path: `/api/lists/${L}/items/${C}`, body: undefined },
+		{ method: "POST", path: `/api/lists/${L}/delete-checked`, body: { ids: [A] } },
+	]);
+});
+
+test("a restore refused for the item limit reports it and doesn't mark the page failed", async () => {
+	const h = threeItems();
+	let refused = 0;
+	h.sync.onRestoreRefused = () => refused++;
+	const gone = h.sync.deleteChecked();
+	await h.reply(ok(2));
+	h.sync.restore(gone);
+	await h.reply({ ok: false, status: 409 });
+	assert.equal(refused, 1);
+	assert.equal(h.sync.status, "saved");
+});

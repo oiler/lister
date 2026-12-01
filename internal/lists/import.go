@@ -152,21 +152,14 @@ func (s *Service) AddItems(ctx context.Context, a Actor, listID string, texts []
 // appendItems inserts items at the end of a list, within MaxItems and the
 // list owner's MaxItemsPerUser. Checked items record the caller as checker.
 func (s *Service) appendItems(ctx context.Context, tx *sql.Tx, a Actor, listID string, items []NewItem) error {
-	var n int
+	if err := s.roomFor(ctx, tx, listID, len(items)); err != nil {
+		return err
+	}
+	// After items in the trash too, so a restore puts them back where they were.
 	var last float64
 	if err := tx.QueryRowContext(ctx,
-		`SELECT count(*), coalesce(max(position), 0) FROM items WHERE list_id = ?`, listID).Scan(&n, &last); err != nil {
+		`SELECT coalesce(max(position), 0) FROM items WHERE list_id = ?`, listID).Scan(&last); err != nil {
 		return err
-	}
-	var total int
-	if err := tx.QueryRowContext(ctx,
-		`SELECT count(*) FROM items JOIN lists ON lists.id = items.list_id
-		 WHERE lists.owner_id = (SELECT owner_id FROM lists WHERE id = ?)`,
-		listID).Scan(&total); err != nil {
-		return err
-	}
-	if n+len(items) > MaxItems || total+len(items) > MaxItemsPerUser {
-		return ErrLimit
 	}
 	now := s.now()
 	for i, it := range items {

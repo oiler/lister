@@ -15,11 +15,22 @@
 		<span class="add-row__plus" aria-hidden="true">+</span>
 		<textarea class="item__text" id="add" rows="1" placeholder="Add item" aria-label="Add item" maxlength="1000" enterkeyhint="enter" disabled></textarea>
 	</div>
+	<h2 class="items__heading" id="checked-heading" hidden>Checked</h2>
+	<ul class="items" id="checked-items" aria-labelledby="checked-heading" hidden></ul>
+	<p class="list-actions" id="list-actions" hidden>
+		<button class="button button--quiet" id="delete-checked" type="button">Delete checked items</button>
+		<button class="button button--quiet" id="open-trash" type="button">Trash</button>
+	</p>
 	<p class="list-dates" id="dates" hidden></p>
 	<p class="shared-note" id="shared-note" hidden></p>
 	<p class="visually-hidden" id="announce" aria-live="polite"></p>
 	<p class="missing" id="missing" hidden>This list doesn't exist, it was deleted, or it isn't shared with the address you're signed in with. <a href="/">Back to your lists</a></p>
 </main>
+
+<div class="undo-bar" id="undo-bar" hidden>
+	<p class="undo-bar__text" id="undo-text"></p>
+	<button class="button button--quiet" id="undo" type="button">Undo</button>
+</div>
 
 <dialog class="confirm" id="confirm-delete" aria-labelledby="confirm-heading">
 	<h2 id="confirm-heading">Delete this list?</h2>
@@ -60,6 +71,7 @@
 	<p class="share__note" id="options-note" role="status"></p>
 	<p class="options__actions">
 		<a class="button button--quiet" id="export" href="#">Export as Markdown</a>
+		<button class="button button--quiet" id="copy-markdown" type="button">Copy as Markdown</button>
 		<button class="button button--quiet" id="delete-list" type="button">Delete list</button>
 	</p>
 	<form method="dialog" class="confirm__actions">
@@ -79,6 +91,16 @@
 	<p class="share__note" id="share-note" role="status"></p>
 	<form method="dialog" class="confirm__actions">
 		<button class="button button--quiet confirm__start" id="copy-link" type="button">Copy link</button>
+		<button class="button button--quiet" value="close">Done</button>
+	</form>
+</dialog>
+
+<dialog class="confirm share" id="trash-dialog" aria-labelledby="trash-heading">
+	<h2 id="trash-heading">Trash</h2>
+	<p>Deleted items stay here for 30 days.</p>
+	<ul class="share__people" id="trash-items"></ul>
+	<p class="share__note" id="trash-note" role="status"></p>
+	<form method="dialog" class="confirm__actions">
 		<button class="button button--quiet" value="close">Done</button>
 	</form>
 </dialog>

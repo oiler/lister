@@ -139,6 +139,7 @@ func run(log *slog.Logger) error {
 	defer stop()
 	errc := make(chan error, 1)
 	go func() { errc <- hs.ListenAndServe() }()
+	go sweepTrash(ctx, srv.Lists, log)
 	select {
 	case err := <-errc:
 		return err
@@ -148,4 +149,22 @@ func run(log *slog.Logger) error {
 	shutCtx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
 	return hs.Shutdown(shutCtx)
+}
+
+// sweepTrash removes items in the trash longer than lists.TrashTTL, at start
+// and then hourly. Reads already leave them out, so a late sweep only keeps
+// rows longer than promised.
+func sweepTrash(ctx context.Context, l *lists.Service, log *slog.Logger) {
+	t := time.NewTicker(time.Hour)
+	defer t.Stop()
+	for {
+		if err := l.PurgeTrash(ctx); err != nil && ctx.Err() == nil {
+			log.Error("sweep trash", "err", err)
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
+		}
+	}
 }
