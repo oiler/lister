@@ -4,7 +4,7 @@ Created: 2026-12-01 09:49
 
 Milestone M14. Sign-ins renew with use, deleted items go to a trash with **Undo**, one action deletes every checked item, **Copy as Markdown** sits next to **Export as Markdown**, and checked items moved to the end show under a "Checked" heading.
 
-Rulings: D136 (milestone order), D137 (trash and Undo for items).
+Rulings: D136 (milestone order), D137 (trash and Undo for items), D140 (no Undo for an empty item), D141 (Trash below the list).
 
 ## This folder
 
@@ -59,7 +59,7 @@ Rulings: D136 (milestone order), D137 (trash and Undo for items).
 ### Undo
 
 - **The bar:** after the × button, Backspace on an item with text, or **Delete checked items**, a bar at the bottom says "Deleted "milk"" or "Deleted 4 items", with **Undo**. It goes after 6 seconds, unless the pointer or focus is in it. A new delete replaces it. A hidden live region announces it.
-- **Backspace on an empty item** shows no bar, because the empty item is deleted for good. Enter on an empty item, and an empty item made by Enter that focus leaves, also delete for good without a bar. This differs from the roadmap's wording, which lists Backspace, because an empty item can't be told apart from a blank row.
+- **Backspace on an empty item** shows no bar, because the empty item is deleted for good. Enter on an empty item, and an empty item made by Enter that focus leaves, also delete for good without a bar. This differs from the roadmap's wording, which lists Backspace, because an empty item can't be told apart from a blank row. The owner accepted this in D140.
 - **Undo** puts the items back at once, where they were, and sends a restore. If the delete hasn't been sent yet, it's dropped from the queue instead, so nothing reaches the server.
 - **In the queue:** a delete-checked or restore request names every item it covers, so a poll that arrives while it waits neither brings back the deleted items nor drops the restored ones.
 - **Closing the page:** a closing page sends what's left at once, in any order. An unsent delete-checked leaves out items whose create never went, and sends an item with another unsent edit as its own `DELETE`, so it can't land before the check it depends on.
@@ -68,7 +68,7 @@ Rulings: D136 (milestone order), D137 (trash and Undo for items).
 ### Delete checked items and Trash
 
 - **Where:** a row of quiet buttons below the items, for people who can edit items: **Delete checked items**, shown when at least one item shows as checked, and **Trash**.
-- The roadmap puts **Trash** in the list's options, but shared people on a collab list can't open the options and also see the trash, so it sits in this row for everyone who can edit items.
+- The roadmap puts **Trash** in the list's options, but shared people on a collab list can't open the options and also see the trash, so it sits in this row for everyone who can edit items. The owner accepted this in D141.
 - **Delete checked items** asks nothing; the Undo bar and the trash cover a mistake.
 - **The Trash dialog** lists each item's text and when it was deleted, newest first, with a quiet **Restore** button on each row. A note says items stay for 30 days. An empty trash says "Nothing in the trash."
 
