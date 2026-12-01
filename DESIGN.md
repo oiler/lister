@@ -115,6 +115,10 @@ None in M2.
     - The title stays read-only, and **Share** and **Options** stay hidden.
     - The line under the title says "You can add, edit, and check items."
 - **Leave:** for a shared person, a quiet button at the end of the list page's top bar, where the owner's **Share** and **Options** sit. It opens a confirm dialog.
+- **Closing dialogs:** dialogs that end with **Done** (Options, Share, Trash) also close on a click outside them.
+    - A click outside while a text field has focus only leaves the field, so a tap that hides a phone's keyboard keeps the dialog.
+    - Share stays open while an address is typed but not added.
+    - Dialogs that ask to confirm, such as deleting a list, close only by their buttons or Escape.
 - **Copy link:** a quiet button at the bottom left of the share dialog, across from **Done**. Its result shows in the dialog's note.
 - **Dates:** a muted 0.8125rem line below the items: "Created Nov 27 · Edited today at 3:40 PM".
 - **Index views:** below the heading, a row of rounded links: **Active**, **Archived**, and **All**. The current one is bold on the hover color.
@@ -172,7 +176,7 @@ Tight between items, so a whole list fits on screen, and generous around the tit
 |-------|-----------|-----|
 | 0 | None | The page, rows, and the title |
 | 1 | `0 1px 2px rgba(0,0,0,0.08), 0 2px 8px rgba(0,0,0,0.06)` | Menus, the status pill, and the Undo bar |
-| 2 | `0 8px 24px rgba(0,0,0,0.18)` | Confirm dialogs |
+| 2 | `0 8px 24px rgba(0,0,0,0.18)` | Dialogs |
 
 **Shadow philosophy:** shadows mark things that float over the list, and nothing else.
 

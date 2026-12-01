@@ -10,6 +10,10 @@ What shipped, for someone who uses it. The format is based on [Keep a Changelog]
 - Export and **Copy as Markdown** write bullet and number lists as `- item` and `1. item`.
 - Importing Markdown picks the style: a checklist imports with checkboxes, a numbered list with numbers, and a plain list with bullets.
 
+### Changed
+
+- Clicking outside a list's Options, Share, or Trash dialog closes it, as **Done** does.
+
 ## [0.13.0] - 2026-12-01
 
 ### Added

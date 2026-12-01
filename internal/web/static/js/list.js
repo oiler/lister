@@ -4,6 +4,7 @@ import { ListSync } from "./sync.js";
 import { send } from "./api.js";
 import { firstLink } from "./links.js";
 import { describeDates, describeDeleted } from "./dates.js";
+import { outside } from "./dialogs.js";
 
 const POLL_MS = 3000;
 const LEAVE_WAIT_MS = 3000;
@@ -300,6 +301,31 @@ function moveItem(id, to, focused) {
 function announcePlace(id) {
 	const order = sync.list();
 	announce(`Moved to ${order.findIndex((i) => i.id === id) + 1} of ${order.length}`);
+}
+
+/**
+ * Closes a dialog when a click starts and ends outside it, on the backdrop,
+ * as Done would. A drag that starts inside, such as selecting text, doesn't.
+ * While a text field in it has focus, the click only leaves the field, so a
+ * tap to hide a phone's keyboard doesn't close the dialog. keep can hold it
+ * open, such as while there's unsent text.
+ * @param {HTMLDialogElement} dialog @param {() => boolean} [keep]
+ */
+function closeOnBackdrop(dialog, keep = () => false) {
+	/** @param {MouseEvent} e */
+	const onBackdrop = (e) => e.target === dialog && outside(e.clientX, e.clientY, dialog.getBoundingClientRect());
+	let started = false;
+	dialog.addEventListener("pointerdown", (e) => (started = onBackdrop(e)));
+	dialog.addEventListener("click", (e) => {
+		if (!started || !onBackdrop(e)) return;
+		started = false;
+		const field = document.activeElement;
+		if (field instanceof HTMLInputElement && field.type !== "checkbox" && field.type !== "radio" && dialog.contains(field)) {
+			field.blur();
+			return;
+		}
+		if (!keep()) dialog.close("close");
+	});
 }
 
 /** @param {string} text */
@@ -801,6 +827,7 @@ $("delete-checked").addEventListener("click", () => {
 
 /** @type {HTMLDialogElement} */
 const trashDialog = $("trash-dialog");
+closeOnBackdrop(trashDialog);
 const trashList = $("trash-items");
 const trashNote = $("trash-note");
 
@@ -878,6 +905,7 @@ $("open-trash").addEventListener("click", () => {
 
 /** @type {HTMLDialogElement} */
 const optionsDialog = $("options-dialog");
+closeOnBackdrop(optionsDialog);
 /** @type {HTMLInputElement} */
 const optHideShared = $("opt-hide-shared");
 /** @type {HTMLInputElement} */
@@ -910,19 +938,28 @@ optPin.addEventListener("change", async () => {
 		optionsNote.dataset.state = "";
 	} else {
 		optPin.checked = !want;
-		optionsNote.textContent = "Couldn't save that option. Try again.";
-		optionsNote.dataset.state = "error";
+		optionsFailed("Couldn't save that option. Try again.");
 	}
 });
 /** @type {HTMLInputElement} */
 const optChristmas = $("opt-christmas");
 const optionsNote = $("options-note");
+
+/**
+ * Shows an error from the options. A save can fail after the dialog closed,
+ * so then it shows in the bar at the bottom instead.
+ * @param {string} text
+ */
+function optionsFailed(text) {
+	optionsNote.textContent = text;
+	optionsNote.dataset.state = "error";
+	if (!optionsDialog.open) tellBar(text);
+}
 // Export after pending edits land, so they're in the file.
 $("export").addEventListener("click", async (e) => {
 	e.preventDefault();
 	if (sync.seen === 0 && sync.written === 0) {
-		optionsNote.textContent = "Add something to the list first.";
-		optionsNote.dataset.state = "error";
+		optionsFailed("Add something to the list first.");
 		return;
 	}
 	sync.flushAll();
@@ -930,8 +967,7 @@ $("export").addEventListener("click", async (e) => {
 	// Fetch first, so an error shows here instead of replacing the page.
 	const res = await fetch(`${apiPath}/export`).catch(() => null);
 	if (!res?.ok) {
-		optionsNote.textContent = "Couldn't export the list. Try again.";
-		optionsNote.dataset.state = "error";
+		optionsFailed("Couldn't export the list. Try again.");
 		return;
 	}
 	const url = URL.createObjectURL(await res.blob());
@@ -947,8 +983,7 @@ $("export").addEventListener("click", async (e) => {
 // only through a ClipboardItem given a promise, made during the click.
 $("copy-markdown").addEventListener("click", async () => {
 	if (sync.seen === 0 && sync.written === 0) {
-		optionsNote.textContent = "Add something to the list first.";
-		optionsNote.dataset.state = "error";
+		optionsFailed("Add something to the list first.");
 		return;
 	}
 	sync.flushAll();
@@ -970,8 +1005,7 @@ $("copy-markdown").addEventListener("click", async () => {
 		optionsNote.textContent = "Copied.";
 		optionsNote.dataset.state = "";
 	} catch {
-		optionsNote.textContent = "Couldn't copy the list. Try again, or use Export.";
-		optionsNote.dataset.state = "error";
+		optionsFailed("Couldn't copy the list. Try again, or use Export.");
 	}
 });
 
@@ -1031,8 +1065,7 @@ async function saveOptions() {
 		sync.flushAll();
 		await Promise.race([sync.whenIdle(), new Promise((ok) => setTimeout(ok, LEAVE_WAIT_MS))]);
 		if (sync.seen === 0 && sync.written === 0) {
-			optionsNote.textContent = "Couldn't save the list yet. Check your connection and try again.";
-			optionsNote.dataset.state = "error";
+			optionsFailed("Couldn't save the list yet. Check your connection and try again.");
 			return;
 		}
 	}
@@ -1064,8 +1097,7 @@ async function saveOptions() {
 		render();
 		poll();
 	} else {
-		optionsNote.textContent = "Couldn't save that option. Try again.";
-		optionsNote.dataset.state = "error";
+		optionsFailed("Couldn't save that option. Try again.");
 	}
 }
 for (const box of [optHideShared, optHideOwner, optCheckedLast, optChristmas, optCollab]) box.addEventListener("change", saveOptions);
@@ -1122,6 +1154,8 @@ const sharePeople = $("share-people");
 const shareNote = $("share-note");
 /** @type {HTMLInputElement} */
 const shareEmail = $("share-email");
+// An address typed but not added keeps the dialog open.
+closeOnBackdrop(shareDialog, () => shareEmail.value.trim() !== "");
 
 /** @param {string} text @param {"" | "error"} [state] */
 function note(text, state = "") {

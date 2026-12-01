@@ -22,6 +22,7 @@ Rulings: D136 (milestone order).
 | `internal/web/` | The style in the options route, and the index's count |
 | `internal/agent/` | `get_list` reports the style; `set_checked` refuses lists without checkboxes |
 | `internal/web/static/js/list.js`, `list.html`, `app.css` | The Style choice in the options, and bullets or numbers in place of checkboxes |
+| `internal/web/static/js/list.js`, `dialogs.js` | After the first deploy: the Options, Share, and Trash dialogs close on a click outside them |
 | `ARCHITECTURE.md`, `DESIGN.md` | List styles |
 
 ## Design

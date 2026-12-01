@@ -17,3 +17,16 @@ An agent ran `/code-review high` on the uncommitted M15 change. Read-only. It fo
 | 7 | `list_lists` didn't report the style, and its `itemsLeft` read as every item on other styles | Fixed: it reports the style, and the field's description says so |
 | 8 | Screen readers didn't hear the numbers on a number list | Fixed: the number marker is readable; bullets stay hidden from screen readers |
 | 9 | A stray indent and an overlong comment | Fixed |
+
+## Follow-up: closing dialogs on a click outside
+
+After the owner's test, the owner asked for the Options dialog to close on a click outside it, and the Share and Trash dialogs got the same. An agent ran `/code-review medium` on that change. It found four nits and one older issue; all five are handled.
+
+| # | Finding | Outcome |
+|---|---|---|
+| 1 | On a phone, a tap outside to hide the keyboard closed Share and dropped a typed address | Fixed: a click outside while a text field has focus only leaves the field, and Share stays open while an address is typed but not added |
+| 2 | An options save that failed after the dialog closed showed its error only in the closed dialog (older, now easier to hit) | Fixed: such errors also show in the bar at the bottom |
+| 3 | The release record didn't say this change came after the first deploy | Fixed: it's listed as after the first deploy |
+| 4 | `DESIGN.md` put the rule in the elevation table | Fixed: it's a list item under Navigation |
+| 5 | The hit test had no test | Fixed: `outside` in `dialogs.js`, with tests |
+
