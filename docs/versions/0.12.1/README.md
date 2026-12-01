@@ -40,6 +40,13 @@ Record each step's result under Results.
 
 ## Results
 
+### Human test, 2026-12-01
+
+- **Run by:** the owner, on production, on a phone.
+- **Result:** pass. The owner used the patch on a real grocery trip and reported it works well, so swipes scroll and holds drag. The numbered steps weren't recorded one by one, so review finding 3, a drift during the hold, showed no problem in use but wasn't checked on purpose.
+- **Found:** nothing.
+- **Changed:** nothing.
+
 ### Deploy, 2026-11-30
 
 - **Run by:** Claude, with the owner's Fly account.

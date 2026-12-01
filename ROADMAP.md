@@ -32,8 +32,6 @@ The owner and one other person each use lister in their phones' browsers for a r
 
 ## Milestones
 
-v1 is complete. The order below is D104, from 2026-11-27: small back-end and front-end milestones around the two large ones.
+v1 is complete. The milestones D104 set on 2026-11-27, M8 to M13, are finished.
 
-- **M13: Insert and reorder items.**
-    - Enter on an item adds the next item below it.
-    - Drag to reorder, with a grip handle and pointer events for touch, and Alt+↑ and Alt+↓ for keyboards. A move syncs like a text edit.
+No milestones are planned. The next ones come from `BACKLOG.md`.

@@ -4,6 +4,21 @@ What shipped, for someone who uses it. The format is based on [Keep a Changelog]
 
 ## [Unreleased]
 
+## [0.12.1] - 2026-11-30
+
+### Changed
+
+- On a phone, hold an item's grip for a moment before dragging it, so swiping to scroll doesn't move items by accident. With a mouse, dragging starts at once, as before.
+
+## [0.12.0] - 2026-11-30
+
+### Added
+
+- Press Enter on an item to add a new item below it. In the middle of the text, Enter splits the item in two; on an empty item, it moves you to **Add item**.
+- Drag items by the grip at the start of each row to reorder them.
+- On a keyboard, Alt+↑ and Alt+↓ (Option on a Mac) move an item up or down.
+- A new order reaches your other devices, and everyone the list is shared with, like any other edit.
+
 ## [0.11.0] - 2026-11-30
 
 ### Added

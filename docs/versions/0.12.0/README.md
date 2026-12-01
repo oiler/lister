@@ -89,6 +89,13 @@ Record each step's result under Results.
 
 ## Results
 
+### Human test, 2026-12-01
+
+- **Run by:** the owner, on production, on a phone.
+- **Result:** pass. The owner used inserting and reordering on a real grocery trip, with v0.12.1 in place, and reported it works well. The numbered steps weren't recorded one by one.
+- **Found:** on a phone, touching the grip started a drag at once, so trying to scroll moved items by accident.
+- **Changed:** v0.12.1 makes a finger hold the grip for 300 ms before dragging. See `docs/versions/0.12.1/`.
+
 ### Deploy, 2026-11-30
 
 - **Run by:** Claude, with the owner's Fly account.
@@ -98,8 +105,9 @@ Record each step's result under Results.
 
 ## Close-out
 
-- [ ] Every file in this folder listed under "This folder", and the human test recorded under "Results"
-- [ ] The version added to `CHANGELOG.md`
-- [ ] The milestone's row and log entry added to `docs/history.md`
-- [ ] The milestone removed from `ROADMAP.md`, so the next milestone is first in its list
-- [ ] The branch releases build on pushed to the remote, with the close-out commit
+- [x] Every file in this folder listed under "This folder", and the human test recorded under "Results"
+- [x] The version added to `CHANGELOG.md`, with v0.12.1
+- [x] The milestone's row and log entry added to `docs/history.md`
+- [x] The milestone removed from `ROADMAP.md`, so the next milestone is first in its list. M13 was the last one planned.
+- Release branch, tag, and next-branch steps don't apply: the project works on `master` and doesn't tag releases yet.
+- [x] The branch releases build on pushed to the remote, with the close-out commit

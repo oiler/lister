@@ -17,6 +17,7 @@ Finished milestones, and a dated log of what happened along the way. `ROADMAP.md
 | M10: MCP server | 0.9.0 | 2026-11-28 | `docs/versions/0.9.0/` |
 | M11: Collab mode | 0.10.0 | 2026-11-30 | `docs/versions/0.10.0/` |
 | M12: Organizing lists | 0.11.0 | 2026-11-30 | `docs/versions/0.11.0/` |
+| M13: Insert and reorder items | 0.12.0 | 2026-12-01 | `docs/versions/0.12.0/`, with the patch in `docs/versions/0.12.1/` |
 
 ## Log
 
@@ -46,3 +47,4 @@ Finished milestones, and a dated log of what happened along the way. `ROADMAP.md
 - 2026-11-28: M10 finished. Claude connects to lister as an MCP server, with lister as its own OAuth server and the email sign-in as the login page. The owner limited agents to reading, creating, adding, and checking off (D111) and added an Agents page (D112). An agent review found nine issues, all fixed before the commit. Claude's connector dialog changed during the release; the human test passed with its new options, so client ID metadata documents stay in the backlog (D113).
 - 2026-11-30: M11 finished. A per-list collab option lets shared people add, edit, and remove items (D115), and agents gained `edit_item` and `rename_list` (D116). Live updates moved to the backlog (D114), because lists already check every 3 seconds. An agent review found eight issues; seven were fixed before the commit.
 - 2026-11-30: M12 finished. Tags, archive, and pin belong to each person (D117, D118, D120); deleting a shared list from the index leaves it (D119). The owner reframed archive as views, chose **Archive** as the word and **Active**, **Archived**, and **All** as the views, and asked for direct selection, which became a long press on phones and a round mark on desktop hover. One change was committed before its agent review; the review ran afterward and its seven findings were fixed.
+- 2026-12-01: M13 finished. Enter adds or splits items, and items reorder by a grip or Alt+arrows; a move names the item it goes before, so devices moving at once don't collide. An agent review found nine issues, all fixed before the commit. After real use on a phone, the owner found swipes on the grip moved items, and v0.12.1 made touch drags wait for a 300 ms hold; its review found six issues, five fixed and one left to use. The owner passed both on a grocery trip. M13 was the last milestone planned under D104.
