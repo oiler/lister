@@ -67,6 +67,20 @@ Record each step's result under Results.
 
 ## Results
 
+### Human test, 2026-12-01
+
+- **Run by:** the owner, on production.
+- **Result:** pass. The owner reported everything looked great; the steps weren't recorded one by one.
+- **Found:** on a desktop, a click outside the Options dialog didn't close it.
+- **Changed:** the Options, Share, and Trash dialogs close on a click outside them, deployed second. See the follow-up in `reviews/2026-12-01-code-review.md`.
+
+### Second deploy, 2026-12-01
+
+- **Run by:** Claude, with the owner's Fly account.
+- **Result:** `fly deploy` built remotely, and machine version 19 passes its health check. `https://li.uselister.com/healthz` answers `ok`, and the served `dialogs.js` is there.
+- **Found:** nothing.
+- **Changed:** nothing.
+
 ### Deploy, 2026-12-01
 
 - **Run by:** Claude, with the owner's Fly account.
@@ -76,9 +90,9 @@ Record each step's result under Results.
 
 ## Close-out
 
-- [ ] Every file in this folder listed under "This folder", and the human test recorded under "Results"
-- [ ] The version added to `CHANGELOG.md`
-- [ ] The milestone's row and log entry added to `docs/history.md`
-- [ ] The milestone removed from `ROADMAP.md`, so the next milestone is first in its list
+- [x] Every file in this folder listed under "This folder", and the human test recorded under "Results"
+- [x] The version added to `CHANGELOG.md`
+- [x] The milestone's row and log entry added to `docs/history.md`
+- [x] The milestone removed from `ROADMAP.md`, so the next milestone is first in its list
 - Release branch, tag, and next-branch steps don't apply: the project works on `master` and doesn't tag releases yet.
-- [ ] The branch releases build on pushed to the remote, with the close-out commit
+- [x] The branch releases build on pushed to the remote, with the close-out commit

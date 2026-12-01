@@ -4,6 +4,8 @@ What shipped, for someone who uses it. The format is based on [Keep a Changelog]
 
 ## [Unreleased]
 
+## [0.14.0] - 2026-12-01
+
 ### Added
 
 - A list can show bullets or numbers instead of checkboxes: choose **Style** in its options. Checks are kept while hidden and come back when you switch to checkboxes again.

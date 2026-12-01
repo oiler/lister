@@ -32,13 +32,8 @@ The owner and one other person each use lister in their phones' browsers for a r
 
 ## Milestones
 
-v1 is complete. The milestones D104 set on 2026-11-27, M8 to M13, are finished. The order below is D136, from 2026-12-01. M14 is finished; what remains is two small, defined milestones, then a larger one chosen after a discussion.
+v1 is complete. The milestones D104 set on 2026-11-27, M8 to M13, are finished. The order below is D136, from 2026-12-01. M14 and M15 are finished; what remains is one small, defined milestone, then a larger one chosen after a discussion.
 
-- **M15: List styles.** A list shows its items with checkboxes (the default), bullets, or numbers, set in the list's options.
-    - Bullet and number lists have no checkboxes. Checks made before a switch are kept, hidden, and show again on switching back.
-    - Bullet and number lists also hide the check options: the hide-checks options, Christmas mode, and **Move checked items to the end**.
-    - The style applies for everyone who opens the list. Export writes `- text` or `1. text` to match.
-    - Import sets the style from the Markdown: a checklist imports as checkboxes, a numbered list as numbers, and a plain bullet list as bullets. The owner can change it afterward in the list's options.
 - **M16: Export all lists.** Download a zip with one Markdown file per list, in the same format as a single export.
     - A checkbox also includes lists shared with you, in their own folder, each as you see it, so hidden checks stay hidden.
     - File names come from list titles, as now, with a number added when two match.
