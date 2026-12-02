@@ -857,13 +857,40 @@ func TestOptionsWithoutStyleKeepIt(t *testing.T) {
 	}
 }
 
+// Index rows show a pin and an archive icon, at most two tags and how
+// many more, and the owner of a shared list.
+func TestIndexRows(t *testing.T) {
+	ts, mail := newServer(t)
+	ana := signInClient(t, ts.URL, mail, "ana@example.com")
+	base := ts.URL + "/api/lists/" + listA
+	body(t, send(t, ana, "PUT", base, "application/json", `{"name":"Gifts","create":true}`))
+	for _, tag := range []string{"A", "B", "C"} {
+		body(t, send(t, ana, "POST", ts.URL+"/api/lists/bulk", "application/json", `{"ids":["`+listA+`"],"action":"tag","tag":"`+tag+`"}`))
+	}
+	body(t, send(t, ana, "POST", ts.URL+"/api/lists/bulk", "application/json", `{"ids":["`+listA+`"],"action":"pin"}`))
+	got := body(t, send(t, ana, "GET", ts.URL+"/", "", ""))
+	if !strings.Contains(got, `aria-label="Pinned"`) || strings.Count(got, `<span class="index-list__tag">`) != 2 || !strings.Contains(got, `<span aria-hidden="true">+1</span><span class="visually-hidden">1 more tag</span>`) {
+		t.Fatalf("pinned row with three tags: %s", got)
+	}
+	body(t, send(t, ana, "POST", ts.URL+"/api/lists/bulk", "application/json", `{"ids":["`+listA+`"],"action":"archive"}`))
+	got = body(t, send(t, ana, "GET", ts.URL+"/?view=all", "", ""))
+	if !strings.Contains(got, `aria-label="Archived"`) || !strings.Contains(got, "index-list__title--archived") {
+		t.Fatalf("archived row: %s", got)
+	}
+	body(t, send(t, ana, "POST", base+"/shares", "application/json", `{"email":"bo@example.com"}`))
+	bo := signInClient(t, ts.URL, mail, "bo@example.com")
+	if got := body(t, send(t, bo, "GET", ts.URL+"/", "", "")); !strings.Contains(got, `<span class="index-list__owner">ana@example.com</span>`) {
+		t.Fatalf("shared row: %s", got)
+	}
+}
+
 func TestIndexCountsByStyle(t *testing.T) {
 	ts, mail := newServer(t)
 	ana := signInClient(t, ts.URL, mail, "ana@example.com")
 	base := ts.URL + "/api/lists/" + listA
 	body(t, send(t, ana, "PUT", base, "application/json", `{"name":"Steps","create":true}`))
 	body(t, send(t, ana, "PUT", base+"/items/"+itemA, "application/json", `{"text":"a","create":true,"checked":true}`))
-	if got := body(t, send(t, ana, "GET", ts.URL+"/", "", "")); !strings.Contains(got, "0 left") {
+	if got := body(t, send(t, ana, "GET", ts.URL+"/", "", "")); !strings.Contains(got, `<span aria-hidden="true">1/1</span>`) || !strings.Contains(got, "1 of 1 checked") {
 		t.Fatalf("checkbox list: %s", got)
 	}
 	body(t, send(t, ana, "PUT", base+"/options", "application/json", `{"hideSharedChecks":false,"hideOwnerChecks":false,"checkedLast":false,"christmas":false,"collab":false,"style":"bullet"}`))

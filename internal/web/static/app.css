@@ -172,15 +172,101 @@ form > button[type="submit"]:not(.button) {
 
 /* Index */
 
-.index-head {
+/* The index header: the mark, then search with sort inside it. From 40rem, New list sits at its right. */
+.index-bar { gap: 0.75rem; }
+
+.search {
+	position: relative;
 	display: flex;
+	flex: 1;
 	align-items: center;
-	justify-content: space-between;
-	gap: 1rem;
-	margin-block: 0.5rem 1rem;
+	min-width: 0;
+	margin: 0;
+	background: var(--hover);
+	border-radius: 0.5rem;
 }
 
-.index-head h1 { margin: 0; font-size: 1.375rem; font-weight: 600; letter-spacing: -0.01em; }
+.search svg { width: 1rem; height: 1rem; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.search__icon { flex: none; margin-left: 0.75rem; color: var(--muted); }
+
+.search__field {
+	flex: 1;
+	min-width: 0;
+	min-height: 2.75rem;
+	padding: 0 0.5rem;
+	font-size: 1rem;
+	color: var(--navy);
+	background: none;
+	border: 0;
+	border-radius: 0.5rem;
+	appearance: none;
+}
+
+.search__field:focus-visible { outline: none; }
+.search:focus-within { outline: 2px solid var(--control); outline-offset: 2px; }
+
+/* Sort: a plain select drawn as an arrows icon, so each phone shows its own picker. Its tap area runs the field's height. */
+.search__sort {
+	position: relative;
+	display: grid;
+	flex: none;
+	place-items: center;
+	width: 2.75rem;
+	align-self: stretch;
+	color: var(--muted);
+}
+
+.search__sort--on { color: var(--navy); }
+.search__sort select { position: absolute; inset: 0; width: 100%; height: 100%; font-size: 1rem; opacity: 0; cursor: pointer; }
+
+.new-list--head { display: none; flex: none; margin-left: auto; }
+
+@media (min-width: 40rem) {
+	.index-bar .search { flex: 0 1 20rem; }
+	.new-list--head { display: inline-flex; }
+}
+
+/* Views, and the Tags menu at the row's right. */
+.views-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 0.5rem; margin: 0.25rem 0 0.75rem; }
+
+.tag-menu { display: flex; flex: none; align-items: center; gap: 0.375rem; min-height: 2.75rem; font-size: 0.9375rem; }
+.tag-menu__label { color: var(--muted); }
+
+.tag-menu select {
+	max-width: 11ch;
+	padding: 0 1rem 0 0;
+	overflow: hidden;
+	/* 16 px, so iOS Safari doesn't zoom when it opens. */
+	font: inherit;
+	font-size: 1rem;
+	color: var(--navy);
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23041e42' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right center / 0.625rem;
+	border: 0;
+	appearance: none;
+	cursor: pointer;
+}
+
+/* New list on a phone: floats at the bottom center, and stops above the footer, since it ends the page's main. */
+.new-list--float {
+	position: sticky;
+	bottom: calc(1rem + env(safe-area-inset-bottom));
+	z-index: 1;
+	display: flex;
+	gap: 0.375rem;
+	width: fit-content;
+	min-height: 3rem;
+	margin: 1.5rem auto 0;
+	border-radius: 0.75rem;
+	box-shadow: var(--shadow-1);
+}
+
+.selecting .new-list--float { visibility: hidden; }
+
+@media (min-width: 40rem) {
+	.new-list--float { display: none; }
+}
 
 .index-list { margin: 0; padding: 0; list-style: none; }
 .index-list li { border-bottom: 1px solid var(--divider); }
@@ -219,6 +305,11 @@ form > button[type="submit"]:not(.button) {
 }
 
 .index-list__title--untitled { color: var(--muted); font-weight: 400; }
+.index-list__title--archived { color: var(--muted); }
+.index-list__line { display: flex; align-items: center; gap: 0.375rem; min-width: 0; }
+.index-list__line .index-list__title { flex: 0 1 auto; }
+.index-list__icon { flex: none; width: 0.8125rem; height: 0.8125rem; fill: var(--muted); }
+.index-list__icon--pin { fill: var(--navy); }
 .index-list__count { color: var(--muted); font-size: 0.875rem; font-variant-numeric: tabular-nums; }
 .index-empty { color: var(--muted); }
 
@@ -616,7 +707,6 @@ html.christmas body::after {
 
 /* Import */
 
-.index-head__actions { display: flex; align-items: center; gap: 0.25rem; }
 .import label { font-size: 0.875rem; color: var(--muted); }
 
 .import textarea {
@@ -687,33 +777,16 @@ html.christmas body::after {
 .views__link:hover { background: var(--hover); }
 .views__link[aria-current="page"] { color: var(--navy); font-weight: 600; background: var(--hover); }
 
-.filters { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0 0 1rem; }
-.filters__search { flex: 2 1 10rem; }
-.filters label:not(.filters__search) { flex: 1 1 7rem; }
-
-/* On a phone, search takes its own row, and the two menus share the next one. */
-@media (max-width: 34rem) {
-	.filters__search { flex-basis: 100%; }
-}
-
-.filters input, .filters select {
-	width: 100%;
-	min-height: 2.5rem;
-	padding: 0.4rem 0.6rem;
-	font-size: 1rem;
-	color: var(--navy);
-	background: var(--raised);
-	border: 1px solid var(--field);
-	border-radius: 0.375rem;
-}
-
 .index-list__item { position: relative; display: flex; align-items: center; gap: 0.75rem; }
 .index-list__item .index-list__row { flex: 1; min-width: 0; }
 
-/* Selecting a list uses a round mark, so it doesn't look like an item's square checkbox. */
+/* Selecting a list uses a round mark, so it doesn't look like an item's square checkbox. Out of select mode it's invisible but stays in the tab order, so the keyboard can start selecting: it shows when focused. */
 .index-list__select {
-	display: none;
+	position: absolute;
+	left: 0;
 	flex: none;
+	opacity: 0;
+	pointer-events: none;
 	width: 1.375rem;
 	height: 1.375rem;
 	margin: 0;
@@ -729,7 +802,7 @@ html.christmas body::after {
 	box-shadow: inset 0 0 0 3px var(--page);
 }
 
-.selecting .index-list__select { display: block; }
+.selecting .index-list__select, .index-list__select:focus-visible { position: static; opacity: 1; pointer-events: auto; }
 
 /* On a desktop wide enough for a left margin, the mark shows there when the
    row is hovered. The row's hover area reaches into the margin, so the mark
@@ -743,9 +816,10 @@ html.christmas body::after {
 	}
 
 	.can-select .index-list__item:hover .index-list__select {
-		display: block;
 		position: absolute;
 		left: -2rem;
+		opacity: 1;
+		pointer-events: auto;
 	}
 
 	.selecting .index-list__item .index-list__select { position: static; }
@@ -761,12 +835,14 @@ html.christmas body::after {
 .index-list__tag {
 	padding: 0 0.4rem;
 	color: var(--muted);
-	font-size: 0.75rem;
-	border: 1px solid var(--divider);
-	border-radius: 0.25rem;
+	font-size: 0.6875rem;
+	font-weight: 500;
+	line-height: 17px;
+	border: 1px solid var(--field);
+	border-radius: 999px;
 }
 
-.index-list__tag--mark { color: var(--control); border-color: currentColor; }
+.index-list__tag--more { border-style: dashed; }
 .index-list--pinned { margin-bottom: 1rem; }
 
 .select-bar {
@@ -784,6 +860,7 @@ html.christmas body::after {
 }
 
 .select-bar__count { margin-right: auto; color: var(--muted); font-size: 0.875rem; }
+.select-bar__cancel { min-width: 2.75rem; padding-inline: 0; font-size: 1.375rem; color: var(--muted); }
 .selecting .foot { padding-bottom: 6rem; }
 .tag-list { display: grid; gap: 0.25rem; margin: 1rem 0 0; padding: 0; list-style: none; }
 .tag-list label { display: flex; align-items: center; gap: 0.5rem; min-height: 2.5rem; overflow-wrap: anywhere; }

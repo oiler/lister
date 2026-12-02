@@ -31,6 +31,10 @@ var pages = template.Must(template.New("").Funcs(template.FuncMap{
 	"lines": func(xs []string) string { return strings.Join(xs, "\n") },
 	"svg":   inlineSVG,
 	"foot":  foot,
+	"sub":   func(a, b int) int { return a - b },
+	// An index row shows at most two tags, then how many more.
+	"firstTags": func(t []string) []string { return t[:min(len(t), 2)] },
+	"moreTags":  func(t []string) int { return max(len(t)-2, 0) },
 }).ParseFS(files, "templates/*.html"))
 
 // svgs holds the mark and wordmark, which pages draw inline, so they show

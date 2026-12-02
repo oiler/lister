@@ -5,11 +5,13 @@
 /** @param {string} id */
 const $ = (id) => /** @type {any} */ (document.getElementById(id));
 
-// Menus apply as soon as they change; the Apply button stays for no-JS.
+// Sort and Tags apply as soon as they change. Tags belongs to the search
+// form through its form attribute, so one submit carries every filter.
 for (const el of document.querySelectorAll("select[data-autosubmit]")) {
-	el.addEventListener("change", () => /** @type {HTMLFormElement} */ (el.closest("form")).requestSubmit());
+	const select = /** @type {HTMLSelectElement} */ (el);
+	select.addEventListener("change", () => select.form?.requestSubmit());
 }
-$("filters-go")?.remove?.();
+$("filters-go")?.remove();
 
 /** @type {HTMLElement[]} */
 const items = [...document.querySelectorAll(".index-list__item")].map((el) => /** @type {HTMLElement} */ (el));
@@ -41,7 +43,6 @@ function setSelecting(on) {
 	selecting = on;
 	document.body.classList.toggle("selecting", on);
 	bar.hidden = !on;
-	$("select").hidden = on;
 	if (!on) {
 		for (const li of items) /** @type {HTMLInputElement} */ (li.querySelector(".index-list__select")).checked = false;
 	}
@@ -55,7 +56,6 @@ const LONG_PRESS_MS = 400;
 // The hover mark needs this script, so CSS shows it only once it has run.
 document.body.classList.add("can-select");
 
-$("select").addEventListener("click", () => setSelecting(true));
 $("select-done").addEventListener("click", () => setSelecting(false));
 for (const li of items) {
 	const box = /** @type {HTMLInputElement} */ (li.querySelector(".index-list__select"));

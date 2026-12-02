@@ -2,45 +2,51 @@
 	<input class="index-list__select" type="checkbox" aria-label="Select {{if .Name}}{{.Name}}{{else}}Untitled{{end}}">
 	<a class="index-list__row" href="/lists/{{.ID}}">
 		<span class="index-list__main">
-			<span class="index-list__title{{if not .Name}} index-list__title--untitled{{end}}">{{if .Name}}{{.Name}}{{else}}Untitled{{end}}</span>
-			{{if or .Tags .Archived .Pinned}}<span class="index-list__tags">{{if .Pinned}}<span class="index-list__tag index-list__tag--mark">Pinned</span>{{end}}{{if .Archived}}<span class="index-list__tag index-list__tag--mark">Archived</span>{{end}}{{range .Tags}}<span class="index-list__tag">{{.}}</span>{{end}}</span>{{end}}
+			<span class="index-list__line">
+				<span class="index-list__title{{if not .Name}} index-list__title--untitled{{end}}{{if .Archived}} index-list__title--archived{{end}}">{{if .Name}}{{.Name}}{{else}}Untitled{{end}}</span>
+				{{if .Pinned}}<svg class="index-list__icon index-list__icon--pin" role="img" aria-label="Pinned" viewBox="0 0 16 16"><path d="M5 1.5h6l-1 4.5 2.5 2.5v1.5h-3.75V15L8 15.75 7.25 15v-5H3.5V8.5L6 6Z"/></svg>{{end}}
+				{{if .Archived}}<svg class="index-list__icon" role="img" aria-label="Archived" viewBox="0 0 16 16"><path d="M1.5 2.5h13v3.5h-13ZM2.5 7h11v6.5h-11ZM6 8.75v1.5h4v-1.5Z" fill-rule="evenodd"/></svg>{{end}}
+				{{if .Owner}}<span class="index-list__owner">{{.Owner}}</span>{{end}}
+			</span>
+			{{if .Tags}}<span class="index-list__tags">{{range firstTags .Tags}}<span class="index-list__tag">{{.}}</span>{{end}}{{with moreTags .Tags}}<span class="index-list__tag index-list__tag--more"><span aria-hidden="true">+{{.}}</span><span class="visually-hidden">{{.}} more {{if eq . 1}}tag{{else}}tags{{end}}</span></span>{{end}}</span>{{end}}
 		</span>
-		{{if .Owner}}<span class="index-list__owner">{{.Owner}}</span>{{end}}
-		<span class="index-list__count">{{if eq .Style "checkbox"}}{{.Unchecked}} left{{else}}{{.Total}} {{if eq .Total 1}}item{{else}}items{{end}}{{end}}</span>
+		<span class="index-list__count">{{if eq .Style "checkbox"}}<span class="visually-hidden">{{sub .Total .Unchecked}} of {{.Total}} checked</span><span aria-hidden="true">{{sub .Total .Unchecked}}/{{.Total}}</span>{{else}}{{.Total}} {{if eq .Total 1}}item{{else}}items{{end}}{{end}}</span>
 	</a>
 </li>{{end}}
 {{template "head" "Lists"}}
-<header class="app-bar">
+<header class="app-bar index-bar">
 	<a class="app-bar__home" href="/" aria-label="lister">{{template "mark"}}</a>
+	<form class="search" id="filters" method="get" action="/" role="search">
+		{{if .Q.View}}<input type="hidden" name="view" value="{{.Q.View}}">{{end}}
+		<svg class="search__icon" aria-hidden="true" viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.75"/><path d="m10.5 10.5 3.75 3.75"/></svg>
+		<input class="search__field" type="search" name="q" value="{{.Q.Q}}" placeholder="Search lists" aria-label="Search lists" enterkeyhint="search">
+		<span class="search__sort{{if .Q.Sort}} search__sort--on{{end}}">
+			<svg aria-hidden="true" viewBox="0 0 16 16"><path d="M5 13V3M2.5 5.5 5 3l2.5 2.5M11 3v10m-2.5-2.5L11 13l2.5-2.5"/></svg>
+			<select name="sort" aria-label="Sort" data-autosubmit>
+				<option value=""{{if eq .Q.Sort ""}} selected{{end}}>Recent</option>
+				<option value="name"{{if eq .Q.Sort "name"}} selected{{end}}>Name</option>
+				<option value="created"{{if eq .Q.Sort "created"}} selected{{end}}>Created</option>
+			</select>
+		</span>
+	</form>
+	<a class="button button--primary new-list new-list--head" href="/lists/new">New list</a>
 </header>
 
-<main class="page">
-	<div class="index-head">
-		<h1>Lists</h1>
-		<span class="index-head__actions">
-			<button class="button button--quiet" id="select" type="button">Select</button>
-			<a class="button button--primary" href="/lists/new">New list</a>
-		</span>
+<main class="page index">
+	<h1 class="visually-hidden">Lists</h1>
+	<div class="views-row">
+		<nav class="views" aria-label="Views">
+			{{range .Views}}<a class="views__link" href="{{.Href}}"{{if .Current}} aria-current="page"{{end}}>{{.Label}}</a>{{end}}
+		</nav>
+		{{if or .Tags .Tag}}<label class="tag-menu"><span class="tag-menu__label">Tags</span>
+			<select name="tag" form="filters" data-autosubmit>
+				<option value="">All</option>
+				{{$tag := .Tag}}{{range .Tags}}<option value="{{.}}"{{if eq . $tag}} selected{{end}}>{{.}}</option>{{end}}
+			</select>
+		</label>{{end}}
+		{{/* Without the script, Sort and Tags apply with this; index.js removes it. */}}
+		<button class="button button--quiet" id="filters-go" type="submit" form="filters">Apply</button>
 	</div>
-
-	<nav class="views" aria-label="Views">
-		{{range .Views}}<a class="views__link" href="{{.Href}}"{{if .Current}} aria-current="page"{{end}}>{{.Label}}</a>{{end}}
-	</nav>
-
-	<form class="filters" method="get" action="/" role="search">
-		{{if .Q.View}}<input type="hidden" name="view" value="{{.Q.View}}">{{end}}
-		<label class="filters__search"><span class="visually-hidden">Search titles</span><input type="search" name="q" value="{{.Q.Q}}" placeholder="Search"></label>
-		<label><span class="visually-hidden">Tag</span><select name="tag" data-autosubmit>
-			<option value="">All tags</option>
-			{{$tag := .Tag}}{{range .Tags}}<option value="{{.}}"{{if eq . $tag}} selected{{end}}>{{.}}</option>{{end}}
-		</select></label>
-		<label><span class="visually-hidden">Sort</span><select name="sort" data-autosubmit>
-			<option value=""{{if eq .Q.Sort ""}} selected{{end}}>Last change</option>
-			<option value="name"{{if eq .Q.Sort "name"}} selected{{end}}>Name</option>
-			<option value="created"{{if eq .Q.Sort "created"}} selected{{end}}>Date created</option>
-		</select></label>
-		<button class="button button--quiet filters__go" id="filters-go" type="submit">Apply</button>
-	</form>
 
 	{{if .Empty}}
 		{{if .Filtered}}<p class="index-empty">No lists match. <a href="{{.ClearHref}}">Clear filters</a></p>
@@ -57,15 +63,17 @@
 		</section>
 		{{end}}
 	{{end}}
+	{{/* On a phone, New list floats at the bottom center and stops above the footer. */}}
+	<a class="button button--primary new-list new-list--float" href="/lists/new"><span aria-hidden="true">+</span> New list</a>
 </main>
 
 <div class="select-bar" id="select-bar" hidden>
+	<button class="button button--quiet select-bar__cancel" id="select-done" type="button" aria-label="Cancel">×</button>
 	<span class="select-bar__count" id="select-count" role="status">0 selected</span>
 	<button class="button button--quiet" id="act-archive" type="button" disabled>Archive</button>
 	<button class="button button--quiet" id="act-tag" type="button" disabled>Tag</button>
 	<button class="button button--quiet" id="act-pin" type="button" disabled>Pin</button>
 	<button class="button button--quiet" id="act-delete" type="button" disabled>Delete</button>
-	<button class="button button--primary" id="select-done" type="button">Cancel</button>
 </div>
 
 {{template "footer" (foot .Email false)}}

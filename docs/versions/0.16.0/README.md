@@ -64,12 +64,14 @@ Each step is its own commit, reviewed before it's committed, and the app works a
 
 ### Header and footer
 
-- **Partials in `layout.html`:**
-    - `header-signedout`: the `<li>ster` wordmark alone, since it already holds the mark's `<li>`.
-    - `header-index`: the mark, which links to `/`, and a slot for the page's controls.
-    - `header-back`: a back link to `/` holding the arrow and the mark, with the accessible name "All lists".
-    - `footer`: "Account:" and the address as one link to `/account`, with the address cut to 24 characters by the template, its full text in `title`, and a **Sign out** form at the right.
-- **Built as:** `web.go` reads `mark.svg` and `wordmark.svg` from the embedded files once, drops their comments, and hides the SVG from screen readers; the `svg` template function draws them inline. The element around each one carries its name. Pages built from `top` are the signed-out pages; `top-back` gives the delete account and Agents pages the back link until the Account page and footer land in step 4. `loadSVG` strips every comment and refuses at startup a file that doesn't begin with an `<svg>` tag. On the index the mark links to `/`, which clears a search or filter.
+- **Partials in `layout.html`,** as built:
+    - `top`: the signed-out pages' head and header, with the `<li>ster` wordmark alone, since it already holds the mark's `<li>`.
+    - `mark`: the mark. The index's header puts it in a link to `/` named "lister", which also clears a search or filter.
+    - `back`: a back link to `/` holding the arrow and the mark, with the accessible name "All lists". The list, Account, and delete account pages use it; `top-back` wraps it for the delete account page.
+    - `footer`: "Account:" and the address as one link to `/account`, with the address cut to 24 characters, its full text in `title`, and a **Sign out** form at the right.
+- **Inline SVG:**
+    - `web.go` reads `mark.svg` and `wordmark.svg` from the embedded files once, strips every comment, and hides the SVG from screen readers; the element around each one carries its name.
+    - The `svg` template function draws them inline. `loadSVG` refuses at startup a file that doesn't begin with an `<svg>` tag.
 - **The mark** is the D149 tile, inline SVG paths at 1.875rem, with the accessible name "lister". The wordmark is inline SVG paths too. Both come from the logo session's outlined glyphs; if those aren't in the repo when this step starts, ask the owner for them rather than drawing a placeholder.
 - **App icons:** `icon.svg`, the PNG icons, and the maskable icon move to the same tile. Check the 16 px favicon reads before shipping, as `DESIGN.md` says.
 - **How they're made:** `scripts/mark.py` outlines JetBrains Mono ExtraBold and writes every file. The font came from the `master` branch of `github.com/JetBrains/JetBrainsMono`, downloaded on 2026-12-01, which reports version 2.305; rebuilding from a later download may change the paths. The owner put it in `tmp/fonts/`, which git ignores.
@@ -101,7 +103,7 @@ Each step is its own commit, reviewed before it's committed, and the app works a
 
 ### The index
 
-- **Header:** `header-index` holds the search form: the field, named `q`, with a magnifier and the sort `select` drawn as the arrows icon, `aria-label="Sort"`. Pressing Enter submits the form, as does a new sort.
+- **Header:** the index's header holds the search form: the field, named `q`, with a magnifier and the sort `select` drawn as the arrows icon, `aria-label="Sort"`. Pressing Enter submits the form, as does a new sort.
 - **Views and tags row:** the view links, then the tags `select`, which belongs to the search form through `form="filters"`, so one submit carries `q`, `sort`, `tag`, and `view`.
 - **Sort labels:** **Recent**, **Name**, and **Created**. The values don't change.
 - **New list:** a link styled as the floating button, `position: sticky` at the bottom of `main`, so it stops above the footer. From 40rem up, it's in the header.
@@ -109,6 +111,15 @@ Each step is its own commit, reviewed before it's committed, and the app works a
 - **Select mode:** the **Select** button goes; long press and the desktop hover mark stay. The select bar's **Cancel** becomes a quiet × at its start, with the accessible name "Cancel".
 - **Footer:** the shared partial. The old footer and its invite controls go to the Account page.
 - **Empty index:** "No lists yet." with a link to import one from Account.
+- **Built as:**
+    - The header is `index-bar`, not a partial, since only the index has it.
+    - The search form has the ID `filters`. The Tags `select` joins it with `form="filters"`, and `index.js` submits through `select.form`. Without the script, an **Apply** button submits; `index.js` removes it.
+    - The sort `select` sits over its arrows icon at opacity 0, so a tap opens the phone's own picker.
+    - The Tags menu shows only when the person has tags or a tag is chosen. Its text is 16 px, so iOS doesn't zoom.
+    - Rows use the `sub`, `firstTags`, and `moreTags` template functions. The count and "+N" each carry hidden text for screen readers: "7 of 10 checked", "1 more tag".
+    - The floating **New list** is the last child of `main`, with `position: sticky`, so it stops above the footer. From 40rem it's hidden, and the header's copy shows.
+    - The select mark stays in the tab order when invisible and shows when focused, so the keyboard can start select mode without a **Select** button.
+- **Checked in a 500 px Chrome window only:** the wide layout, with **New list** in the header and the hover select mark, is for the human test.
 
 ### What doesn't change
 
