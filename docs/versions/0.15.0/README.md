@@ -62,6 +62,13 @@ Record each step's result under Results.
 
 ## Results
 
+### Human test, 2026-12-01
+
+- **Run by:** the owner, on production.
+- **Result:** pass. The owner reported all six steps passed.
+- **Found:** nothing.
+- **Changed:** nothing.
+
 ### Deploy, 2026-12-01
 
 - **Run by:** the owner, with `fly deploy`, after Claude Code's auto mode blocked Claude from deploying.
@@ -71,9 +78,9 @@ Record each step's result under Results.
 
 ## Close-out
 
-- [ ] Every file in this folder listed under "This folder", and the human test recorded under "Results"
-- [ ] The version added to `CHANGELOG.md`
-- [ ] The milestone's row and log entry added to `docs/history.md`
-- [ ] The milestone removed from `ROADMAP.md`, so the next milestone is first in its list
+- [x] Every file in this folder listed under "This folder", and the human test recorded under "Results"
+- [x] The version added to `CHANGELOG.md`
+- [x] The milestone's row and log entry added to `docs/history.md`
+- [x] The milestone removed from `ROADMAP.md`, so the next milestone is first in its list
 - Release branch, tag, and next-branch steps don't apply: the project works on `master` and doesn't tag releases yet.
-- [ ] The branch releases build on pushed to the remote, with the close-out commit
+- [x] The branch releases build on pushed to the remote, with the close-out commit

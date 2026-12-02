@@ -20,6 +20,7 @@ Finished milestones, and a dated log of what happened along the way. `ROADMAP.md
 | M13: Insert and reorder items | 0.12.0 | 2026-12-01 | `docs/versions/0.12.0/`, with the patch in `docs/versions/0.12.1/` |
 | M14: Everyday polish II | 0.13.0 | 2026-12-01 | `docs/versions/0.13.0/` |
 | M15: List styles | 0.14.0 | 2026-12-01 | `docs/versions/0.14.0/` |
+| M16: Export all lists | 0.15.0 | 2026-12-01 | `docs/versions/0.15.0/` |
 
 ## Log
 
@@ -52,3 +53,4 @@ Finished milestones, and a dated log of what happened along the way. `ROADMAP.md
 - 2026-12-01: M13 finished. Enter adds or splits items, and items reorder by a grip or Alt+arrows; a move names the item it goes before, so devices moving at once don't collide. An agent review found nine issues, all fixed before the commit. After real use on a phone, the owner found swipes on the grip moved items, and v0.12.1 made touch drags wait for a 300 ms hold; its review found six issues, five fixed and one left to use. The owner passed both on a grocery trip. M13 was the last milestone planned under D104.
 - 2026-12-01: M14 finished. Deleted items go to a 30-day trash with Undo, Delete checked items clears a list after a trip, sign-ins renew with use, and lists gain Copy as Markdown and a "Checked" heading. The owner accepted two departures from the roadmap, D140 and D141: an empty item is deleted for good with no Undo, and Trash sits below the list so collab people can reach it. An agent review found nine issues; seven were fixed and two kept as designed. The owner and a machine-led run in Chrome passed it on production.
 - 2026-12-01: M15 finished. A list shows checkboxes, bullets, or numbers; other styles keep checks hidden, export as `- text` or `1. text`, and import picks the style from the Markdown. An agent review found nine issues, all fixed, including export escaping so a round trip keeps the style. The owner passed it on production and asked for dialogs to close on a click outside, which shipped in a second deploy after its own review.
+- 2026-12-01: M16 finished. **Export all** downloads a zip with every list as Markdown, archived ones included, and optionally the lists shared with you, as you see them. An agent review found six minor issues; five were fixed, including Windows-reserved file names, and an empty zip for a user with no lists was kept. Claude Code's auto mode blocked Claude from deploying, so the owner ran `fly deploy`, then passed the human test on production.

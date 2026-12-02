@@ -32,12 +32,8 @@ The owner and one other person each use lister in their phones' browsers for a r
 
 ## Milestones
 
-v1 is complete. The milestones D104 set on 2026-11-27, M8 to M13, are finished. The order below is D136, from 2026-12-01, with M17 added by D142 the same day. M14 and M15 are finished; what remains is one small, defined milestone, a design pass, then a larger one chosen after a discussion.
+v1 is complete. The milestones D104 set on 2026-11-27, M8 to M13, are finished. The order below is D136, from 2026-12-01, with M17 added by D142 the same day. M14, M15, and M16 are finished; what remains is a design pass, then a larger one chosen after a discussion.
 
-- **M16: Export all lists.** Download a zip with one Markdown file per list, in the same format as a single export.
-    - A checkbox also includes lists shared with you, in their own folder, each as you see it, so hidden checks stay hidden.
-    - File names come from list titles, as now, with a number added when two match.
-    - The button sits next to **Delete account** in the lists page footer, as the way to take your data with you. It can move later.
 - **M17: Header, footer, and controls.** A front-end and design pass that organizes the controls added in v0.8 to v0.14 and gives the app a real header and footer. `DESIGN.md` holds the design, from D142 to D148.
     - First, prototype the hand-drawn pen strikethrough in the real app, so problems with wrapping, fonts, or iOS show before the rest depends on it. No flag turns it off; if it fails, a later release removes it (D147, D148).
     - A header with the mark: search with sort inside it on the index, and back, status, **Share**, and **Options** on a list. **New list** floats at the bottom center on a phone (D143).
