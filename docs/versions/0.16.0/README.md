@@ -42,7 +42,7 @@ Each step is its own commit, reviewed before it's committed, and the app works a
 ### The pen stroke
 
 - **Markup:** each item's text field sits in a wrapper with a copy of its text, `aria-hidden`, over it. The copy has the field's font, padding, width, and `white-space: pre-wrap`, so it wraps the same way, and `pointer-events: none`, so taps reach the field. It lies over the field rather than behind it, so the stroke crosses the letters as a pen would. `list.js` updates the copy on every render, which each local edit and each poll triggers, and fills it only while the item is checked, so find in page doesn't match each item twice.
-- **Where the stroke can't show:** in forced colors, which would paint the copy's text, the copy is hidden and the field gets a plain `line-through`. Dark mode does the same until step 2 removes it.
+- **Where the stroke can't show:** in forced colors, which would paint the copy's text, the copy is hidden and the field gets a plain `line-through`. Dark mode did the same until step 2 removed it.
 - **The stroke:** the copy's text is transparent. Its inline `span` carries the stroke as a background image of an inline SVG path, with `box-decoration-break: clone`, so each wrapped line gets its own stroke. The stroke's color is navy at 80% opacity.
 - **Drawing:** checking an item moves `background-size` from `0% 100%` to `100% 100%` over 160 ms. Unchecking sets it to `0%` at once. With `prefers-reduced-motion: reduce`, there's no transition.
 - **Wobble:** four filled path shapes, tapered and slightly tilted, in `app.css`. `pen.js` picks one with an FNV-1a hash of the item's ID, set as `data-pen` on the row, so a stroke looks the same everywhere.
@@ -54,7 +54,8 @@ Each step is its own commit, reviewed before it's committed, and the app works a
 ### Tokens and theme
 
 - `:root` gets the `DESIGN.md` values and `color-scheme: light`. The dark `@media` blocks go, including Christmas mode's.
-- `--accent` and `--ink` become one `--navy`. Links get `text-decoration: underline`.
+- `--accent` and `--ink` become one `--navy`, with `--on-navy` for text on it. Controls use `--control`, which is navy, so Christmas mode can still turn controls red while its text and links stay navy. Links get `text-decoration: underline`.
+- New button styles: `.button--outlined`, as tall as a primary button, and `.button--red` for red text actions. The pen stroke's dark-mode line-through goes with dark mode; forced colors keep it.
 - `layout.html` keeps one `theme-color` meta, `#fbfaf7`, or `#fbf5ea` for Christmas. `list.js` stops setting `theme-dark`.
 
 ### Header and footer

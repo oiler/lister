@@ -3,17 +3,15 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#fbfaf7" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#1c1c1e" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#fbfaf7">
 {{template "head-rest" .}}{{end}}
-{{/* list-head is head for a list page, which can open in Christmas mode, so the page doesn't flash the normal colors first. list.js switches the theme colors when the option changes; keep the values in step with app.css. */}}
+{{/* list-head is head for a list page, which can open in Christmas mode, so the page doesn't flash the normal colors first. list.js switches the theme color when the option changes; keep the values in step with app.css. */}}
 {{define "list-head"}}<!doctype html>
 <html lang="en"{{if .Christmas}} class="christmas"{{end}}>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" id="theme-light" content="{{if .Christmas}}#fbf5ea{{else}}#fbfaf7{{end}}" media="(prefers-color-scheme: light)">
-<meta name="theme-color" id="theme-dark" content="{{if .Christmas}}#10261b{{else}}#1c1c1e{{end}}" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" id="theme-color" content="{{if .Christmas}}#fbf5ea{{else}}#fbfaf7{{end}}">
 {{template "head-rest" "List"}}{{end}}
 {{define "head-rest"}}<title>{{.}} · lister</title>
 <link rel="stylesheet" href="/static/app.css">

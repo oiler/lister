@@ -653,8 +653,7 @@ function render() {
 	const christmas = !!sync.options.christmas && style() === "checkbox";
 	document.documentElement.classList.toggle("christmas", christmas);
 	// The browser bar matches the page. Keep these in step with app.css and layout.html.
-	$("theme-light").setAttribute("content", christmas ? "#fbf5ea" : "#fbfaf7");
-	$("theme-dark").setAttribute("content", christmas ? "#10261b" : "#1c1c1e");
+	$("theme-color").setAttribute("content", christmas ? "#fbf5ea" : "#fbfaf7");
 	// A focused field still takes remote changes, unless it has its own unsent edit.
 	if (document.activeElement !== title || !sync.isPending("list", "name")) setValue(title, sync.name);
 
