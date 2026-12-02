@@ -6,7 +6,7 @@ Milestone M17. A front-end and design pass. It organizes the controls added in v
 
 Rulings: D149 (the `<li>` mark), D142 (M17 after M16), D143 (Account page), D144 (sharing options into Share), D145 (Options for everyone), D146 (Archive list in Options, with Tags), D147 (the pen stroke, prototyped first), and D148 (no flag for the pen stroke). Mockups: the [header and footer options page](https://claude.ai/artifact/VxSUgagkdzD3dSY52m4DoG).
 
-M16, Export all lists, is v0.15.0 and runs in a separate session on `master`. This release runs on the `v0.16.0` branch in the `lister-0.16.0` worktree, and rebases onto `master` once v0.15.0 lands, so its **Export all lists** button moves to the Account page.
+M16, Export all lists, shipped as v0.15.0, so its **Export all lists** button moves to the Account page. This release started on a `v0.16.0` branch in a `lister-0.16.0` worktree, then moved to `master` before any code, at the owner's request.
 
 ## What the release changes
 
@@ -124,7 +124,5 @@ Record each step's result under Results, and anything that looked wrong on the p
 - [ ] The version added to `CHANGELOG.md`
 - [ ] The milestone's row and log entry added to `docs/history.md`
 - [ ] The milestone removed from `ROADMAP.md`, so the next milestone is first in its list
-- [ ] The release branch merged into `master`, with `git merge --ff-only`
 - [ ] The release commit tagged: the commit that adds the version to `CHANGELOG.md`
-- [ ] The release branch deleted with `git branch -d`, and the `lister-0.16.0` worktree removed first
 - [ ] `master` pushed to the remote, with the close-out commit
