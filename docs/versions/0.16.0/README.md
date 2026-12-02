@@ -160,6 +160,11 @@ The owner ran the pen stroke checks in Chrome DevTools' device mode at a phone w
 - **Found:** nothing yet; the owner's human test follows.
 - **Changed:** nothing.
 
+### Redeploy, 2026-12-02
+
+- **Run by:** Claude, with `fly deploy`, at the owner's request, from `master` at `91a981a`. It carries two rounds of the owner's feedback: Share without the phone keyboard, a shorter Options, tighter item rows and select bar, a held check before an item moves, the Account wordmark, a steady select mark on desktop, the status as an icon, and bigger bullets.
+- **Result:** machine version 22 passes its health check; `/healthz` answers `ok`, and the served `app.css` has the new status styles.
+
 ## Close-out
 
 - [ ] Every file in this folder listed under "This folder", and the human test recorded under "Results"
