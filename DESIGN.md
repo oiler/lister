@@ -1,7 +1,7 @@
 # Design system of lister
 
 Created: 2026-11-26 13:10
-Last modified: 2026-12-01 20:40
+Last modified: 2026-12-01 21:20
 
 The visual system for lister's browser app. `PROJECT.md` holds the design intent; this file holds the specifics. The header, footer, control layout, and colors in this file are the M17 design (D142 to D148); the mockups are in the [header and footer options page](https://claude.ai/artifact/VxSUgagkdzD3dSY52m4DoG). The mark is D149; the explorations that led to it, and the directions set aside, are on the [brand directions page](https://claude.ai/artifact/FY7Gfrou7LFjNyQU6GsZ1d).
 
@@ -107,7 +107,8 @@ None. Lists sit on the page. The index shows lists as rows separated by dividers
     - In the header it fills the 1.875rem slot. The app icon, favicon, and home screen icons use the same tile.
     - The wordmark is `<li>ster` in the same face: navy letters with marigold brackets, on paper.
     - Glyphs ship as SVG paths, not live text. JetBrains Mono is under the SIL Open Font License, which allows this.
-    - Check the 16 px favicon before shipping; it may need heavier strokes or a tighter crop to read.
+    - The favicon crops tighter, with the letters across 98% of the tile and a 16% corner, so it reads at a tab's 32 device pixels; at a true 16 px it blurs (D152).
+    - Platforms shape some icons themselves: the iOS home screen icon is square, since iOS rounds it, and the Android maskable icon is full-bleed navy with the letters inside its safe circle.
 - No hamburger menu.
 
 ### Footer

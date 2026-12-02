@@ -15,6 +15,8 @@ M16, Export all lists, shipped as v0.15.0, so its **Export all lists** button mo
 | `internal/web/static/app.css` | Navy tokens, no dark mode, new button styles, the header, the footer, the index, Options, and the pen stroke |
 | `internal/web/templates/layout.html` | Shared header and footer partials; one `theme-color` |
 | `internal/web/static/icon*.svg`, `icon-*.png`, `manifest.webmanifest` | The `<li>` tile as the app icon |
+| `internal/web/static/mark.svg`, `wordmark.svg`, `favicon.svg` (new) | The `<li>` mark, the `<li>ster` wordmark, and the tighter favicon, as SVG paths |
+| `scripts/mark.py` (new) | Draws the mark, wordmark, and icons from the font; the font itself isn't committed |
 | `internal/web/templates/home.html`, `static/js/index.js` | The index: search with sort in the header, the row of views with tags, a floating **New list**, new rows, and select by long press |
 | `internal/web/templates/list.html`, `static/js/list.js` | The list header, Options per role, sharing options in Share, Archive list with Tags, and the pen stroke |
 | `internal/web/static/js/pen.js` (new), `test/js/pen.test.js` (new) | Which stroke shape an item gets, from its ID |
@@ -67,6 +69,9 @@ Each step is its own commit, reviewed before it's committed, and the app works a
     - `footer`: "Account:" and the address as one link to `/account`, with the address cut to 24 characters by the template, its full text in `title`, and a **Sign out** form at the right.
 - **The mark** is the D149 tile, inline SVG paths at 1.875rem, with the accessible name "lister". The wordmark is inline SVG paths too. Both come from the logo session's outlined glyphs; if those aren't in the repo when this step starts, ask the owner for them rather than drawing a placeholder.
 - **App icons:** `icon.svg`, the PNG icons, and the maskable icon move to the same tile. Check the 16 px favicon reads before shipping, as `DESIGN.md` says.
+- **How they're made:** `scripts/mark.py` outlines JetBrains Mono ExtraBold and writes every file. The font came from the `master` branch of `github.com/JetBrains/JetBrainsMono`, downloaded on 2026-12-01, which reports version 2.305; rebuilding from a later download may change the paths. The owner put it in `tmp/fonts/`, which git ignores.
+    - **Favicon (D152):** at a true 16 px the full tile's four letters blur. `favicon.svg` crops tighter, with the letters across 98% of the tile and a smaller corner, so it reads at 32 device pixels, the size most screens draw a tab icon. D152 asks the owner to confirm, or to use `li` alone. `icon.svg`, which the manifest lists for installed apps, keeps the standard tile.
+    - **iOS icon:** `icon-180.png` is square, since iOS rounds it and shows transparent corners as black. The maskable icon is full-bleed with the letters inside the safe circle.
 
 ### The Account page
 

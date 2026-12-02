@@ -16,6 +16,7 @@
 - `Dockerfile`, `.dockerignore`: the production image.
 - `fly.toml`: the Fly.io app. Secrets stay in Fly, never here.
 - `deploy/`: the image's entrypoint and Litestream's backup config.
+- `scripts/mark.py`: draws the `<li>` mark, wordmark, and app icons from JetBrains Mono ExtraBold. Run it with `uv run`; its docstring says how.
 - `docs/context/`: background, such as kickoff notes, research, and briefs. Artifacts.
 - `docs/history.md`: finished milestones, and a dated log. Artifact.
 - `docs/versions/`: one folder per release, with its record, specs, plans, and reviews. Its `README.md` explains the layout and the close-out. superpowers writes specs to `docs/versions/<version>/specs/` and plans to `docs/versions/<version>/plans/`, not to `docs/superpowers/`.
