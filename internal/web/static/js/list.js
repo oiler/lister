@@ -61,8 +61,13 @@ const statusText = {
 
 /** @param {string} s */
 function showStatus(s) {
-	status.textContent = statusText[s];
+	const text = document.createElement("span");
+	text.className = "status__text";
+	text.textContent = statusText[s];
+	status.replaceChildren(text);
 	status.dataset.state = s;
+	// Saved and Saving show as an icon; the text stays for screen readers, and as a tooltip.
+	status.title = statusText[s];
 }
 
 const sync = new ListSync({

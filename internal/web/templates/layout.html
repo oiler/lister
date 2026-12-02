@@ -28,10 +28,10 @@
 </header>
 <main class="page page--narrow page--signedout">
 {{end}}
-{{/* Signed-in pages without the index's controls: back to the lists, with the mark. */}}
+{{/* The delete account page: back to the lists, with the wordmark, as on the Account page it comes from. */}}
 {{define "top-back"}}{{template "head" .}}
 <header class="app-bar app-bar--narrow">
-	{{template "back"}}
+	{{template "back-wordmark"}}
 </header>
 <main class="page page--narrow">
 {{end}}
@@ -41,6 +41,8 @@
 	<form method="post" action="/signout"><button class="button button--quiet" type="submit">Sign out</button></form>
 </footer>{{end}}
 {{define "mark"}}<span class="mark">{{svg "mark"}}</span>{{end}}
+{{/* The back arrow and the wordmark, for the Account page. */}}
+{{define "back-wordmark"}}<a class="app-bar__back" id="back" href="/" aria-label="All lists"><span class="app-bar__arrow" aria-hidden="true">←</span><span class="wordmark">{{svg "wordmark"}}</span></a>{{end}}
 {{/* The back arrow and the mark, as one link to the index. */}}
 {{define "back"}}<a class="app-bar__back" id="back" href="/" aria-label="All lists"><span class="app-bar__arrow" aria-hidden="true">←</span>{{template "mark"}}</a>{{end}}
 {{define "bottom"}}</main>

@@ -316,16 +316,39 @@ form > button[type="submit"]:not(.button) {
 /* List */
 
 .status {
+	position: relative;
 	flex: 1;
 	min-width: 0;
 	margin: 0;
+	/* One height for every state, so the header doesn't shift as it changes. */
+	line-height: 1rem;
 	overflow: hidden;
 	white-space: nowrap;
 	text-overflow: ellipsis;
 	color: var(--muted);
 	font-size: 0.8125rem;
-	text-align: center;
 }
+
+/* Saved and Saving are a small cloud beside the mark: a check once saved, an arrow while saving. Their words stay in a visually hidden span, for screen readers and as the tooltip. The icon is a mask over currentColor, so it takes the muted color, Christmas mode's included. Every other state shows its words. */
+.status[data-state="saved"] .status__text, .status[data-state="saving"] .status__text {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip-path: inset(50%);
+	white-space: nowrap;
+}
+.status[data-state="saved"]::before, .status[data-state="saving"]::before {
+	content: "";
+	display: inline-block;
+	width: 1.25rem;
+	height: 1rem;
+	vertical-align: middle;
+	background: currentColor;
+	mask: var(--status-icon) no-repeat center / contain;
+}
+.status[data-state="saved"] { --status-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 16'%3E%3Cg fill='none' stroke='%23000' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5.5 14h9a3.5 3.5 0 0 0 .6-6.95A5 5 0 0 0 5.4 6.1 4 4 0 0 0 5.5 14Z'/%3E%3Cpath d='M7.5 10.25l1.75 1.75L12.5 8.5'/%3E%3C/g%3E%3C/svg%3E"); }
+.status[data-state="saving"] { --status-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 16'%3E%3Cg fill='none' stroke='%23000' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5.5 14h9a3.5 3.5 0 0 0 .6-6.95A5 5 0 0 0 5.4 6.1 4 4 0 0 0 5.5 14Z'/%3E%3Cpath d='M10 12.25v-4.5M8 9.5l2-2 2 2'/%3E%3C/g%3E%3C/svg%3E"); }
 
 .status[data-state="offline"] { color: var(--offline); }
 .status[data-state="error"], .status[data-state="signedout"] { color: var(--error); }
@@ -401,7 +424,18 @@ form > button[type="submit"]:not(.button) {
 	text-align: right;
 	font-variant-numeric: tabular-nums;
 }
-[data-style="bullet"] .item__marker { padding-right: 0; text-align: center; }
+/* The bullet is a drawn dot, larger than the text's "•", centered on the first line. */
+[data-style="bullet"] .item__marker { padding-right: 0; font-size: 0; }
+[data-style="bullet"] .item__marker::before {
+	content: "";
+	display: block;
+	width: 0.4375rem;
+	height: 0.4375rem;
+	/* Half the first line's height, 1.0625rem at 1.45, less half the dot. */
+	margin: calc(1.0625rem * 1.45 / 2 - 0.21875rem) auto 0;
+	background: currentColor;
+	border-radius: 50%;
+}
 
 .item__link {
 	flex: none;
@@ -821,7 +855,11 @@ html.christmas body::after {
 		inset: 0 100% 0 -2.5rem;
 	}
 
-	/* Only outside select mode; in it, every mark sits in its row, and a hovered row mustn't move. */
+	/* Only outside select mode; in it, every mark already shows. */
+	/* In select mode the marks stay in the margin too, so a mark doesn't jump when it's chosen. */
+	.selecting .index-list__item .index-list__select { position: absolute; left: -2rem; }
+
+	/* Hovering shows a row's mark there, outside select mode; in it, every mark already shows. */
 	.can-select:not(.selecting) .index-list__item:hover .index-list__select {
 		position: absolute;
 		left: -2rem;

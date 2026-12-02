@@ -1,7 +1,7 @@
 # Design system of lister
 
 Created: 2026-11-26 13:10
-Last modified: 2026-12-02 09:00
+Last modified: 2026-12-02 10:00
 
 The visual system for lister's browser app. `PROJECT.md` holds the design intent; this file holds the specifics. The header, footer, control layout, and colors in this file are the M17 design (D142 to D148); the mockups are in the [header and footer options page](https://claude.ai/artifact/VxSUgagkdzD3dSY52m4DoG). The mark is D149; the explorations that led to it, and the directions set aside, are on the [brand directions page](https://claude.ai/artifact/FY7Gfrou7LFjNyQU6GsZ1d).
 
@@ -100,7 +100,7 @@ None. Lists sit on the page. The index shows lists as rows separated by dividers
 
 ### Header
 
-- **Signed-in pages:** the li mark at the left, with no wordmark. On a list page and the Account page, a back arrow before the mark makes both one link to the index. On the index the mark is the link's own target. The mark carries the accessible name "lister".
+- **Signed-in pages:** the li mark at the left, with no wordmark. On a list page, a back arrow before the mark makes both one link to the index. The Account and delete account pages show the back arrow and the full `<li>ster` wordmark instead. On the index the mark is the link's own target. The mark carries the accessible name "lister".
 - **Signed-out pages:** sign in, code, link, invites, and consent show the `<li>ster` wordmark, and nothing else. Someone arriving from an email may not know the app yet. The wordmark already holds the mark's `<li>`, so the tile isn't repeated beside it.
 - **The mark (D149):** the HTML tag `<li>`, the list item that lister is made of, in JetBrains Mono ExtraBold on a navy tile.
     - The tile is navy `#041e42` with a 24% corner radius. `<` and `>` are marigold, and `li` is white, centered.
@@ -135,7 +135,7 @@ None. Lists sit on the page. The index shows lists as rows separated by dividers
 
 ### Select mode
 
-- On a phone, a long press on a row starts it. On a desktop, a round mark shows left of a hovered row. There's no **Select** button.
+- On a phone, a long press on a row starts it. On a desktop, a round mark shows left of a hovered row, in the margin, and stays there in select mode, so it doesn't move when chosen. There's no **Select** button.
 - The selection mark is a round outline, filled with navy when selected, so it doesn't look like an item's square checkbox.
 - A tap selects instead of opening.
 - A bar on the raised color takes New list's place at the bottom: a quiet × that cancels, the count as a number, then quiet **Archive**, **Tag**, **Pin**, and **Delete**, with tighter padding so the bar stays on one line on a phone. Each action ends select mode.
@@ -143,7 +143,7 @@ None. Lists sit on the page. The index shows lists as rows separated by dividers
 
 ### List page
 
-- **Header:** the back arrow and mark, then the status beside them in muted 0.8125rem text ("Saved", "Saving…", or "Not saved yet" in the offline color). At the right, outlined **Share** for the owner, and outlined **Options** for everyone.
+- **Header:** the back arrow and mark, then the status beside them. **Saved** and **Saving** are a small muted cloud, with a check or an up arrow, whose words stay for screen readers and as a tooltip. "Not saved yet" and the error states show their words, in muted 0.8125rem text or the offline color. At the right, outlined **Share** for the owner, and outlined **Options** for everyone.
 - **Title:** a borderless field with the placeholder "Title". It can stay empty. Only the owner edits it.
 - **Below the items:** the dates, then the footer. There's no action row.
 - **Dates:** a muted 0.8125rem line: "Created Nov 27 · Edited today at 3:40 PM".
@@ -162,7 +162,7 @@ None. Lists sit on the page. The index shows lists as rows separated by dividers
 - **Moving by keyboard:** Alt+↑ and Alt+↓ (Option on a Mac) in an item's text move it one place, keeping the cursor. A hidden live region announces "Moved to 3 of 10".
 - **Add item:** a row at the end of the items with a "+" icon and the placeholder "Add item". Enter, or leaving the row, adds the item; focus stays in the add row for the next one. With checked items under their heading, the add row sits above the heading, at the end of the unchecked items.
 - **Checked heading:** with **Move checked items to the end** on and something checked, the checked items sit in their own list under a muted 0.875rem "Checked" heading. An item checked on this page stays in place for 600 ms, so its pen stroke draws where the person is looking, then moves; one checked on another device moves at once.
-- **List styles:** bullet and number lists show a muted marker in the checkbox's 3rem place, a centered "•" on bullet lists, and "1." aligned right in tabular figures on number lists.
+- **List styles:** bullet and number lists show a muted marker in the checkbox's place, a drawn 7 px dot on bullet lists, centered on the first line, and "1." aligned right in tabular figures on number lists.
 - **Undo bar:** after a delete, a bar along the bottom on the raised color with the level 1 shadow: "Deleted "milk"" or "Deleted 4 items", and a quiet **Undo** on the right. It goes after 6 seconds, but not while the pointer or focus is in it. Deleting an empty item shows no bar.
 
 ### Options dialog
