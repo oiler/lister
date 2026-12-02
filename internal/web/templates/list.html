@@ -27,6 +27,8 @@
 	<p class="missing" id="missing" hidden>This list doesn't exist, it was deleted, or it isn't shared with the address you're signed in with. <a href="/">Back to your lists</a></p>
 </main>
 
+{{template "footer" (foot .Email false)}}
+
 <div class="undo-bar" id="undo-bar" hidden>
 	<p class="undo-bar__text" id="undo-text"></p>
 	<button class="button button--quiet" id="undo" type="button">Undo</button>

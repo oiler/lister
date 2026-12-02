@@ -76,10 +76,11 @@ Each step is its own commit, reviewed before it's committed, and the app works a
 
 ### The Account page
 
-- **Route:** `GET /account` renders `account.html`. `GET /agents` redirects to `/account` with `301`, since the consent page and old bookmarks link to it. `POST /agents/{grant}/disconnect`, `/invites/on`, and `/invites/off` redirect to `/account`.
+- **Route:** `GET /account` renders `account.html`. `GET /agents` redirects to `/account` with `301`, for old bookmarks. `POST /agents/{grant}/disconnect`, `/invites/on`, and `/invites/off` redirect to `/account`.
 - **Sections:** the full address, then **Markdown** (**Import a list**, **Export all lists** from v0.15.0), **Agents**, **Invite emails**, **Sessions** (**Sign out everywhere**), and **Delete account**, as `DESIGN.md` describes.
 - **Import:** the import dialog moves from `home.html` to `account.html`. `import.js` works unchanged, since it opens a list after importing.
 - **Text that names the old places:** the consent page says to disconnect from **Account**; the expired-invite message says to turn invites on from **Account**.
+- **Footer:** the `footer` partial in `layout.html` takes the `foot` template function's data: the address cut to 24 characters plus an ellipsis, its full text as the title, and whether the page is Account, where the link isn't underlined and carries `aria-current`. The index, list, Account, and delete account pages end with it. The index loses its old footer and **Import** button, and its empty state links to Account for importing.
 
 ### The list page
 

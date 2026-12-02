@@ -64,7 +64,11 @@ func (s *Server) oauthRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /oauth/authorize", s.authorize)
 	mux.HandleFunc("POST /oauth/token", s.oauthToken)
 	mux.Handle("/mcp", ag.Handler())
-	mux.HandleFunc("GET /agents", s.agentsPage)
+	mux.HandleFunc("GET /account", s.accountPage)
+	// The Account page replaced the Agents page; old bookmarks still reach it.
+	mux.HandleFunc("GET /agents", func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, "/account", http.StatusMovedPermanently)
+	})
 	mux.HandleFunc("POST /agents/{grant}/disconnect", s.disconnectAgent)
 }
 
@@ -353,7 +357,9 @@ type agentRow struct {
 	ID, Name, Connected, LastUsed string
 }
 
-func (s *Server) agentsPage(w http.ResponseWriter, r *http.Request) {
+// accountPage holds everything about the person's account (D143): import
+// and export, agents, invite emails, sessions, and deleting the account.
+func (s *Server) accountPage(w http.ResponseWriter, r *http.Request) {
 	user, ok := s.currentUser(r)
 	if !ok {
 		http.Redirect(w, r, "/signin", http.StatusSeeOther)
@@ -368,7 +374,14 @@ func (s *Server) agentsPage(w http.ResponseWriter, r *http.Request) {
 	for i, g := range grants {
 		rows[i] = agentRow{ID: g.ID, Name: g.ClientName, Connected: day(g.CreatedAt), LastUsed: day(g.LastUsedAt)}
 	}
-	s.render(w, http.StatusOK, "agents.html", map[string]any{"Agents": rows, "MCP": s.agentServer().ResourceURL()})
+	off, err := s.Lists.InvitesBlocked(r.Context(), user.Email)
+	if err != nil {
+		s.fail(w, err)
+		return
+	}
+	s.render(w, http.StatusOK, "account.html", map[string]any{
+		"Email": user.Email, "Agents": rows, "MCP": s.agentServer().ResourceURL(), "InvitesOff": off,
+	})
 }
 
 // day formats Unix seconds as a date, in UTC, the server's only zone.
@@ -388,5 +401,5 @@ func (s *Server) disconnectAgent(w http.ResponseWriter, r *http.Request) {
 	if err == nil {
 		s.event(r, "oauth_revoked", user.Email)
 	}
-	http.Redirect(w, r, "/agents", http.StatusSeeOther)
+	http.Redirect(w, r, "/account", http.StatusSeeOther)
 }

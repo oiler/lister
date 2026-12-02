@@ -1,5 +1,5 @@
 // @ts-check
-// The index's Import dialog: paste a Markdown list, get a new list.
+// The Account page's Import dialog: paste a Markdown list, get a new list.
 
 /** @param {string} id */
 const $ = (id) => /** @type {any} */ (document.getElementById(id));

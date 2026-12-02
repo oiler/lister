@@ -14,7 +14,7 @@ Then open `http://localhost:8080`. Dev mode writes sign-in emails to the termina
 
 ## Connect Claude
 
-Lister is an MCP server at `https://li.uselister.com/mcp`. In Claude, add it as a custom connector with that URL, then sign in to lister and allow Claude on the page that opens. In Claude Code, run `claude mcp add --transport http lister https://li.uselister.com/mcp`, then `/mcp` to sign in. The **Agents** link on your lists page disconnects it.
+Lister is an MCP server at `https://li.uselister.com/mcp`. In Claude, add it as a custom connector with that URL, then sign in to lister and allow Claude on the page that opens. In Claude Code, run `claude mcp add --transport http lister https://li.uselister.com/mcp`, then `/mcp` to sign in. The **Account** page, linked from the footer, disconnects it.
 
 ## How to deploy it
 

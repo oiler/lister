@@ -19,7 +19,6 @@
 		<h1>Lists</h1>
 		<span class="index-head__actions">
 			<button class="button button--quiet" id="select" type="button">Select</button>
-			<button class="button button--quiet" id="import" type="button">Import</button>
 			<a class="button button--primary" href="/lists/new">New list</a>
 		</span>
 	</div>
@@ -47,7 +46,7 @@
 		{{if .Filtered}}<p class="index-empty">No lists match. <a href="{{.ClearHref}}">Clear filters</a></p>
 		{{else if eq .Q.View "archived"}}<p class="index-empty">No archived lists.</p>
 		{{else if .ArchivedCount}}<p class="index-empty">No lists here. Your {{if eq .ArchivedCount 1}}archived list is{{else}}{{.ArchivedCount}} archived lists are{{end}} under <a href="/?view=archived">Archived</a>.</p>
-		{{else}}<p class="index-empty">No lists yet. Select <strong>New list</strong> to start one.</p>{{end}}
+		{{else}}<p class="index-empty">No lists yet. Select <strong>New list</strong> to start one, or <a href="/account">import a Markdown list</a> from Account.</p>{{end}}
 	{{else}}
 		{{if .Pinned}}<ul class="index-list index-list--pinned">{{template "row" .Pinned}}</ul>{{end}}
 		{{if .Lists}}<ul class="index-list">{{range .Lists}}{{template "row" .}}{{end}}</ul>{{end}}
@@ -69,47 +68,7 @@
 	<button class="button button--primary" id="select-done" type="button">Cancel</button>
 </div>
 
-<footer class="page-foot">
-	<p>Signed in as {{.Email}}.</p>
-	{{if .InvitesOff}}
-	<form class="page-foot__invites" method="post" action="/invites/on">
-		<p>Invite emails are off for this address.</p>
-		<button class="button button--quiet" type="submit">Turn invites on</button>
-	</form>
-	{{end}}
-	<div class="page-foot__actions">
-		<form method="post" action="/signout">
-			<button class="button button--quiet" type="submit">Sign out</button>
-		</form>
-		<form method="post" action="/signout/all">
-			<button class="button button--quiet" type="submit">Sign out everywhere</button>
-		</form>
-		{{if not .InvitesOff}}
-		<form method="post" action="/invites/off">
-			<button class="button button--quiet" type="submit">Stop invite emails</button>
-		</form>
-		{{end}}
-		<a class="button button--quiet" href="/agents">Agents</a>
-		<a class="button button--quiet" href="/account/delete">Delete account</a>
-	</div>
-	<form class="page-foot__export" method="get" action="/export">
-		<button class="button button--quiet" type="submit">Export all</button>
-		<label><input type="checkbox" name="shared" value="1"> Include lists shared with me</label>
-	</form>
-</footer>
-
-<dialog class="confirm share" id="import-dialog" aria-labelledby="import-heading">
-	<h2 id="import-heading">Import a list</h2>
-	<form class="import" id="import-form">
-		<label for="import-text">Paste a Markdown list</label>
-		<textarea id="import-text" rows="8" required placeholder="# Groceries&#10;- [ ] Milk&#10;- [x] Eggs"></textarea>
-		<p class="share__note" id="import-note" data-state="error" role="status"></p>
-		<div class="confirm__actions">
-			<button class="button button--quiet" id="import-cancel" type="button">Cancel</button>
-			<button class="button button--primary" type="submit">Import</button>
-		</div>
-	</form>
-</dialog>
+{{template "footer" (foot .Email false)}}
 
 <dialog class="confirm share" id="tag-dialog" aria-labelledby="tag-heading">
 	<h2 id="tag-heading">Tags</h2>
@@ -136,6 +95,5 @@
 	</form>
 </dialog>
 
-<script type="module" src="/static/js/import.js"></script>
 <script type="module" src="/static/js/index.js"></script>
 {{template "end"}}

@@ -35,6 +35,11 @@
 </header>
 <main class="page page--narrow">
 {{end}}
+{{/* The footer on every signed-in page: the address, linking to Account, and Sign out. Takes foot's data. */}}
+{{define "footer"}}<footer class="foot">
+	<a class="foot__account" href="/account" title="{{.Email}}"{{if .Here}} aria-current="page"{{end}}>Account: {{.Short}}</a>
+	<form method="post" action="/signout"><button class="button button--quiet" type="submit">Sign out</button></form>
+</footer>{{end}}
 {{define "mark"}}<span class="mark">{{svg "mark"}}</span>{{end}}
 {{/* The back arrow and the mark, as one link to the index. */}}
 {{define "back"}}<a class="app-bar__back" id="back" href="/" aria-label="All lists"><span class="app-bar__arrow" aria-hidden="true">←</span>{{template "mark"}}</a>{{end}}

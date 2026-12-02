@@ -30,6 +30,7 @@ var pages = template.Must(template.New("").Funcs(template.FuncMap{
 	// lines joins tags for a data attribute; tags can't hold newlines.
 	"lines": func(xs []string) string { return strings.Join(xs, "\n") },
 	"svg":   inlineSVG,
+	"foot":  foot,
 }).ParseFS(files, "templates/*.html"))
 
 // svgs holds the mark and wordmark, which pages draw inline, so they show
@@ -60,6 +61,16 @@ func loadSVG(name string) template.HTML {
 	}
 	s = `<svg aria-hidden="true" focusable="false" ` + s[5:]
 	return template.HTML(s) // our own embedded file
+}
+
+// foot is the footer's data: the address, cut to 24 characters, in full
+// as the link's title, and whether this is the Account page.
+func foot(email string, here bool) map[string]any {
+	short := email
+	if r := []rune(email); len(r) > 24 {
+		short = string(r[:24]) + "…"
+	}
+	return map[string]any{"Email": email, "Short": short, "Here": here}
 }
 
 func inlineSVG(name string) (template.HTML, error) {
@@ -262,11 +273,6 @@ func (s *Server) home(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, err)
 		return
 	}
-	off, err := s.Lists.InvitesBlocked(r.Context(), user.Email)
-	if err != nil {
-		s.fail(w, err)
-		return
-	}
 	filtered := q.Q != "" || q.Tag != ""
 	clear := "/"
 	if q.View != "" {
@@ -274,7 +280,7 @@ func (s *Server) home(w http.ResponseWriter, r *http.Request) {
 	}
 	s.render(w, http.StatusOK, "home.html", map[string]any{
 		"Email": user.Email, "Pinned": v.Pinned, "Lists": v.Own, "Shared": v.Shared, "Tags": v.Tags, "Tag": v.Tag, "ArchivedCount": v.Archived,
-		"Q": q, "Filtered": filtered, "ClearHref": clear, "Views": views(q), "InvitesOff": off,
+		"Q": q, "Filtered": filtered, "ClearHref": clear, "Views": views(q),
 		"Empty": v.Pinned == nil && len(v.Own) == 0 && len(v.Shared) == 0,
 	})
 }
@@ -352,7 +358,7 @@ func (s *Server) listPage(w http.ResponseWriter, r *http.Request) {
 	if l, err := s.Lists.Get(r.Context(), actor(user), id); err == nil {
 		christmas = l.Options.Christmas
 	}
-	s.render(w, http.StatusOK, "list.html", map[string]any{"ListID": id, "Christmas": christmas})
+	s.render(w, http.StatusOK, "list.html", map[string]any{"ListID": id, "Christmas": christmas, "Email": user.Email})
 }
 
 func (s *Server) signinForm(w http.ResponseWriter, r *http.Request) {
@@ -548,7 +554,7 @@ func (s *Server) startInvites(w http.ResponseWriter, r *http.Request) {
 	token := r.PostFormValue("t")
 	email, err := s.Lists.OptOutEmail(r.Context(), token)
 	if errors.Is(err, lists.ErrNotFound) {
-		s.render(w, http.StatusNotFound, "stop.html", map[string]any{"Error": "That link has expired. Sign in and turn invites on from your lists."})
+		s.render(w, http.StatusNotFound, "stop.html", map[string]any{"Error": "That link has expired. Sign in and turn invites on from Account."})
 		return
 	}
 	if err == nil {
@@ -573,7 +579,7 @@ func (s *Server) invitesOff(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, err)
 		return
 	}
-	http.Redirect(w, r, "/", http.StatusSeeOther)
+	http.Redirect(w, r, "/account", http.StatusSeeOther)
 }
 
 // invitesOn turns invites back on for the signed-in person's address.
@@ -587,7 +593,7 @@ func (s *Server) invitesOn(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, err)
 		return
 	}
-	http.Redirect(w, r, "/", http.StatusSeeOther)
+	http.Redirect(w, r, "/account", http.StatusSeeOther)
 }
 
 func (s *Server) signout(w http.ResponseWriter, r *http.Request) {

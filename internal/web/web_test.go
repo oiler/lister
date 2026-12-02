@@ -104,7 +104,7 @@ func TestSignInWithCodeThenSignOut(t *testing.T) {
 	code := codeRe.FindStringSubmatch(mail.last)[1]
 
 	resp, _ = c.PostForm(ts.URL+"/signin/code", url.Values{"code": {code}})
-	if got := body(t, resp); !strings.Contains(got, "Signed in as ana@example.com") {
+	if got := body(t, resp); !strings.Contains(got, `title="ana@example.com">Account: ana@example.com</a>`) {
 		t.Fatalf("after code: %s", got)
 	}
 
@@ -129,7 +129,7 @@ func TestLinkGetDoesNotConsumeToken(t *testing.T) {
 
 	other := newClient(t)
 	resp, _ = other.PostForm(ts.URL+"/signin/link", url.Values{"t": {link}})
-	if got := body(t, resp); !strings.Contains(got, "Signed in as ana@example.com") {
+	if got := body(t, resp); !strings.Contains(got, `title="ana@example.com">Account: ana@example.com</a>`) {
 		t.Fatalf("link after GET: %s", got)
 	}
 }
@@ -664,5 +664,43 @@ func TestHeaderMark(t *testing.T) {
 	list := body(t, send(t, ana, "GET", ts.URL+"/lists/"+listA, "", ""))
 	if !strings.Contains(list, `<a class="app-bar__back" id="back" href="/" aria-label="All lists">`) || !strings.Contains(list, `<span class="mark"><svg`) {
 		t.Fatalf("list header: %s", list)
+	}
+}
+
+// The Account page replaces the Agents page, and every signed-in page ends
+// with the footer that links to it (D143).
+func TestAccountPageAndFooter(t *testing.T) {
+	ts, mail := newServer(t)
+	long := "someone.with.a.long.address@example.com"
+	ana := signInClient(t, ts.URL, mail, long)
+	account := body(t, send(t, ana, "GET", ts.URL+"/account", "", ""))
+	for _, want := range []string{
+		`<h1 class="account__email">` + long + `</h1>`,
+		`id="import"`, `action="/export"`, `action="/invites/off"`, `action="/signout/all"`, `href="/account/delete"`,
+		`aria-current="page">Account: someone.with.a.long.addr…</a>`,
+	} {
+		if !strings.Contains(account, want) {
+			t.Errorf("account page lacks %s", want)
+		}
+	}
+	for _, path := range []string{"/", "/lists/" + listA, "/account/delete"} {
+		got := body(t, send(t, ana, "GET", ts.URL+path, "", ""))
+		if !strings.Contains(got, `<a class="foot__account" href="/account" title="`+long+`">Account: someone.with.a.long.addr…</a>`) || !strings.Contains(got, `action="/signout"`) {
+			t.Errorf("%s footer: %s", path, got)
+		}
+	}
+	home := body(t, send(t, ana, "GET", ts.URL+"/", "", ""))
+	if strings.Contains(home, `action="/signout/all"`) || strings.Contains(home, `id="import-dialog"`) {
+		t.Errorf("index still has account controls")
+	}
+	resp := send(t, noRedirect(ana), "GET", ts.URL+"/agents", "", "")
+	body(t, resp)
+	if resp.StatusCode != http.StatusMovedPermanently || resp.Header.Get("Location") != "/account" {
+		t.Fatalf("/agents: %d %s", resp.StatusCode, resp.Header.Get("Location"))
+	}
+	resp = send(t, noRedirect(newClient(t)), "GET", ts.URL+"/account", "", "")
+	body(t, resp)
+	if resp.StatusCode != http.StatusSeeOther || resp.Header.Get("Location") != "/signin" {
+		t.Fatalf("signed out /account: %d %s", resp.StatusCode, resp.Header.Get("Location"))
 	}
 }

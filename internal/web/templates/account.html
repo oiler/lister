@@ -1,0 +1,78 @@
+{{template "head" "Account"}}
+<header class="app-bar">
+	{{template "back"}}
+</header>
+
+<main class="page account">
+	<h1 class="account__email">{{.Email}}</h1>
+
+	<section aria-labelledby="markdown-heading">
+		<h2 class="account__heading" id="markdown-heading">Markdown</h2>
+		<p class="account__row"><button class="button button--quiet" id="import" type="button">Import a list</button></p>
+		<form class="account__row account__export" method="get" action="/export">
+			<button class="button button--quiet" type="submit">Export all lists</button>
+			<label><input type="checkbox" name="shared" value="1"> Include lists shared with me</label>
+		</form>
+	</section>
+
+	<section aria-labelledby="agents-heading">
+		<h2 class="account__heading" id="agents-heading">Agents</h2>
+		{{if .Agents}}
+		<p class="account__note">These apps can use lister as you. Each one's name is what the app called itself.</p>
+		<ul class="agents">
+			{{range .Agents}}
+			<li class="agents__row">
+				<span><strong>{{.Name}}</strong><br><span class="agents__dates">Connected {{.Connected}} · Last used {{.LastUsed}}</span></span>
+				<form method="post" action="/agents/{{.ID}}/disconnect">
+					<button class="button button--quiet" type="submit">Disconnect</button>
+				</form>
+			</li>
+			{{end}}
+		</ul>
+		{{else}}
+		<p class="account__note">No agents are connected. To connect one, add <code>{{.MCP}}</code> as a connector in Claude.</p>
+		{{end}}
+	</section>
+
+	<section aria-labelledby="invites-heading">
+		<h2 class="account__heading" id="invites-heading">Invite emails</h2>
+		{{if .InvitesOff}}
+		<p class="account__note">Invite emails are off for this address. Lister won't email you when someone shares a list with you.</p>
+		<form class="account__row" method="post" action="/invites/on">
+			<button class="button button--quiet" type="submit">Turn invites on</button>
+		</form>
+		{{else}}
+		<p class="account__note">Lister emails you when someone shares a list with you.</p>
+		<form class="account__row" method="post" action="/invites/off">
+			<button class="button button--quiet" type="submit">Stop invite emails</button>
+		</form>
+		{{end}}
+	</section>
+
+	<section aria-labelledby="sessions-heading">
+		<h2 class="account__heading" id="sessions-heading">Sessions</h2>
+		<form class="account__row" method="post" action="/signout/all">
+			<button class="button button--quiet" type="submit">Sign out everywhere</button>
+		</form>
+	</section>
+
+	<p class="account__delete"><a class="button button--red" href="/account/delete">Delete account</a></p>
+</main>
+
+{{template "footer" (foot .Email true)}}
+
+<dialog class="confirm share" id="import-dialog" aria-labelledby="import-heading">
+	<h2 id="import-heading">Import a list</h2>
+	<form class="import" id="import-form">
+		<label for="import-text">Paste a Markdown list</label>
+		<textarea id="import-text" rows="8" required placeholder="# Groceries&#10;- [ ] Milk&#10;- [x] Eggs"></textarea>
+		<p class="share__note" id="import-note" data-state="error" role="status"></p>
+		<div class="confirm__actions">
+			<button class="button button--quiet" id="import-cancel" type="button">Cancel</button>
+			<button class="button button--primary" type="submit">Import</button>
+		</div>
+	</form>
+</dialog>
+
+<script type="module" src="/static/js/import.js"></script>
+{{template "end"}}

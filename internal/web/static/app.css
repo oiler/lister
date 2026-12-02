@@ -91,14 +91,23 @@ a { color: var(--navy); text-decoration: underline; }
 .app-bar__back { margin-left: -0.5rem; padding-left: 0.5rem; }
 .app-bar__arrow { font-size: 1.375rem; line-height: 1; }
 
-.page-foot {
+/* The footer on every signed-in page: the address, linking to Account, and Sign out. */
+.foot {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 0.5rem;
 	max-width: 40rem;
 	margin: 0 auto;
-	padding: 1rem var(--gutter) 2rem;
+	padding: 0.5rem var(--gutter) calc(1rem + env(safe-area-inset-bottom));
 	color: var(--muted);
 	font-size: 0.875rem;
 	border-top: 1px solid var(--divider);
 }
+
+.foot__account { min-width: 0; overflow-wrap: anywhere; }
+.foot__account[aria-current="page"] { text-decoration: none; }
+.foot form { margin: 0; }
 
 /* Buttons */
 
@@ -138,15 +147,7 @@ button, input, textarea { font: inherit; color: inherit; }
 /* Sign-in forms */
 
 form { display: grid; gap: 0.5rem; margin-block: 1rem; }
-.page-foot form { display: block; margin: 0.5rem 0 0; }
-.page-foot .page-foot__invites { display: flex; flex-wrap: wrap; align-items: center; gap: 0 0.5rem; }
-.page-foot__invites p { margin: 0; }
 .share__note { overflow-wrap: anywhere; }
-.page-foot__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0 0.25rem; }
-.page-foot__actions > a { margin-top: 0.5rem; }
-.page-foot .page-foot__export { display: flex; flex-wrap: wrap; align-items: center; gap: 0 0.5rem; }
-.page-foot__export label { display: flex; align-items: center; gap: 0.5rem; min-height: 2.75rem; }
-.page-foot__export input { width: 1.125rem; height: 1.125rem; margin: 0; }
 
 input[type="email"], input[inputmode="numeric"] {
 	padding: 0.6rem 0.75rem;
@@ -473,7 +474,7 @@ form > button[type="submit"]:not(.button) {
 }
 
 .undo-bar__text { flex: 1; min-width: 0; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.undoing .page { padding-bottom: 5rem; }
+.undoing .foot { padding-bottom: 5rem; }
 
 .trash__item { padding-block: 0.5rem; }
 .trash__text { display: grid; gap: 0.125rem; min-width: 0; overflow-wrap: anywhere; }
@@ -616,6 +617,19 @@ html.christmas body::after {
 
 .import .confirm__actions { margin-top: 0.5rem; }
 
+/* The Account page (D143): one column, sections with muted headings, one action per row. */
+.account__email { margin: 0.5rem 0 0; font-size: 1.375rem; font-weight: 600; letter-spacing: -0.01em; overflow-wrap: anywhere; }
+.account section { margin-top: 1.5rem; }
+.account__heading { margin: 0 0 0.25rem; color: var(--muted); font-size: 0.875rem; font-weight: 400; }
+.account__note { margin: 0.25rem 0; }
+/* Quiet buttons line their text up with the column, not their padding. */
+.account .account__row { display: flex; flex-wrap: wrap; align-items: center; gap: 0 0.5rem; margin: 0; }
+.account__row > .button { margin-left: -1rem; }
+.account__export label { display: flex; align-items: center; gap: 0.5rem; min-height: 2.75rem; }
+.account__export input { width: 1.125rem; height: 1.125rem; margin: 0; }
+.account__delete { margin: 2rem 0 0; padding-top: 1rem; border-top: 1px solid var(--divider); }
+.account__delete .button { margin-left: -1rem; }
+
 /* Consent and agents */
 
 .consent__actions { display: flex; justify-content: flex-end; gap: 0.5rem; }
@@ -755,7 +769,7 @@ html.christmas body::after {
 }
 
 .select-bar__count { margin-right: auto; color: var(--muted); font-size: 0.875rem; }
-.selecting .page-foot { padding-bottom: 6rem; }
+.selecting .foot { padding-bottom: 6rem; }
 .tag-list { display: grid; gap: 0.25rem; margin: 1rem 0 0; padding: 0; list-style: none; }
 .tag-list label { display: flex; align-items: center; gap: 0.5rem; min-height: 2.5rem; overflow-wrap: anywhere; }
 

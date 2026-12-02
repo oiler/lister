@@ -240,11 +240,11 @@ func TestTokenEndpointRefusals(t *testing.T) {
 	}
 }
 
-func TestAgentsPageAndDisconnect(t *testing.T) {
+func TestAccountAgentsAndDisconnect(t *testing.T) {
 	ts, mail := newServer(t)
 	c := signInClient(t, ts.URL, mail, "ana@example.com")
 	access, _, _ := connectAgent(t, ts.URL, c)
-	page := body(t, send(t, c, "GET", ts.URL+"/agents", "", ""))
+	page := body(t, send(t, c, "GET", ts.URL+"/account", "", ""))
 	m := regexp.MustCompile(`/agents/(lg_[A-Za-z0-9_-]+)/disconnect`).FindStringSubmatch(page)
 	if m == nil || !strings.Contains(page, "<strong>Claude</strong>") {
 		t.Fatalf("agents page: %s", page)
@@ -258,7 +258,7 @@ func TestAgentsPageAndDisconnect(t *testing.T) {
 	if got := mcpCall(t, ts.URL, access); got != 401 {
 		t.Fatalf("after disconnect: %d", got)
 	}
-	if page := body(t, send(t, c, "GET", ts.URL+"/agents", "", "")); !strings.Contains(page, "No agents are connected") {
+	if page := body(t, send(t, c, "GET", ts.URL+"/account", "", "")); !strings.Contains(page, "No agents are connected") {
 		t.Fatalf("agents page after disconnect: %s", page)
 	}
 }

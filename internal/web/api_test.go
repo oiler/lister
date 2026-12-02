@@ -547,15 +547,15 @@ func TestInvitesBackOnFromStopPage(t *testing.T) {
 	}
 }
 
-func TestInvitesOnFromIndex(t *testing.T) {
+func TestInvitesOnFromAccount(t *testing.T) {
 	ts, mail := newServer(t)
 	blockInvites(t, ts, mail)
 	bo := signInClient(t, ts.URL, mail, "bo@example.com")
-	if got := body(t, send(t, bo, "GET", ts.URL+"/", "", "")); !strings.Contains(got, "Invite emails are off") {
-		t.Fatalf("index lacks the note: %s", got)
+	if got := body(t, send(t, bo, "GET", ts.URL+"/account", "", "")); !strings.Contains(got, "Invite emails are off") {
+		t.Fatalf("account lacks the note: %s", got)
 	}
 	body(t, send(t, bo, "POST", ts.URL+"/invites/on", "application/x-www-form-urlencoded", ""))
-	if got := body(t, send(t, bo, "GET", ts.URL+"/", "", "")); strings.Contains(got, "Invite emails are off") {
+	if got := body(t, send(t, bo, "GET", ts.URL+"/account", "", "")); strings.Contains(got, "Invite emails are off") {
 		t.Fatalf("note after turning invites on: %s", got)
 	}
 }
@@ -595,16 +595,16 @@ func TestHomeScreenIcons(t *testing.T) {
 	}
 }
 
-func TestInvitesOffAndOnFromIndex(t *testing.T) {
+func TestInvitesOffAndOnFromAccount(t *testing.T) {
 	ts, mail := newServer(t)
 	bo := signInClient(t, ts.URL, mail, "bo@example.com")
-	if got := body(t, send(t, bo, "GET", ts.URL+"/", "", "")); !strings.Contains(got, `action="/invites/off"`) {
-		t.Fatalf("index lacks the stop button: %s", got)
+	if got := body(t, send(t, bo, "GET", ts.URL+"/account", "", "")); !strings.Contains(got, `action="/invites/off"`) {
+		t.Fatalf("account lacks the stop button: %s", got)
 	}
 	body(t, send(t, bo, "POST", ts.URL+"/invites/off", "application/x-www-form-urlencoded", ""))
-	got := body(t, send(t, bo, "GET", ts.URL+"/", "", ""))
+	got := body(t, send(t, bo, "GET", ts.URL+"/account", "", ""))
 	if !strings.Contains(got, "Invite emails are off") || strings.Contains(got, `action="/invites/off"`) {
-		t.Fatalf("index after stopping: %s", got)
+		t.Fatalf("account after stopping: %s", got)
 	}
 	ana := signInClient(t, ts.URL, mail, "ana@example.com")
 	base := ts.URL + "/api/lists/" + listA
@@ -617,9 +617,9 @@ func TestInvitesOffAndOnFromIndex(t *testing.T) {
 		t.Fatalf("share to an unblocked address: %s", got)
 	}
 	body(t, send(t, bo, "POST", ts.URL+"/invites/on", "application/x-www-form-urlencoded", ""))
-	got = body(t, send(t, bo, "GET", ts.URL+"/", "", ""))
+	got = body(t, send(t, bo, "GET", ts.URL+"/account", "", ""))
 	if strings.Contains(got, "Invite emails are off") || !strings.Contains(got, `action="/invites/off"`) {
-		t.Fatalf("index after turning invites on: %s", got)
+		t.Fatalf("account after turning invites on: %s", got)
 	}
 	if resp := send(t, newClient(t), "POST", ts.URL+"/invites/off", "application/x-www-form-urlencoded", ""); resp.Request.URL.Path != "/signin" {
 		t.Fatalf("signed out: landed on %s", resp.Request.URL.Path)
