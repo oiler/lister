@@ -20,6 +20,8 @@ M16, Export all lists, shipped as v0.15.0, so its **Export all lists** button mo
 | `internal/web/templates/home.html`, `static/js/index.js` | The index: search with sort in the header, the row of views with tags, a floating **New list**, new rows, and select by long press |
 | `internal/web/templates/list.html`, `static/js/list.js` | The list header, Options per role, sharing options in Share, Archive list with Tags, and the pen stroke |
 | `internal/web/static/js/roles.js` (new), `test/js/roles.test.js` (new) | Which Options each person sees |
+| `internal/web/static/js/back.js` (new), `test/js/back.test.js` (new) | The index's filters, kept in `sessionStorage` for the tab, so back from a list returns to them; only `view`, `tag`, `q`, and `sort` are kept |
+| `internal/web/static/js/back-link.js` (new) | Points the list, Account, and delete account pages' back link at those filters, again when the browser restores a page from its back-forward cache |
 | `internal/lists/lists.go` | A list's tags and archive for its owner, and `TagNames` |
 | `internal/web/static/js/pen.js` (new), `test/js/pen.test.js` (new) | Which stroke shape an item gets, from its ID |
 | `internal/web/web.go` | The Content-Security-Policy allows `data:` images, for the stroke's inline SVG |

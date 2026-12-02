@@ -5,6 +5,8 @@ import { send } from "./api.js";
 import { firstLink } from "./links.js";
 import { penVariant } from "./pen.js";
 import { optionsFor } from "./roles.js";
+import { indexURL } from "./back.js";
+import "./back-link.js";
 import { describeDates, describeDeleted } from "./dates.js";
 import { outside } from "./dialogs.js";
 
@@ -805,7 +807,7 @@ async function leave() {
 	if (saved && sync.role === "owner" && sync.name === "" && sync.items.size === 0 && sync.queue.length === 0) {
 		await fetch(`${apiPath}?empty=1`, { method: "DELETE" }).catch(() => null);
 	}
-	location.assign("/");
+	location.assign(indexURL());
 }
 
 $("back").addEventListener("click", (e) => {
@@ -1048,7 +1050,7 @@ $("archive-list").addEventListener("click", async () => {
 	// discard a blank list the person just chose to keep.
 	sync.flushAll();
 	await Promise.race([sync.whenIdle(), new Promise((ok) => setTimeout(ok, LEAVE_WAIT_MS))]);
-	location.assign("/");
+	location.assign(indexURL());
 });
 /** @type {HTMLInputElement} */
 const optChristmas = $("opt-christmas");
@@ -1323,7 +1325,7 @@ confirmDelete.addEventListener("close", async () => {
 	// another tab lets it go through.
 	deleting = true;
 	await sync.deleteList();
-	location.assign("/");
+	location.assign(indexURL());
 });
 
 // Leaving (shared people only).
@@ -1345,7 +1347,7 @@ confirmLeave.addEventListener("close", async () => {
 	if (confirmLeave.returnValue !== "leave") return;
 	const res = await fetch(`${apiPath}/leave`, { method: "POST" }).catch(() => null);
 	if (res?.ok || res?.status === 404) {
-		location.assign("/");
+		location.assign(indexURL());
 		return;
 	}
 	leaveNote.textContent = "Couldn't leave the list. Try again.";

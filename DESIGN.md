@@ -1,7 +1,7 @@
 # Design system of lister
 
 Created: 2026-11-26 13:10
-Last modified: 2026-12-02 10:00
+Last modified: 2026-12-02 11:00
 
 The visual system for lister's browser app. `PROJECT.md` holds the design intent; this file holds the specifics. The header, footer, control layout, and colors in this file are the M17 design (D142 to D148); the mockups are in the [header and footer options page](https://claude.ai/artifact/VxSUgagkdzD3dSY52m4DoG). The mark is D149; the explorations that led to it, and the directions set aside, are on the [brand directions page](https://claude.ai/artifact/FY7Gfrou7LFjNyQU6GsZ1d).
 
@@ -144,6 +144,7 @@ None. Lists sit on the page. The index shows lists as rows separated by dividers
 ### List page
 
 - **Header:** the back arrow and mark, then the status beside them. **Saved** and **Saving** are a small muted cloud, with a check or an up arrow, whose words stay for screen readers and as a tooltip. "Not saved yet" and the error states show their words, in muted 0.8125rem text or the offline color. At the right, outlined **Share** for the owner, and outlined **Options** for everyone.
+- **Back:** returns to the index as the person left it in this tab: its view, tag, search, and sort. So do archiving, deleting, and leaving a list, and the back arrow on the Account and delete account pages.
 - **Title:** a borderless field with the placeholder "Title". It can stay empty. Only the owner edits it.
 - **Below the items:** the dates, then the footer. There's no action row.
 - **Dates:** a muted 0.8125rem line: "Created Nov 27 · Edited today at 3:40 PM".

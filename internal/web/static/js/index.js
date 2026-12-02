@@ -2,8 +2,15 @@
 // The lists page: filters that apply on change, and select mode with its
 // actions on several lists (archive, tag, pin, delete).
 
+import { rememberIndex } from "./back.js";
+
 /** @param {string} id */
 const $ = (id) => /** @type {any} */ (document.getElementById(id));
+
+// Lists return here with these filters (see back.js), including when the
+// browser restores this page from its back-forward cache.
+rememberIndex();
+addEventListener("pageshow", (e) => e.persisted && rememberIndex());
 
 // Sort and Tags apply as soon as they change. Tags belongs to the search
 // form through its form attribute, so one submit carries every filter.

@@ -38,10 +38,12 @@
 		<nav class="views" aria-label="Views">
 			{{range .Views}}<a class="views__link" href="{{.Href}}"{{if .Current}} aria-current="page"{{end}}>{{.Label}}</a>{{end}}
 		</nav>
-		{{if or .Tags .Tag}}<label class="tag-menu"><span class="tag-menu__label">Tags</span>
+		{{if or .Tags .Q.Tag}}<label class="tag-menu"><span class="tag-menu__label">Tags</span>
 			<select name="tag" form="filters" data-autosubmit>
 				<option value="">All</option>
 				{{$tag := .Tag}}{{range .Tags}}<option value="{{.}}"{{if eq . $tag}} selected{{end}}>{{.}}</option>{{end}}
+				{{/* A tag no list has any more, such as one restored by back from a list, still shows, so All can clear it. */}}
+				{{if and .Q.Tag (not (has .Tags .Q.Tag))}}<option value="{{.Q.Tag}}" selected>{{.Q.Tag}}</option>{{end}}
 			</select>
 		</label>{{end}}
 		{{/* Without the script, Sort and Tags apply with this; index.js removes it. */}}

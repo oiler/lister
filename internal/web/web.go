@@ -11,6 +11,7 @@ import (
 	"mime"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 	"time"
 
@@ -32,6 +33,7 @@ var pages = template.Must(template.New("").Funcs(template.FuncMap{
 	"svg":   inlineSVG,
 	"foot":  foot,
 	"sub":   func(a, b int) int { return a - b },
+	"has":   func(xs []string, x string) bool { return slices.ContainsFunc(xs, func(y string) bool { return strings.EqualFold(x, y) }) },
 	// An index row shows at most two tags, then how many more.
 	"firstTags": func(t []string) []string { return t[:min(len(t), 2)] },
 	"moreTags":  func(t []string) int { return max(len(t)-2, 0) },

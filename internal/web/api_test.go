@@ -898,3 +898,14 @@ func TestIndexCountsByStyle(t *testing.T) {
 		t.Fatalf("bullet list: %s", got)
 	}
 }
+
+// A tag no list has any more still shows as chosen, so All can clear it.
+func TestIndexKeepsAStaleTagClearable(t *testing.T) {
+	ts, mail := newServer(t)
+	ana := signInClient(t, ts.URL, mail, "ana@example.com")
+	body(t, send(t, ana, "PUT", ts.URL+"/api/lists/"+listA, "application/json", `{"name":"A","create":true}`))
+	got := body(t, send(t, ana, "GET", ts.URL+"/?tag=Trip", "", ""))
+	if !strings.Contains(got, `<option value="Trip" selected>Trip</option>`) || !strings.Contains(got, `<option value="">All</option>`) {
+		t.Fatalf("stale tag: %s", got)
+	}
+}
