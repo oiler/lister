@@ -29,7 +29,46 @@ func init() {
 var pages = template.Must(template.New("").Funcs(template.FuncMap{
 	// lines joins tags for a data attribute; tags can't hold newlines.
 	"lines": func(xs []string) string { return strings.Join(xs, "\n") },
+	"svg":   inlineSVG,
 }).ParseFS(files, "templates/*.html"))
+
+// svgs holds the mark and wordmark, which pages draw inline, so they show
+// without another request. scripts/mark.py writes them.
+var svgs = map[string]template.HTML{"mark": loadSVG("mark"), "wordmark": loadSVG("wordmark")}
+
+// loadSVG reads static/<name>.svg, drops its comment, and hides it from
+// screen readers, since the element around it carries the name.
+func loadSVG(name string) template.HTML {
+	b, err := files.ReadFile("static/" + name + ".svg")
+	if err != nil {
+		panic(err)
+	}
+	s := strings.TrimSpace(string(b))
+	for {
+		i := strings.Index(s, "<!--")
+		if i < 0 {
+			break
+		}
+		j := strings.Index(s[i:], "-->")
+		if j < 0 {
+			panic("static/" + name + ".svg: unclosed comment")
+		}
+		s = s[:i] + s[i+j+3:]
+	}
+	if !strings.HasPrefix(s, "<svg") || len(s) < 5 || !strings.ContainsRune(" \t\r\n", rune(s[4])) {
+		panic("static/" + name + ".svg: doesn't start with an <svg> tag")
+	}
+	s = `<svg aria-hidden="true" focusable="false" ` + s[5:]
+	return template.HTML(s) // our own embedded file
+}
+
+func inlineSVG(name string) (template.HTML, error) {
+	s, ok := svgs[name]
+	if !ok {
+		return "", errors.New("no inline svg " + name)
+	}
+	return s, nil
+}
 
 const (
 	sessionCookie     = "lister_session"

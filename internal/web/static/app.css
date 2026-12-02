@@ -68,19 +68,28 @@ a { color: var(--navy); text-decoration: underline; }
 	padding: 0 var(--gutter);
 }
 
-.app-bar__brand { font-weight: 600; }
+.app-bar--narrow { max-width: 28rem; padding-top: 1rem; }
 
-.app-bar__back {
-	display: grid;
-	place-items: center;
-	width: 2.75rem;
-	height: 2.75rem;
-	margin-left: -0.75rem;
+/* The <li> mark (D149): drawn inline from static/mark.svg. */
+.mark { display: block; flex: none; width: 1.875rem; height: 1.875rem; }
+.mark svg { display: block; width: 100%; height: 100%; }
+
+.wordmark { display: block; }
+.wordmark svg { display: block; height: 1.5rem; width: auto; }
+
+.app-bar__home, .app-bar__back {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.375rem;
+	min-width: 2.75rem;
+	min-height: 2.75rem;
 	color: var(--navy);
-	font-size: 1.375rem;
 	text-decoration: none;
 	border-radius: 0.5rem;
 }
+
+.app-bar__back { margin-left: -0.5rem; padding-left: 0.5rem; }
+.app-bar__arrow { font-size: 1.375rem; line-height: 1; }
 
 .page-foot {
 	max-width: 40rem;
@@ -216,7 +225,11 @@ form > button[type="submit"]:not(.button) {
 
 .status {
 	flex: 1;
+	min-width: 0;
 	margin: 0;
+	overflow: hidden;
+	white-space: nowrap;
+	text-overflow: ellipsis;
 	color: var(--muted);
 	font-size: 0.875rem;
 	text-align: center;
@@ -745,3 +758,6 @@ html.christmas body::after {
 .selecting .page-foot { padding-bottom: 6rem; }
 .tag-list { display: grid; gap: 0.25rem; margin: 1rem 0 0; padding: 0; list-style: none; }
 .tag-list label { display: flex; align-items: center; gap: 0.5rem; min-height: 2.5rem; overflow-wrap: anywhere; }
+
+/* Signed-out pages: a 700 heading. Their main button already runs the column's width, since forms are grids. */
+.page--signedout h1 { margin: 0.5rem 0 0; font-size: 1.375rem; font-weight: 700; line-height: 1.2; letter-spacing: -0.01em; }

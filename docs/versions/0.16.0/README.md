@@ -67,6 +67,7 @@ Each step is its own commit, reviewed before it's committed, and the app works a
     - `header-index`: the mark, which links to `/`, and a slot for the page's controls.
     - `header-back`: a back link to `/` holding the arrow and the mark, with the accessible name "All lists".
     - `footer`: "Account:" and the address as one link to `/account`, with the address cut to 24 characters by the template, its full text in `title`, and a **Sign out** form at the right.
+- **Built as:** `web.go` reads `mark.svg` and `wordmark.svg` from the embedded files once, drops their comments, and hides the SVG from screen readers; the `svg` template function draws them inline. The element around each one carries its name. Pages built from `top` are the signed-out pages; `top-back` gives the delete account and Agents pages the back link until the Account page and footer land in step 4. `loadSVG` strips every comment and refuses at startup a file that doesn't begin with an `<svg>` tag. On the index the mark links to `/`, which clears a search or filter.
 - **The mark** is the D149 tile, inline SVG paths at 1.875rem, with the accessible name "lister". The wordmark is inline SVG paths too. Both come from the logo session's outlined glyphs; if those aren't in the repo when this step starts, ask the owner for them rather than drawing a placeholder.
 - **App icons:** `icon.svg`, the PNG icons, and the maskable icon move to the same tile. Check the 16 px favicon reads before shipping, as `DESIGN.md` says.
 - **How they're made:** `scripts/mark.py` outlines JetBrains Mono ExtraBold and writes every file. The font came from the `master` branch of `github.com/JetBrains/JetBrainsMono`, downloaded on 2026-12-01, which reports version 2.305; rebuilding from a later download may change the paths. The owner put it in `tmp/fonts/`, which git ignores.
@@ -83,6 +84,7 @@ Each step is its own commit, reviewed before it's committed, and the app works a
 ### The list page
 
 - **Header:** `header-back`, then the status, then outlined **Share** (owner) and **Options** (everyone).
+    - **At 320 px:** with the back link and mark, the status has about 29 px left beside two buttons, so "Not saved yet" ends in an ellipsis. Step 3 keeps it on one line without overflow; this step decides how the status fits, such as under the header on narrow screens.
 - **Options per role,** built by `list.js` from the role and collab, as it hides **Share** today:
     - **Owner:** Style, Order, My lists (Pin, and **Tags**), then **Delete checked items**, **View trash**, **Archive list**, **Export as Markdown**, **Copy as Markdown**, and **Delete list**.
     - **Collab:** **Delete checked items**, **View trash**, and **Leave list**.

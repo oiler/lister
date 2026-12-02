@@ -1,4 +1,4 @@
-{{template "top" "Delete account"}}
+{{template "top-back" "Delete account"}}
 <h1>Delete your account?</h1>
 <p>This deletes your {{.Owned}} {{if eq .Owned 1}}list{{else}}lists{{end}} and everything in them, including lists you've shared.{{if .Shared}} You'll also lose access to {{.Shared}} {{if eq .Shared 1}}list{{else}}lists{{end}} shared with you.{{end}} This can't be undone.</p>
 <p>You're signed in as {{.Email}}. If you sign in again later, you'll start with a new, empty account.</p>

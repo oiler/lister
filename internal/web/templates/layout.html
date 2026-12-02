@@ -21,9 +21,23 @@
 </head>
 <body>
 {{end}}
+{{/* The signed-out pages: the wordmark alone, since it holds the mark's <li>. */}}
 {{define "top"}}{{template "head" .}}
+<header class="app-bar app-bar--narrow">
+	<span class="wordmark" role="img" aria-label="lister">{{svg "wordmark"}}</span>
+</header>
+<main class="page page--narrow page--signedout">
+{{end}}
+{{/* Signed-in pages without the index's controls: back to the lists, with the mark. */}}
+{{define "top-back"}}{{template "head" .}}
+<header class="app-bar app-bar--narrow">
+	{{template "back"}}
+</header>
 <main class="page page--narrow">
 {{end}}
+{{define "mark"}}<span class="mark">{{svg "mark"}}</span>{{end}}
+{{/* The back arrow and the mark, as one link to the index. */}}
+{{define "back"}}<a class="app-bar__back" id="back" href="/" aria-label="All lists"><span class="app-bar__arrow" aria-hidden="true">←</span>{{template "mark"}}</a>{{end}}
 {{define "bottom"}}</main>
 </body>
 </html>

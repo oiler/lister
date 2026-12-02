@@ -647,3 +647,22 @@ func TestItemIDsRoute(t *testing.T) {
 		}
 	}
 }
+
+// The signed-out pages show the wordmark; signed-in pages show the mark,
+// inline and named for screen readers by the element around it.
+func TestHeaderMark(t *testing.T) {
+	ts, mail := newServer(t)
+	got := body(t, send(t, newClient(t), "GET", ts.URL+"/signin", "", ""))
+	if !strings.Contains(got, `<span class="wordmark" role="img" aria-label="lister"><svg aria-hidden="true" focusable="false" `) || strings.Contains(got, "<!--") {
+		t.Fatalf("sign-in header: %s", got)
+	}
+	ana := signInClient(t, ts.URL, mail, "ana@example.com")
+	home := body(t, send(t, ana, "GET", ts.URL+"/", "", ""))
+	if !strings.Contains(home, `<a class="app-bar__home" href="/" aria-label="lister"><span class="mark"><svg aria-hidden="true"`) {
+		t.Fatalf("index header: %s", home)
+	}
+	list := body(t, send(t, ana, "GET", ts.URL+"/lists/"+listA, "", ""))
+	if !strings.Contains(list, `<a class="app-bar__back" id="back" href="/" aria-label="All lists">`) || !strings.Contains(list, `<span class="mark"><svg`) {
+		t.Fatalf("list header: %s", list)
+	}
+}
