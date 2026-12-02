@@ -260,18 +260,26 @@ form > button[type="submit"]:not(.button) {
 	cursor: pointer;
 }
 
-.item__text {
-	flex: 1;
-	min-width: 0;
+/* The pen stroke's copy of the text (.item__pen) shares these, so it wraps
+   exactly as the field does. */
+.item__text, .item__pen {
 	padding: 0.75rem 0;
 	font-size: 1.0625rem;
 	line-height: 1.45;
-	background: transparent;
-	border: 0;
-	resize: none;
-	overflow: hidden;
 	/* Long web addresses wrap instead of running off a phone screen. */
 	overflow-wrap: anywhere;
+}
+
+.item__text {
+	flex: 1;
+	min-width: 0;
+	margin: 0;
+	appearance: none;
+	background: transparent;
+	border: 0;
+	border-radius: 0;
+	resize: none;
+	overflow: hidden;
 }
 
 .item__text:focus-visible { outline: none; }
@@ -326,10 +334,64 @@ form > button[type="submit"]:not(.button) {
 	.item__delete { opacity: 1; }
 }
 
-.item--checked .item__text {
-	color: var(--checked);
-	text-decoration: line-through;
+.item--checked .item__text { color: var(--checked); }
+
+/* The pen stroke (D147). A copy of the item's text lies over the text field,
+   wrapped the same way, with its text transparent. Its span carries the
+   stroke as a background, and box-decoration-break gives each wrapped line
+   its own. Checking grows the stroke from the left; unchecking has no
+   transition, so it goes at once. The shape comes from the item's ID, as
+   data-pen, so it's the same everywhere. Its font, padding, and wrapping
+   are .item__text's, in one rule above. */
+.item__body {
+	position: relative;
+	flex: 1;
+	min-width: 0;
 }
+
+.item__body .item__text { display: block; width: 100%; }
+
+.item__pen {
+	position: absolute;
+	inset: 0;
+	overflow: hidden;
+	white-space: pre-wrap;
+	color: transparent;
+	pointer-events: none;
+	user-select: none;
+	-webkit-user-select: none;
+}
+
+.item__pen span {
+	background: var(--pen) no-repeat left center / 0% 100%;
+	-webkit-box-decoration-break: clone;
+	box-decoration-break: clone;
+}
+
+.item--checked .item__pen span {
+	background-size: 100% 100%;
+	transition: background-size 160ms ease-out;
+}
+
+/* Bullet and number lists have no checks, so never a stroke. */
+[data-style="bullet"] .item__pen, [data-style="number"] .item__pen { display: none; }
+
+@media (prefers-reduced-motion: reduce) {
+	.item--checked .item__pen span { transition: none; }
+}
+
+/* Where the navy stroke can't show, a plain line-through stands in: in
+   forced colors, which would also paint the copy's transparent text, and in
+   dark mode until M17 removes it. */
+@media (forced-colors: active), (prefers-color-scheme: dark) {
+	.item__pen { display: none; }
+	.item--checked .item__text { text-decoration: line-through; }
+}
+
+.item[data-pen="0"] { --pen: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 20' preserveAspectRatio='none'%3E%3Cpath fill='%23041e42' fill-opacity='.8' d='M0 11.8C40 10 80 9.4 120 10.4S180 9.8 200 9.6L200 11C170 11.4 150 12.6 110 12.6S35 12.4 0 12.8Z'/%3E%3C/svg%3E"); }
+.item[data-pen="1"] { --pen: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 20' preserveAspectRatio='none'%3E%3Cpath fill='%23041e42' fill-opacity='.8' d='M0 10.4C50 11.6 90 11.8 130 10.8S185 10.6 200 11.6L200 12.8C175 12.2 160 12.4 125 12.8S45 13.4 0 11.8Z'/%3E%3C/svg%3E"); }
+.item[data-pen="2"] { --pen: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 20' preserveAspectRatio='none'%3E%3Cpath fill='%23041e42' fill-opacity='.8' d='M0 11C35 9.8 75 10.4 105 11.2S170 10.6 200 9.8L200 11.2C160 12.4 140 12.8 100 12.8S40 11.8 0 12.4Z'/%3E%3C/svg%3E"); }
+.item[data-pen="3"] { --pen: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 20' preserveAspectRatio='none'%3E%3Cpath fill='%23041e42' fill-opacity='.8' d='M0 12C45 11 85 10 125 10.6S180 11.4 200 10.6L200 12C175 12.8 150 12.2 120 12.4S50 13.4 0 13.2Z'/%3E%3C/svg%3E"); }
 
 /* The grip moves an item. It's always visible on touch screens, and shows
    on hover and focus with a mouse, like the delete button. */

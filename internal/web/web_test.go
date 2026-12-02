@@ -191,6 +191,13 @@ func TestSecurityHeaders(t *testing.T) {
 			t.Errorf("missing %s", h)
 		}
 	}
+	// Scripts and styles stay on the site; only images may also be data: URLs.
+	csp := resp.Header.Get("Content-Security-Policy")
+	for _, want := range []string{"default-src 'self';", "img-src 'self' data:;", "object-src 'none'"} {
+		if !strings.Contains(csp, want) {
+			t.Errorf("CSP lacks %q: %s", want, csp)
+		}
+	}
 }
 
 func noRedirect(c *http.Client) *http.Client {

@@ -1,7 +1,7 @@
 # Design system of lister
 
 Created: 2026-11-26 13:10
-Last modified: 2026-12-01 19:28
+Last modified: 2026-12-01 20:40
 
 The visual system for lister's browser app. `PROJECT.md` holds the design intent; this file holds the specifics. The header, footer, control layout, and colors in this file are the M17 design (D142 to D148); the mockups are in the [header and footer options page](https://claude.ai/artifact/VxSUgagkdzD3dSY52m4DoG). The mark is D149; the explorations that led to it, and the directions set aside, are on the [brand directions page](https://claude.ai/artifact/FY7Gfrou7LFjNyQU6GsZ1d).
 
@@ -152,7 +152,7 @@ None. Lists sit on the page. The index shows lists as rows separated by dividers
 - **Item row:** a grip, then a 1.375rem checkbox, then an item text field with no border. The row has a divider below it. The text field wraps over several lines and grows to fit.
 - **Checkbox:** uses `accent-color` with navy. A checked item stays where it is, and its text takes the checked color under the pen stroke.
 - **Pen stroke:** checking an item draws a hand-drawn navy line through its text, at 80% opacity, in about 160 ms.
-    - A hidden copy of the item's text sits behind the text field, wrapped the same way, and carries the stroke, since a text field can't. Each line of a wrapped item gets its own stroke.
+    - A copy of the item's text lies over the text field, wrapped the same way, with its own text transparent and taps passing through. It carries the stroke, since a text field can't. Each line of a wrapped item gets its own stroke.
     - A CSS width transition draws it, with no script. The stroke's slight wobble comes from the item's ID, so it looks the same on every load and device.
     - Unchecking removes it at once. With `prefers-reduced-motion`, it appears without drawing.
     - There's no flag or setting for it (D148). If it fails on real phones, a later release removes it in favor of a straight navy line-through.

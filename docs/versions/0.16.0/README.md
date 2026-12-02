@@ -17,6 +17,8 @@ M16, Export all lists, shipped as v0.15.0, so its **Export all lists** button mo
 | `internal/web/static/icon*.svg`, `icon-*.png`, `manifest.webmanifest` | The `<li>` tile as the app icon |
 | `internal/web/templates/home.html`, `static/js/index.js` | The index: search with sort in the header, the row of views with tags, a floating **New list**, new rows, and select by long press |
 | `internal/web/templates/list.html`, `static/js/list.js` | The list header, Options per role, sharing options in Share, Archive list with Tags, and the pen stroke |
+| `internal/web/static/js/pen.js` (new), `test/js/pen.test.js` (new) | Which stroke shape an item gets, from its ID |
+| `internal/web/web.go` | The Content-Security-Policy allows `data:` images, for the stroke's inline SVG |
 | `internal/web/templates/account.html` (new), `agents.html` (removed) | The Account page |
 | `internal/web/static/js/import.js` | The import dialog, opened from the Account page |
 | `internal/web/oauth.go`, `web.go` | `GET /account`; `/agents` redirects to it; invite actions return to it |
@@ -39,10 +41,13 @@ Each step is its own commit, reviewed before it's committed, and the app works a
 
 ### The pen stroke
 
-- **Markup:** each item's text field sits in a wrapper with a hidden copy of its text, `aria-hidden`, behind it. The copy has the field's font, padding, width, and `white-space: pre-wrap`, so it wraps the same way. `list.js` updates the copy whenever the text changes, which `sync.js` already reports.
+- **Markup:** each item's text field sits in a wrapper with a copy of its text, `aria-hidden`, over it. The copy has the field's font, padding, width, and `white-space: pre-wrap`, so it wraps the same way, and `pointer-events: none`, so taps reach the field. It lies over the field rather than behind it, so the stroke crosses the letters as a pen would. `list.js` updates the copy on every render, which each local edit and each poll triggers, and fills it only while the item is checked, so find in page doesn't match each item twice.
+- **Where the stroke can't show:** in forced colors, which would paint the copy's text, the copy is hidden and the field gets a plain `line-through`. Dark mode does the same until step 2 removes it.
 - **The stroke:** the copy's text is transparent. Its inline `span` carries the stroke as a background image of an inline SVG path, with `box-decoration-break: clone`, so each wrapped line gets its own stroke. The stroke's color is navy at 80% opacity.
 - **Drawing:** checking an item moves `background-size` from `0% 100%` to `100% 100%` over 160 ms. Unchecking sets it to `0%` at once. With `prefers-reduced-motion: reduce`, there's no transition.
-- **Wobble:** three or four path variants, picked by a hash of the item's ID, so a stroke looks the same everywhere.
+- **Wobble:** four filled path shapes, tapered and slightly tilted, in `app.css`. `pen.js` picks one with an FNV-1a hash of the item's ID, set as `data-pen` on the row, so a stroke looks the same everywhere.
+- **Content-Security-Policy:** the shapes are `data:` SVG URLs, so the policy gains `img-src 'self' data:`. A `data:` image can't run script or reach another host.
+- **With the Checked heading on:** a newly checked item moves to the checked list in the same frame, and browsers don't run a transition on a moved element, so its stroke appears without drawing. Accepted: the row jumps anyway.
 - **Today's `line-through`** on the text field goes. The checked color stays.
 - **Checks to make on real phones:** iOS Safari and Android Chrome; an item that wraps to three lines; an item edited while checked; the Christmas colors; bullet and number lists, which never show it.
 

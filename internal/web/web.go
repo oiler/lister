@@ -75,7 +75,9 @@ type Server struct {
 	tokenLimit    tokenBucket
 }
 
-const csp = "default-src 'self'; frame-ancestors 'none'; form-action 'self'; base-uri 'none'; object-src 'none'"
+// img-src allows data: for the pen stroke's inline SVG backgrounds in app.css.
+// A data: image can't run script or reach another host.
+const csp = "default-src 'self'; img-src 'self' data:; frame-ancestors 'none'; form-action 'self'; base-uri 'none'; object-src 'none'"
 
 // Handler returns the server's routes wrapped in security middleware.
 func (s *Server) Handler() http.Handler {

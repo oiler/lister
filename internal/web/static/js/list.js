@@ -3,6 +3,7 @@
 import { ListSync } from "./sync.js";
 import { send } from "./api.js";
 import { firstLink } from "./links.js";
+import { penVariant } from "./pen.js";
 import { describeDates, describeDeleted } from "./dates.js";
 import { outside } from "./dialogs.js";
 
@@ -208,8 +209,26 @@ function makeRow(id) {
 	// Android's long press would open a menu during a hold.
 	grip.addEventListener("contextmenu", (e) => (hold || drag) && e.preventDefault());
 
-	li.append(grip, box, marker, text, link, del);
+	// The pen stroke through a checked item. A text field can't carry a
+	// drawn line, so a copy of its text, wrapped the same way, lies over it
+	// with the text itself transparent, and carries one stroke per line.
+	li.dataset.pen = String(penVariant(id));
+	const body = document.createElement("div");
+	body.className = "item__body";
+	const copy = document.createElement("div");
+	copy.className = "item__pen";
+	copy.setAttribute("aria-hidden", "true");
+	copy.append(document.createElement("span"));
+	body.append(text, copy);
+
+	li.append(grip, box, marker, body, link, del);
 	return li;
+}
+
+/** Keeps the pen stroke's copy of an item's text in step with it. @param {HTMLLIElement} li @param {string} text */
+function pen(li, text) {
+	const span = /** @type {HTMLSpanElement} */ (li.querySelector(".item__pen span"));
+	if (span.textContent !== text) span.textContent = text;
 }
 
 /** The drag handle: six dots, drawn inline. */
@@ -659,10 +678,12 @@ function render() {
 		const box = /** @type {HTMLInputElement} */ (li.querySelector(".item__check"));
 		const text = /** @type {HTMLTextAreaElement} */ (li.querySelector(".item__text"));
 		box.checked = item.checked;
-		// Checked items stay in place, faded and struck through.
+		// Checked items stay in place, faded, with the pen stroke through them.
 		li.classList.toggle("item--checked", item.checked);
 		const changed = (document.activeElement !== text || !sync.isPending(item.id, "text")) && setValue(text, item.text);
 		showLink(li, text.value);
+		// Only a checked item's copy holds text, so find in page doesn't match each item twice.
+		pen(li, item.checked ? text.value : "");
 		const marker = /** @type {HTMLElement} */ (li.querySelector(".item__marker"));
 		const mark = style() === "number" ? `${order.length + checkedOrder.length + 1}.` : style() === "bullet" ? "•" : "";
 		if (marker.textContent !== mark) marker.textContent = mark;
