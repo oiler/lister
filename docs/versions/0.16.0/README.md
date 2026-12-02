@@ -1,0 +1,128 @@
+# v0.16.0: Header, footer, and controls
+
+Created: 2026-12-01 19:27
+
+Milestone M17. A front-end and design pass. It organizes the controls added in v0.8 to v0.14, gives the app a real header with a matching footer, and moves it to the navy palette with one light theme. `DESIGN.md` holds the visual design; this record holds how it's built and in what order.
+
+Rulings: D142 (M17 after M16), D143 (Account page), D144 (sharing options into Share), D145 (Options for everyone), D146 (Archive list in Options, with Tags), D147 (the pen stroke, prototyped first), and D148 (no flag for the pen stroke). Mockups: the [header and footer options page](https://claude.ai/artifact/VxSUgagkdzD3dSY52m4DoG).
+
+M16, Export all lists, is v0.15.0 and runs in a separate session on `master`. This release runs on the `v0.16.0` branch in the `lister-0.16.0` worktree, and rebases onto `master` once v0.15.0 lands, so its **Export all lists** button moves to the Account page.
+
+## What the release changes
+
+| Path | What it is |
+|---|---|
+| `internal/web/static/app.css` | Navy tokens, no dark mode, new button styles, the header, the footer, the index, Options, and the pen stroke |
+| `internal/web/templates/layout.html` | Shared header and footer partials; one `theme-color` |
+| `internal/web/templates/home.html`, `static/js/index.js` | The index: search with sort in the header, the row of views with tags, a floating **New list**, new rows, and select by long press |
+| `internal/web/templates/list.html`, `static/js/list.js` | The list header, Options per role, sharing options in Share, Archive list with Tags, and the pen stroke |
+| `internal/web/templates/account.html` (new), `agents.html` (removed) | The Account page |
+| `internal/web/static/js/import.js` | The import dialog, opened from the Account page |
+| `internal/web/oauth.go`, `web.go` | `GET /account`; `/agents` redirects to it; invite actions return to it |
+| `internal/web/api.go` | A list's `tags` and `archived` for its owner |
+| Sign-in, code, link, consent, stop, and delete templates | The signed-out header; consent and stop text name Account |
+| `ARCHITECTURE.md`, `CHANGELOG.md` | The Account route and the release |
+
+## Design
+
+### Order of work
+
+1. **The pen stroke,** first, so a problem on a real phone shows before the rest depends on it (D147). If it fails, stop and tell the owner; the fallback is a straight navy line-through.
+2. **Tokens and theme:** navy, marigold, no dark mode.
+3. **Header and footer partials,** then the signed-out pages.
+4. **The Account page.**
+5. **The list page:** header, Options per role, Share.
+6. **The index.**
+
+Each step is its own commit, reviewed before it's committed, and the app works after each one.
+
+### The pen stroke
+
+- **Markup:** each item's text field sits in a wrapper with a hidden copy of its text, `aria-hidden`, behind it. The copy has the field's font, padding, width, and `white-space: pre-wrap`, so it wraps the same way. `list.js` updates the copy whenever the text changes, which `sync.js` already reports.
+- **The stroke:** the copy's text is transparent. Its inline `span` carries the stroke as a background image of an inline SVG path, with `box-decoration-break: clone`, so each wrapped line gets its own stroke. The stroke's color is navy at 80% opacity.
+- **Drawing:** checking an item moves `background-size` from `0% 100%` to `100% 100%` over 160 ms. Unchecking sets it to `0%` at once. With `prefers-reduced-motion: reduce`, there's no transition.
+- **Wobble:** three or four path variants, picked by a hash of the item's ID, so a stroke looks the same everywhere.
+- **Today's `line-through`** on the text field goes. The checked color stays.
+- **Checks to make on real phones:** iOS Safari and Android Chrome; an item that wraps to three lines; an item edited while checked; the Christmas colors; bullet and number lists, which never show it.
+
+### Tokens and theme
+
+- `:root` gets the `DESIGN.md` values and `color-scheme: light`. The dark `@media` blocks go, including Christmas mode's.
+- `--accent` and `--ink` become one `--navy`. Links get `text-decoration: underline`.
+- `layout.html` keeps one `theme-color` meta, `#fbfaf7`, or `#fbf5ea` for Christmas. `list.js` stops setting `theme-dark`.
+
+### Header and footer
+
+- **Partials in `layout.html`:**
+    - `header-signedout`: the mark slot and the "lister" wordmark.
+    - `header-index`: the mark, which links to `/`, and a slot for the page's controls.
+    - `header-back`: a back link to `/` holding the arrow and the mark, with the accessible name "All lists".
+    - `footer`: "Account:" and the address as one link to `/account`, with the address cut to 24 characters by the template, its full text in `title`, and a **Sign out** form at the right.
+- **The mark slot** is an inline SVG placeholder, 30 px, until the logo is chosen. Its accessible name is "lister".
+
+### The Account page
+
+- **Route:** `GET /account` renders `account.html`. `GET /agents` redirects to `/account` with `301`, since the consent page and old bookmarks link to it. `POST /agents/{grant}/disconnect`, `/invites/on`, and `/invites/off` redirect to `/account`.
+- **Sections:** the full address, then **Markdown** (**Import a list**, **Export all lists** from v0.15.0), **Agents**, **Invite emails**, **Sessions** (**Sign out everywhere**), and **Delete account**, as `DESIGN.md` describes.
+- **Import:** the import dialog moves from `home.html` to `account.html`. `import.js` works unchanged, since it opens a list after importing.
+- **Text that names the old places:** the consent page says to disconnect from **Account**; the expired-invite message says to turn invites on from **Account**.
+
+### The list page
+
+- **Header:** `header-back`, then the status, then outlined **Share** (owner) and **Options** (everyone).
+- **Options per role,** built by `list.js` from the role and collab, as it hides **Share** today:
+    - **Owner:** Style, Order, My lists (Pin, and **Tags**), then **Delete checked items**, **View trash**, **Archive list**, **Export as Markdown**, **Copy as Markdown**, and **Delete list**.
+    - **Collab:** **Delete checked items**, **View trash**, and **Leave list**.
+    - **Shared:** **Leave list**.
+    - The action rows sit in one column. **Delete checked items** shows only on a checkbox list with something checked, closes Options, and shows the Undo bar.
+- **Archive and Tags** use `POST /api/lists/bulk` with the one list's ID, as **Pin** does (D120). Archiving returns to the index. **Tags** opens a dialog like the index's, with plain checkboxes. `GET /api/lists/{list}` adds `tags` and `archived` for the owner, and the ETag includes them, as it includes `pinned`.
+- **Share:** gains the **What they see and do** group, with the four sharing options moved from Options. Their routes don't change.
+- **The list-actions row and the top bar's Leave** go.
+- **Tests:** the role table for Options, in the JavaScript tests where they cover `list.js`, and the API test for `tags` and `archived`, including that a shared person doesn't get them.
+
+### The index
+
+- **Header:** `header-index` holds the search form: the field, named `q`, with a magnifier and the sort `select` drawn as the arrows icon, `aria-label="Sort"`. Pressing Enter submits the form, as does a new sort.
+- **Views and tags row:** the view links, then the tags `select`, which belongs to the search form through `form="filters"`, so one submit carries `q`, `sort`, `tag`, and `view`.
+- **Sort labels:** **Recent**, **Name**, and **Created**. The values don't change.
+- **New list:** a link styled as the floating button, `position: sticky` at the bottom of `main`, so it stops above the footer. From 40rem up, it's in the header.
+- **Rows:** checked over total from `Total - Unchecked`; pin and archive icons; at most two tags, then "+N". A shared row keeps its owner's name.
+- **Select mode:** the **Select** button goes; long press and the desktop hover mark stay. The select bar's **Cancel** becomes a quiet × at its start, with the accessible name "Cancel".
+- **Footer:** the shared partial. The old footer and its invite controls go to the Account page.
+- **Empty index:** "No lists yet." with a link to import one from Account.
+
+### What doesn't change
+
+Routes and behavior other than those named above, the MCP tools, the database except reading tags for one list, and Christmas mode's frame and art.
+
+## Human test
+
+On a phone first, then a desktop browser.
+
+1. Sign out, then open the app. The sign-in page shows the mark and "lister", and a full-width navy button. Sign in.
+2. The index shows the mark and search in the header, Active, Archived, and All with **Tags** below, and **New list** at the bottom center. Scroll to the end: **New list** stops above the footer, which reads "Account:" and your address, then **Sign out**.
+3. Search for a list, then change the sort with the arrows. Then choose a tag. Each keeps the others.
+4. A pinned list shows a pin and sits apart; in **All**, an archived list is grey with a box; a list with three or more tags shows two and "+N"; counts read like "7/10".
+5. Long press a list. The select bar replaces **New list**. Archive it, then cancel select mode with ×.
+6. Open a list. The status sits beside the back arrow; **Share** and **Options** are outlined. Check an item: a pen line draws through it. Clear its checkbox: the line goes at once. Check an item that wraps to two lines: each line gets a stroke.
+7. With reduced motion on in the phone's settings, check an item: the line appears without drawing.
+8. Open **Options** as the owner. Settings, then one action per row. Archive the list from there, then unarchive it from the index. Add a tag from **Tags**.
+9. Open **Share**. The four sharing options are there.
+10. As a shared person on a collab list, open **Options**: **Delete checked items**, **View trash**, and **Leave list**. On a list that isn't collab, only **Leave list**.
+11. Open **Account** from the footer. Disconnect nothing, but check every section is there. Open `/agents`: it lands on Account.
+12. On a desktop, **New list** sits in the header, and hovering a row shows the round select mark.
+
+Record each step's result under Results, and anything that looked wrong on the phone.
+
+## Results
+
+## Close-out
+
+- [ ] Every file in this folder listed under "This folder", and the human test recorded under "Results"
+- [ ] The version added to `CHANGELOG.md`
+- [ ] The milestone's row and log entry added to `docs/history.md`
+- [ ] The milestone removed from `ROADMAP.md`, so the next milestone is first in its list
+- [ ] The release branch merged into `master`, with `git merge --ff-only`
+- [ ] The release commit tagged: the commit that adds the version to `CHANGELOG.md`
+- [ ] The release branch deleted with `git branch -d`, and the `lister-0.16.0` worktree removed first
+- [ ] `master` pushed to the remote, with the close-out commit
