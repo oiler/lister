@@ -815,14 +815,16 @@ html.christmas body::after {
 		inset: 0 100% 0 -2.5rem;
 	}
 
-	.can-select .index-list__item:hover .index-list__select {
+	/* Only outside select mode; in it, every mark sits in its row, and a hovered row mustn't move. */
+	.can-select:not(.selecting) .index-list__item:hover .index-list__select {
 		position: absolute;
 		left: -2rem;
 		opacity: 1;
 		pointer-events: auto;
 	}
 
-	.selecting .index-list__item .index-list__select { position: static; }
+	/* Keyboard focus shows the mark in the same place, so the row doesn't move either. */
+	.can-select:not(.selecting) .index-list__select:focus-visible { position: absolute; left: -2rem; }
 }
 
 /* A long press selects, so phones don't also select text or open the link's menu. */
