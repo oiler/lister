@@ -8,6 +8,12 @@ Rulings: D149 (the `<li>` mark), D142 (M17 after M16), D143 (Account page), D144
 
 M16, Export all lists, shipped as v0.15.0, so its **Export all lists** button moves to the Account page. This release started on a `v0.16.0` branch in a `lister-0.16.0` worktree, then moved to `master` before any code, at the owner's request.
 
+## This folder
+
+| Path | What it is |
+|---|---|
+| `README.md` | This record. The agent reviews' findings, and what changed because of them, are in each commit message, as `AGENTS.md` allows |
+
 ## What the release changes
 
 | Path | What it is |
@@ -172,11 +178,19 @@ The owner ran the pen stroke checks in Chrome DevTools' device mode at a phone w
 - **Run by:** Claude, with `fly deploy`, at the owner's request, from `master` at `85a63e8`: the index keeps its filters when going in and out of lists.
 - **Result:** machine version 23 passes its health check; `/healthz` answers `ok`, and `/static/js/back-link.js` loads.
 
+### Human test, 2026-12-02
+
+- **Run by:** the owner, on production after the deploys above, on phones and a desktop.
+- **Result:** every step passed.
+- **Found, and changed in the redeploys:** two rounds of feedback. Share no longer raises the phone keyboard; Options is shorter; item rows and the select bar are tighter; a checked item stays in place while its stroke draws before it moves under Checked; Account shows the wordmark; the desktop select mark no longer jumps; Saved and Saving are an icon; bullets are larger; and the index keeps its filters in and out of lists. One bug: in select mode on a desktop, a hovered row moved; fixed in `96dca2e`.
+- **Found, not changed:** offline, an item added just before leaving the page is lost, after the browser's offline warning. Expected without offline support; noted on the backlog's **Offline use** item.
+- **Backlog:** swipe actions, and changing your email address.
+
 ## Close-out
 
-- [ ] Every file in this folder listed under "This folder", and the human test recorded under "Results"
-- [ ] The version added to `CHANGELOG.md`
-- [ ] The milestone's row and log entry added to `docs/history.md`
-- [ ] The milestone removed from `ROADMAP.md`, so the next milestone is first in its list
-- [ ] The release commit tagged: the commit that adds the version to `CHANGELOG.md`
-- [ ] `master` pushed to the remote, with the close-out commit
+- [x] Every file in this folder listed under "This folder", and the human test recorded under "Results"
+- [x] The version added to `CHANGELOG.md`
+- [x] The milestone's row and log entry added to `docs/history.md`
+- [x] The milestone removed from `ROADMAP.md`, so the next milestone is first in its list
+- The tag step doesn't apply: the project doesn't tag releases yet.
+- [x] `master` pushed to the remote, with the close-out commit

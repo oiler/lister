@@ -4,6 +4,27 @@ What shipped, for someone who uses it. The format is based on [Keep a Changelog]
 
 ## [Unreleased]
 
+## [0.16.0] - 2026-12-02
+
+### Added
+
+- Checking an item draws a hand-drawn pen line through it. Unchecking removes it at once.
+- lister has a mark: `<li>` on a navy tile, used in the header, the app icon, and the browser tab.
+- An **Account** page, linked from the footer on every page, holds Import, Export all, connected agents, invite emails, Sign out everywhere, and Delete account. It replaces the Agents page.
+- A list's **Options** can archive the list, or unarchive it, and set its tags.
+- Leaving a list returns to the lists page with the same view, tag, search, and sort.
+
+### Changed
+
+- A new look: navy on paper, with one light theme. Dark mode is gone.
+- The lists page has search and sort in its header, Active, Archived, and All with a Tags menu below, and **New list** floating at the bottom on a phone. Rows show a pin, an archive icon, up to two tags, and checked over total, such as 7/10.
+- **Select** is gone: long press a list on a phone, or use the round mark beside it on a desktop.
+- **Options** shows each person only what they can do. People a list is shared with can open it to view the trash, delete checked items, or leave the list.
+- The sharing options moved from Options into **Share**.
+- **Delete checked items** and **View trash** moved into Options.
+- With checked items at the end, a checked item stays in place for a moment so you see the line drawn, then moves.
+- Saved and Saving show as a small cloud beside the mark.
+
 ## [0.15.0] - 2026-12-01
 
 ### Added
