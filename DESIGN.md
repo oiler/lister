@@ -3,7 +3,7 @@
 Created: 2026-11-26 13:10
 Last modified: 2026-12-01 19:22
 
-The visual system for lister's browser app. `PROJECT.md` holds the design intent; this file holds the specifics. The header, footer, control layout, and colors in this file are the M17 design (D142 to D147); the mockups are in the [header and footer options page](https://claude.ai/artifact/VxSUgagkdzD3dSY52m4DoG).
+The visual system for lister's browser app. `PROJECT.md` holds the design intent; this file holds the specifics. The header, footer, control layout, and colors in this file are the M17 design (D142 to D148); the mockups are in the [header and footer options page](https://claude.ai/artifact/VxSUgagkdzD3dSY52m4DoG).
 
 ## 1. Visual theme and atmosphere
 
@@ -150,7 +150,7 @@ None. Lists sit on the page. The index shows lists as rows separated by dividers
     - A hidden copy of the item's text sits behind the text field, wrapped the same way, and carries the stroke, since a text field can't. Each line of a wrapped item gets its own stroke.
     - A CSS width transition draws it, with no script. The stroke's slight wobble comes from the item's ID, so it looks the same on every load and device.
     - Unchecking removes it at once. With `prefers-reduced-motion`, it appears without drawing.
-    - A flag turns it off, which falls back to a straight navy line-through (D147).
+    - There's no flag or setting for it (D148). If it fails on real phones, a later release removes it in favor of a straight navy line-through.
 - **Grip:** six dots at the start of each item row, 2rem wide, for people who can edit items. Always visible on touch screens; on hover and focus with a mouse. A mouse drags at once; a finger or pen holds the grip still for 300 ms first, so a swipe that starts on it scrolls the page. Dragging it lifts the row on the raised color with the level 1 shadow, and the other rows move aside. With checked items last, a row can't be dragged into the other group.
 - **Enter on an item:** at the end of the text, adds an empty item below; in the middle, splits the text into a new item below; at the very start, adds an empty item above. A new item takes the check of the item it came from. Enter on an empty item removes it and moves to the add row, and an empty item made by Enter goes away when focus leaves it.
 - **Moving by keyboard:** Alt+↑ and Alt+↓ (Option on a Mac) in an item's text move it one place, keeping the cursor. A hidden live region announces "Moved to 3 of 10".

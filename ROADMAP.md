@@ -38,8 +38,8 @@ v1 is complete. The milestones D104 set on 2026-11-27, M8 to M13, are finished. 
     - A checkbox also includes lists shared with you, in their own folder, each as you see it, so hidden checks stay hidden.
     - File names come from list titles, as now, with a number added when two match.
     - The button sits next to **Delete account** in the lists page footer, as the way to take your data with you. It can move later.
-- **M17: Header, footer, and controls.** A front-end and design pass that organizes the controls added in v0.8 to v0.14 and gives the app a real header and footer. `DESIGN.md` holds the design, from D142 to D147.
-    - First, prototype the hand-drawn pen strikethrough in the real app, so problems with wrapping, fonts, or iOS show before the rest depends on it. A flag turns it off (D147).
+- **M17: Header, footer, and controls.** A front-end and design pass that organizes the controls added in v0.8 to v0.14 and gives the app a real header and footer. `DESIGN.md` holds the design, from D142 to D148.
+    - First, prototype the hand-drawn pen strikethrough in the real app, so problems with wrapping, fonts, or iOS show before the rest depends on it. No flag turns it off; if it fails, a later release removes it (D147, D148).
     - A header with the mark: search with sort inside it on the index, and back, status, **Share**, and **Options** on a list. **New list** floats at the bottom center on a phone (D143).
     - A one-line footer on every signed-in page: "Account: address" at the left, **Sign out** at the right. An Account page replaces the Agents page and holds Import, Export all, agents, invite emails, sessions, and Delete account (D143).
     - **Options** for everyone, holding only what each person can do, including Delete checked items, View trash, Archive list, Tags, and Leave list. The sharing options move into **Share** (D144 to D146).
