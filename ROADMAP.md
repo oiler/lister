@@ -38,10 +38,11 @@ v1 is complete. The milestones D104 set on 2026-11-27, M8 to M13, are finished. 
     - A checkbox also includes lists shared with you, in their own folder, each as you see it, so hidden checks stay hidden.
     - File names come from list titles, as now, with a number added when two match.
     - The button sits next to **Delete account** in the lists page footer, as the way to take your data with you. It can move later.
-- **M17: Header, footer, and controls.** A front-end and design pass that organizes the controls added in v0.8 to v0.14 and gives the app a real header and footer. The designs are still being refined before the build starts.
-    - A header on every page with a slot for the mark and a plain "lister" wordmark until the logo is chosen, and New list at the right of the index (D143).
-    - An Account page replaces the Agents page and holds Sign out everywhere, Import, Export all, connected agents, invite emails, and Delete account. The index footer keeps the address, Sign out, and Account (D143).
-    - The sharing options move from Options into the Share dialog; Delete list goes last in Options in red text; Leave moves below the items (D144).
-    - Navy `#041e42` replaces the ink and the blue accent, links gain underlines, marigold `#ffbf2e` is a sparing accent never on controls, and dark mode goes. A hand-drawn pen strikethrough marks checked items.
-    - `DESIGN.md` is updated with what's decided.
+- **M17: Header, footer, and controls.** A front-end and design pass that organizes the controls added in v0.8 to v0.14 and gives the app a real header and footer. `DESIGN.md` holds the design, from D142 to D147.
+    - First, prototype the hand-drawn pen strikethrough in the real app, so problems with wrapping, fonts, or iOS show before the rest depends on it. A flag turns it off (D147).
+    - A header with the mark: search with sort inside it on the index, and back, status, **Share**, and **Options** on a list. **New list** floats at the bottom center on a phone (D143).
+    - A one-line footer on every signed-in page: "Account: address" at the left, **Sign out** at the right. An Account page replaces the Agents page and holds Import, Export all, agents, invite emails, sessions, and Delete account (D143).
+    - **Options** for everyone, holding only what each person can do, including Delete checked items, View trash, Archive list, Tags, and Leave list. The sharing options move into **Share** (D144 to D146).
+    - Index rows with a pin and an archive icon, at most two tags, and a checked-over-total count. Select by long press on a phone.
+    - Navy `#041e42` replaces the ink and the blue accent, links gain underlines, marigold `#ffbf2e` stays in the mark, and dark mode goes.
 - **M18: chosen after M16.** Either sharing to lister from a phone, Android first, which also covers the "mobile app" idea, or the marketing page with the logo and the MCP documentation. Both need a discussion before they're defined; their details are in `BACKLOG.md`.

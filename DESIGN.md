@@ -1,57 +1,60 @@
 # Design system of lister
 
 Created: 2026-11-26 13:10
+Last modified: 2026-12-01 19:22
 
-The visual system for lister's browser app. `PROJECT.md` holds the design intent; this file holds the specifics.
+The visual system for lister's browser app. `PROJECT.md` holds the design intent; this file holds the specifics. The header, footer, control layout, and colors in this file are the M17 design (D142 to D147); the mockups are in the [header and footer options page](https://claude.ai/artifact/VxSUgagkdzD3dSY52m4DoG).
 
 ## 1. Visual theme and atmosphere
 
-Lister looks like a sticky note on a clean desk. The list is the whole interface: no sidebar, no toolbar, and as little chrome as the task allows. Typing goes straight into the list, and nothing asks to be saved.
+Lister looks like a sticky note on a clean desk, written in navy ink. The list is the whole interface: no sidebar, no toolbar, and as little chrome as the task allows. Typing goes straight into the list, and nothing asks to be saved.
 
-The app is quiet and dense enough to show a full grocery list on one phone screen. One accent color marks the few actions, and checked items fade instead of disappearing.
+The app is quiet and dense enough to show a full grocery list on one phone screen, held in one hand. The main action sits where a thumb rests. Checked items fade instead of disappearing.
 
 **Key characteristics:**
 
-- **Background model:** a warm paper-white page in light mode, and a soft charcoal page in dark mode. Lists sit directly on the page, without cards.
+- **Background model:** a warm paper-white page. Lists sit directly on the page, without cards. There's one light theme and no dark mode.
 - **Type:** the system font stack, so lister loads no web fonts.
-- **Signature weight:** 400 for items and 600 for list titles. Nothing heavier.
-- **Accent:** one blue, only on primary buttons, links, focus rings, and checkboxes.
+- **Signature weight:** 400 for items and 600 for list titles and buttons. 700 only for page headings on the signed-out pages.
+- **Ink:** navy for text and every control. Links are underlined, since navy sits close to body text.
+- **Accent:** marigold, sparingly, in the mark only. Never on a control.
+- **Personality:** one hand-drawn thing, the pen stroke through a checked item. Everything else is geometric, rounded, and quiet.
 - **Borders:** hairline dividers between items, and no boxes.
 
 ## 2. Color palette and roles
 
-Each token has a light and a dark value. The page follows `prefers-color-scheme`.
+One value per token. The page sets `color-scheme: light`.
 
 ### Background surfaces
 
-- **Page** (`#fbfaf7` / `#1c1c1e`): the page background.
-- **Raised** (`#ffffff` / `#2a2a2d`): menus and the sticky add-item bar.
-- **Hover** (`#f1efe9` / `#323236`): row hover on pointer devices.
+- **Page** (`#fbfaf7`): the page background.
+- **Raised** (`#ffffff`): dialogs, menus, the select bar, and the Undo bar.
+- **Hover** (`#f1efe9`): row hover on pointer devices, the current view, and the search field's fill.
 
-### Text and content
+### Text and controls
 
-- **Ink** (`#1f1f1f` / `#ececec`): item text and titles.
-- **Muted** (`#6b6b6b` / `#a0a0a5`): placeholders, counts, and the "Saving" status.
-- **Checked** (`#9a9a9a` / `#76767b`): checked item text, with a line through it.
+- **Navy** (`#041e42`): item text, titles, links, primary buttons, outlined buttons, quiet button text, checkboxes, focus rings, and the pen stroke.
+- **Muted** (`#6b6b6b`): placeholders, counts, tag labels, the status, and menu labels.
+- **Checked** (`#9a9a9a`): checked item text, under the pen stroke.
+- **On navy** (`#ffffff`): text on navy backgrounds.
 
-### Brand and accent
+### Brand
 
-- **Accent** (`#2f55c8` / `#7f9cf0`): primary buttons, links, checkboxes, and focus rings.
-- **On accent** (`#ffffff` / `#10131c`): text on accent backgrounds.
+- **Marigold** (`#ffbf2e`): the mark's dot. Never on a control, a link, or a status.
 
 ### Status colors
 
-- **Error** (`#b3261e` / `#f2b8b5`): failed saves and form errors.
-- **Offline** (`#8a5a00` / `#e0b060`): the "Not saved yet" status.
+- **Error** (`#b3261e`): failed saves, form errors, and red text actions such as **Delete list**.
+- **Offline** (`#8a5a00`): the "Not saved yet" status.
 
 ### Border and divider
 
-- **Divider** (`rgba(0,0,0,0.08)` / `rgba(255,255,255,0.08)`): lines between items.
-- **Field** (`rgba(0,0,0,0.24)` / `rgba(255,255,255,0.24)`): input borders.
+- **Divider** (`rgba(0,0,0,0.08)`): lines between items, and the footer's top edge.
+- **Field** (`rgba(0,0,0,0.24)`): input borders, tag label outlines, and the select mark's outline.
 
 ### Overlay
 
-- **Scrim** (`rgba(0,0,0,0.4)`): behind a confirm dialog, such as deleting a list.
+- **Scrim** (`rgba(0,0,0,0.4)`): behind a dialog.
 
 ## 3. Typography rules
 
@@ -68,7 +71,9 @@ Each token has a light and a dark value. The page follows `prefers-color-scheme`
 | List title | Primary | 1.375rem | 600 | 1.3 | -0.01em | Editable in place |
 | Item | Primary | 1.0625rem | 400 | 1.45 | 0 | 17 px, iOS's body size, so the page doesn't zoom on focus |
 | Index row title | Primary | 1.0625rem | 600 | 1.3 | 0 | One line, truncated |
-| Meta | Primary | 0.875rem | 400 | 1.4 | 0 | Counts and status |
+| Signed-out heading | Primary | 1.375rem | 700 | 1.2 | -0.01em | Sign in, code, and consent |
+| Meta | Primary | 0.875rem | 400 | 1.4 | 0 | Counts, status, and the footer |
+| Tag label | Primary | 0.6875rem | 500 | 17 px | 0 | |
 | Button | Primary | 1rem | 600 | 1 | 0 | |
 
 ### Principles
@@ -80,69 +85,142 @@ Each token has a light and a dark value. The page follows `prefers-color-scheme`
 
 ### Buttons
 
-- **Primary:** accent background, on-accent text, `0.625rem 1rem` padding, `0.5rem` radius, no border. Hover darkens by 8%. Focus shows a 2 px accent ring offset by 2 px. Use one per screen at most, such as **New list**.
-- **Quiet:** transparent background, accent text, same padding. Use for **Sign out**, **Delete list**, and other rare actions.
+Every button shares one shape: `0.625rem 1rem` padding, `0.5rem` radius, at least 44 px tall. They differ in how loud they are.
+
+- **Primary:** navy background, white text, no border. Hover darkens by 8%. Use one per screen at most: **New list** on the index, **Allow** on the consent page.
+- **Outlined:** the primary button's shape and size with a 1.5 px navy border, navy text, and no fill. The padding shrinks by the border's width, so it's exactly as tall as a primary button. Use for the list page's **Share** and **Options**.
+- **Quiet:** transparent background, navy text. Use for rare actions, such as **Copy link**, **Done**, and **Restore**.
+- **Red text:** a quiet button in the error color, for actions that destroy or leave: **Delete list**, **Leave list**, and **Delete account** on the Account page.
+- **Danger:** error background and page-colored text, for the confirm button in a dialog or page that asks before deleting.
+- Focus shows a 2 px navy ring offset by 2 px.
 
 ### Cards and containers
 
 None. Lists sit on the page. The index shows lists as rows separated by dividers.
 
-### Inputs and forms
+### Header
+
+- **Signed-in pages:** the li mark at the left, with no wordmark. On a list page and the Account page, a back arrow before the mark makes both one link to the index. On the index the mark is the link's own target. The mark carries the accessible name "lister".
+- **Signed-out pages:** sign in, code, link, invites, and consent show the mark and a "lister" wordmark, and nothing else. Someone arriving from an email may not know the app yet.
+- **The mark:** a slot sized 1.875rem square, holding a plain "lister" wordmark until the logo is chosen. Don't design around a particular mark.
+- No hamburger menu.
+
+### Footer
+
+- On every signed-in page: one line, with **Account:** and the person's address as one link to the Account page at the left, and a quiet **Sign out** at the right.
+- The address shows at most 24 characters, then an ellipsis. Its full text is the link's `title`, and the Account page shows it in full.
+- The footer sits at the end of the page, with a divider above it. It's not fixed to the screen.
+- On the Account page the link isn't underlined, since it's the current page.
+
+### Index
+
+- **Header:** the mark, then a search field that fills the rest of the row. From 40rem up, the field stops at about 20rem and **New list** sits at the header's right.
+- **Search field:** filled with the hover color, no border, `0.5rem` radius, a magnifier at the start, and the placeholder "Search lists". At its end, an up-and-down arrows icon opens the sort choices: **Recent**, **Name**, and **Created**. The icon is a plain HTML `select` drawn as an icon, so each phone shows its own picker, and its tap area runs the field's full height. The arrows are muted on **Recent** and navy on any other sort.
+- **Views and tags row:** below the header, **Active**, **Archived**, and **All** as rounded links, with the current one in 600 weight on the hover color. At the row's right, a quiet **Tags** menu: a muted "Tags" label, the value in navy ("All" or a tag's name, cut with an ellipsis past 10 characters), and a small chevron. It's a plain HTML `select`, and it applies on change. One tag filters at a time.
+- **Heading:** the "Lists" heading is hidden visually and kept for screen readers.
+- **New list:** on a phone, a sticky primary button centered at the bottom. It's 48 px tall, starts with a "+", and has the level 1 shadow. It stops just above the footer at the end of the page. The page keeps enough space at the end for the last row to clear it.
+- **Rows:** the title in 600 weight, then a muted count at the right in tabular figures. A checkbox list shows checked over total, such as "7/10". Other styles show the item count, such as "5 items".
+- **Pinned:** pinned lists come first, with a navy pin icon after the title and 1rem of extra space below the group. No heading or box.
+- **Archived:** in the **All** view, an archived list's title is muted, with a muted archive-box icon after it.
+- **Icons:** inline SVG, 13 px, each with an accessible name ("Pinned", "Archived").
+- **Tags:** under the title, as small muted outlined labels, at most two. More than two adds a dashed label with the rest's count, such as "+2".
+- **Shared with you:** a muted 0.875rem heading, and each row shows the owner's name in muted text after the title.
+- **Empty index:** "No lists yet." with **New list** and a link to import a Markdown list from the Account page.
+
+### Select mode
+
+- On a phone, a long press on a row starts it. On a desktop, a round mark shows left of a hovered row. There's no **Select** button.
+- The selection mark is a round outline, filled with navy when selected, so it doesn't look like an item's square checkbox.
+- A tap selects instead of opening.
+- A bar on the raised color takes New list's place at the bottom: a quiet × that cancels, the count, then quiet **Archive**, **Tag**, **Pin**, and **Delete**. Each action ends select mode.
+- **Tag** opens a dialog of the person's tags with checkboxes, mixed when only some selected lists have the tag, and a field to add a new one.
+
+### List page
+
+- **Header:** the back arrow and mark, then the status beside them in muted 0.8125rem text ("Saved", "Saving…", or "Not saved yet" in the offline color). At the right, outlined **Share** for the owner, and outlined **Options** for everyone.
+- **Title:** a borderless field with the placeholder "Title". It can stay empty. Only the owner edits it.
+- **Below the items:** the dates, then the footer. There's no action row.
+- **Dates:** a muted 0.8125rem line: "Created Nov 27 · Edited today at 3:40 PM".
+
+### Items
 
 - **Item row:** a grip, then a 1.375rem checkbox, then an item text field with no border. The row has a divider below it. The text field wraps over several lines and grows to fit.
+- **Checkbox:** uses `accent-color` with navy. A checked item stays where it is, and its text takes the checked color under the pen stroke.
+- **Pen stroke:** checking an item draws a hand-drawn navy line through its text, at 80% opacity, in about 160 ms.
+    - A hidden copy of the item's text sits behind the text field, wrapped the same way, and carries the stroke, since a text field can't. Each line of a wrapped item gets its own stroke.
+    - A CSS width transition draws it, with no script. The stroke's slight wobble comes from the item's ID, so it looks the same on every load and device.
+    - Unchecking removes it at once. With `prefers-reduced-motion`, it appears without drawing.
+    - A flag turns it off, which falls back to a straight navy line-through (D147).
 - **Grip:** six dots at the start of each item row, 2rem wide, for people who can edit items. Always visible on touch screens; on hover and focus with a mouse. A mouse drags at once; a finger or pen holds the grip still for 300 ms first, so a swipe that starts on it scrolls the page. Dragging it lifts the row on the raised color with the level 1 shadow, and the other rows move aside. With checked items last, a row can't be dragged into the other group.
 - **Enter on an item:** at the end of the text, adds an empty item below; in the middle, splits the text into a new item below; at the very start, adds an empty item above. A new item takes the check of the item it came from. Enter on an empty item removes it and moves to the add row, and an empty item made by Enter goes away when focus leaves it.
 - **Moving by keyboard:** Alt+↑ and Alt+↓ (Option on a Mac) in an item's text move it one place, keeping the cursor. A hidden live region announces "Moved to 3 of 10".
 - **Add item:** a row at the end of the items with a "+" icon and the placeholder "Add item". Enter, or leaving the row, adds the item; focus stays in the add row for the next one. With checked items under their heading, the add row sits above the heading, at the end of the unchecked items.
 - **Checked heading:** with **Move checked items to the end** on and something checked, the checked items sit in their own list under a muted 0.875rem "Checked" heading.
-- **List actions:** a row of quiet buttons below the items, for people who can edit items: **Delete checked items**, shown when something is checked, and **Trash**. Deleting checked items asks nothing; Undo and the trash cover a mistake.
+- **List styles:** bullet and number lists show a muted marker in the checkbox's 3rem place, a centered "•" on bullet lists, and "1." aligned right in tabular figures on number lists.
 - **Undo bar:** after a delete, a bar along the bottom on the raised color with the level 1 shadow: "Deleted "milk"" or "Deleted 4 items", and a quiet **Undo** on the right. It goes after 6 seconds, but not while the pointer or focus is in it. Deleting an empty item shows no bar.
-- **Trash:** a dialog listing deleted items, newest first, each with its text, a muted "Deleted today at 3:40 PM", and a quiet **Restore**. A line says items stay for 30 days.
-- **Title:** a borderless field with the placeholder "Title". It can stay empty.
-- **List styles:** the options dialog starts with a **Style** group of radio buttons: **Checkboxes**, **Bullets**, and **Numbers**. Bullet and number lists show a muted marker in the checkbox's 3rem place, "•" centered or "1." aligned right in tabular figures, and the dialog hides the check options. The index's count reads "5 items" for them instead of "3 left".
-- **Checkbox:** uses `accent-color` with the accent token. A checked item stays where it is, and its text takes the checked color with a line through it.
+
+### Options dialog
+
+One column, top to bottom: settings, then actions one per row, then **Done**. Each person sees only what they can do (D145).
+
+- **Owner:**
+    - **Style:** radio buttons for **Checkboxes**, **Bullets**, and **Numbers**.
+    - **Order:** **Move checked items to the end**, on checkbox lists.
+    - **My lists:** **Pin to the top of my lists**, and a **Tags** row that opens the tag dialog for this list (D146).
+    - Actions: **Delete checked items** (only when something is checked), **View trash**, **Archive list** (D146), **Export as Markdown**, **Copy as Markdown**, then **Delete list** in red text.
+- **Shared person who can edit (collab):** **Delete checked items**, **View trash**, then **Leave list** in red text.
+- **Shared person who checks items off:** **Leave list** in red text.
+- **Delete checked items** closes Options, asks nothing, and shows the Undo bar. **Delete list** and **Leave list** open a confirm dialog.
+
+### Share dialog
+
+- The owner only. The people the list is shared with, each with a quiet **Remove**, and an email field with a primary **Add**.
+- **What they see and do:** the sharing options, as checkboxes (D144):
+    - **They can add, edit, and remove items.** A shared person's page then shows the add row, editable item text, and the remove button. The title stays read-only, and the line under the title says "You can add, edit, and check items."
+    - **Hide what they check from me**, with **Christmas mode** as its sub-option.
+    - **Hide what I check from them.**
+- **Copy link:** a quiet button at the bottom left, across from **Done**. Its result shows in the dialog's note.
+
+### Trash
+
+A dialog listing deleted items, newest first, each with its text, a muted "Deleted today at 3:40 PM", and a quiet **Restore**. A line says items stay for 30 days.
+
+### Account page
+
+Replaces the Agents page (D143). One column, with the person's full address at the top, then sections with muted headings, one action per row:
+
+- **Markdown:** **Import a list**, which opens the import dialog, and **Export all lists**.
+- **Agents:** each connected agent by the name it gave itself, with when it connected and was last used, and a quiet **Disconnect**. With none connected, a line says how to connect one.
+- **Invite emails:** whether lister emails the person when someone shares a list, and **Stop invite emails** or **Turn invites on**.
+- **Sessions:** **Sign out everywhere**.
+- **Delete account:** last, below a divider, in red text. It opens the delete account page, which says what goes and ends with a danger button.
+
+### Signed-out pages
+
+- One narrow column, 28rem at most, under the mark-and-wordmark header, with no footer.
+- The main button is primary and runs the column's width, such as **Email me a sign-in code**.
+- **Consent:** names the app in bold, the person's address, what the app can do, and the host it returns to, with a quiet **Cancel** and a primary **Allow** at the right. A last line says the app can be disconnected from **Account**.
+
+### Closing dialogs
+
+- Dialogs that end with **Done** (Options, Share, Trash) also close on a click outside them.
+- A click outside while a text field has focus only leaves the field, so a tap that hides a phone's keyboard keeps the dialog.
+- Share stays open while an address is typed but not added.
+- A confirm dialog closes only with its own buttons or the Escape key. Deleting a list is one example.
 
 ### Badges and pills
 
-None in M2.
-
-### Navigation
-
-- **Top bar:** "lister" on the left links to the index. A back arrow replaces it on a list page. No hamburger menu.
-- **Delete list:** a quiet button at the end of the list page's top bar. It opens a confirm dialog.
-- **Collab:** the owner's option "Let people I share with add, edit, and remove items" changes a shared person's page.
-    - It shows the add row, editable item text, and the remove button.
-    - The title stays read-only, and **Share** and **Options** stay hidden.
-    - The line under the title says "You can add, edit, and check items."
-- **Leave:** for a shared person, a quiet button at the end of the list page's top bar, where the owner's **Share** and **Options** sit. It opens a confirm dialog.
-- **Closing dialogs:** dialogs that end with **Done** (Options, Share, Trash) also close on a click outside them.
-    - A click outside while a text field has focus only leaves the field, so a tap that hides a phone's keyboard keeps the dialog.
-    - Share stays open while an address is typed but not added.
-    - Dialogs that ask to confirm, such as deleting a list, close only by their buttons or Escape.
-- **Copy link:** a quiet button at the bottom left of the share dialog, across from **Done**. Its result shows in the dialog's note.
-- **Dates:** a muted 0.8125rem line below the items: "Created Nov 27 · Edited today at 3:40 PM".
-- **Index views:** below the heading, a row of rounded links: **Active**, **Archived**, and **All**. The current one is bold on the hover color.
-- **Filter bar:** a search field, a tag menu, and a sort menu in one row on a desktop. On a phone, search takes a full row and the two menus share the next. Menus apply on change.
-- **Row labels:** tags show under the title as small muted outlined labels. "Pinned" and "Archived" use the same shape in the accent color.
-- **Select mode:** a quiet **Select** button left of **Import**, a long press on a row on a phone, or the round mark that shows left of a hovered row on a desktop.
-    - The selection mark is a round outline, filled with the accent when selected, so it doesn't look like an item's square checkbox.
-    - Each row gains a checkbox, and a tap selects instead of opening.
-    - A bar sticks to the bottom with the count, then quiet **Archive**, **Tag**, **Pin**, and **Delete**, and a primary **Cancel**. Each action ends select mode, so the bar never needs a **Done**.
-    - **Tag** opens a dialog of the person's tags with checkboxes, mixed when only some selected lists have the tag, and a field to add a new one.
-- **Import:** a quiet button left of **New list** on the index. It opens a dialog with a text box for a Markdown checklist, a note for errors, and **Cancel** and **Import**.
-- **Agents:** a page listing each connected agent by the name it gave itself, with when it connected and was last used, and a quiet **Disconnect** button on each row.
-- **Consent:** a narrow page that names the app in bold, the person's address, what the app can do, and the host it returns to, with **Cancel** and a primary **Allow** at the right.
-- **Index footer:** "Signed in as", then **Sign out**, **Sign out everywhere**, **Agents**, and **Delete account** as quiet buttons in a row that wraps on a phone. **Delete account** opens its own page, which says what goes and ends with a danger button. With invites on, a quiet **Stop invite emails** button sits in the row. When the address has invites turned off, a line above the row says so, with a quiet **Turn invites on** button.
+Tag labels only, as described under **Index**.
 
 ### Image treatment
 
-None, except the app icon and Christmas mode's art.
+None, except the mark, the app icon, and Christmas mode's art.
 
 ### Christmas mode
 
-The one exception to the quiet look. When the owner turns on Christmas mode for a list, a sub-option of **Hide what others check from me**, that list looks like a department-store holiday window for everyone who opens it.
+The one exception to the quiet look. When the owner turns on Christmas mode for a list, a sub-option of **Hide what they check from me**, that list looks like a department-store holiday window for everyone who opens it.
 
-- **Colors:** a cream page with a deep red accent (`#a8192b`) in light mode, and a deep green page with a gold accent (`#f0b64a`) in dark mode.
+- **Colors:** a cream page (`#fbf5ea`) with a deep red (`#a8192b`) in navy's place on controls. Text stays navy.
 - **Frame:** a red valance and an evergreen garland with ornaments across the top, and a snow drift along the bottom. On screens 52rem and wider, green side panels with stencilled white snowflakes.
 - **Art:** original SVG in `internal/web/static/xmas/`, fixed to the window's edges. It never takes clicks, and the page's padding keeps it off the list.
 - **Only the look changes:** layout, components, and behavior stay the same.
@@ -157,25 +235,26 @@ The one exception to the quiet look. When the owner turns on Christmas mode for 
 
 ### Grid and container
 
-- One column, `max-width: 40rem`, centered.
+- One column, `max-width: 40rem`, centered. Signed-out pages use 28rem.
 - Side gutter of 16 px on phones and 24 px from 40rem up.
 
 ### Whitespace philosophy
 
-Tight between items, so a whole list fits on screen, and generous around the title and the add-item row, so they're easy to tap.
+Tight between items, so a whole list fits on screen, and generous around the title and the add-item row, so they're easy to tap. Each row above the lists has one job: the header finds lists, and the views row chooses which ones show.
 
 ### Border radius scale
 
 - **Small** (`0.375rem`): inputs.
-- **Medium** (`0.5rem`): buttons and menus.
-- **Full** (`999px`): the status pill.
+- **Medium** (`0.5rem`): buttons, the search field, and menus.
+- **Large** (`0.75rem`): the floating **New list** button.
+- **Full** (`999px`): view links, tag labels, and the select mark.
 
 ## 6. Depth and elevation
 
 | Level | Treatment | Use |
 |-------|-----------|-----|
 | 0 | None | The page, rows, and the title |
-| 1 | `0 1px 2px rgba(0,0,0,0.08), 0 2px 8px rgba(0,0,0,0.06)` | Menus, the status pill, and the Undo bar |
+| 1 | `0 1px 2px rgba(0,0,0,0.08), 0 2px 8px rgba(0,0,0,0.06)` | Menus, the Undo bar, the select bar, and the floating **New list** |
 | 2 | `0 8px 24px rgba(0,0,0,0.18)` | Dialogs |
 
 **Shadow philosophy:** shadows mark things that float over the list, and nothing else.
@@ -188,14 +267,18 @@ Tight between items, so a whole list fits on screen, and generous around the tit
 - Keep checked items visible and in place.
 - Keep every tap target at least 44 by 44 px.
 - Keep focus where the user expects it after adding, checking, or deleting an item.
+- Put the screen's main action where a thumb reaches it on a phone.
+- Give every action on many lists a route on one list too, inside its Options.
 
 ### Don't
 
 - Don't add a **Save** button.
 - Don't require a title.
-- Don't add confirmation dialogs for anything except deleting a whole list.
-- Don't animate more than a 150 ms fade or slide, and respect `prefers-reduced-motion`.
+- Don't add confirmation dialogs for anything except deleting or leaving a whole list, or deleting lists or an account.
+- Don't animate more than a 150 ms fade or slide, except the 160 ms pen stroke, and respect `prefers-reduced-motion`.
 - Don't load web fonts, icon fonts, or images for icons. Use inline SVG or text characters.
+- Don't put marigold on a control.
+- Don't add a dark mode. Paper and navy is a light idea.
 
 ## 8. Responsive behavior
 
@@ -203,8 +286,8 @@ Tight between items, so a whole list fits on screen, and generous around the tit
 
 | Name | Width | Key changes |
 |------|-------|-------------|
-| Phone | under 40rem | 16 px gutters |
-| Wide | 40rem and up | 24 px gutters |
+| Phone | under 40rem | 16 px gutters; **New list** floats at the bottom center; select by long press |
+| Wide | 40rem and up | 24 px gutters; **New list** moves into the header; select by the hover mark |
 
 ### Touch targets
 
@@ -212,7 +295,7 @@ At least 44 by 44 px. The checkbox's tap area covers the row's full height and 4
 
 ### Collapsing strategy
 
-There's nothing to collapse: the layout is one column at every width.
+There's nothing to collapse: the layout is one column at every width. Only **New list** moves.
 
 ### Image behavior
 
@@ -222,19 +305,18 @@ Not applicable.
 
 ### Quick color reference
 
-- Page `#fbfaf7` / `#1c1c1e`
-- Ink `#1f1f1f` / `#ececec`
-- Muted `#6b6b6b` / `#a0a0a5`
-- Accent `#2f55c8` / `#7f9cf0`
-- Divider `rgba(0,0,0,0.08)` / `rgba(255,255,255,0.08)`
+- Page `#fbfaf7`
+- Navy `#041e42`
+- Muted `#6b6b6b`
+- Marigold `#ffbf2e`, the mark only
+- Divider `rgba(0,0,0,0.08)`
 
 ### Example component prompts
 
 - "An item row: a checkbox and a borderless text field that grows to fit, a hairline divider below, at least 48 px tall, with no visible save action."
-- "The list index: list titles as rows with a muted count of unchecked items on the right, and one **New list** primary button at the top. Untitled lists show "Untitled" in the muted color."
+- "The list index: the mark and a filled search field in the header, Active, Archived, and All with a Tags menu below, list titles as rows with a muted checked-over-total count on the right, and a navy **New list** button floating at the bottom center."
 
 ### Iteration guide
 
-- When a screen feels busy, remove chrome before shrinking text.
+- When a screen feels busy, give each row one job, then remove chrome before shrinking text.
 - Check every change on a phone-width viewport first, then on desktop.
-- Check light and dark mode before calling a change done.
