@@ -62,6 +62,13 @@ Record each step's result under Results.
 
 ## Results
 
+### Deploy, 2026-12-01
+
+- **Run by:** the owner, with `fly deploy`, after Claude Code's auto mode blocked Claude from deploying.
+- **Result:** machine version 20 passes its health check. Claude checked `https://li.uselister.com/healthz`, which answers `ok`. Signed out, `/export` redirects to `/signin` and `/api/export` returns `401`.
+- **Found:** nothing.
+- **Changed:** nothing.
+
 ## Close-out
 
 - [ ] Every file in this folder listed under "This folder", and the human test recorded under "Results"
