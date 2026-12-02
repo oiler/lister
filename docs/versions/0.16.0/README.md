@@ -141,6 +141,9 @@ On a phone first, then a desktop browser.
 10. As a shared person on a collab list, open **Options**: **Delete checked items**, **View trash**, and **Leave list**. On a list that isn't collab, only **Leave list**.
 11. Open **Account** from the footer. Disconnect nothing, but check every section is there. Open `/agents`: it lands on Account.
 12. On a desktop, **New list** sits in the header, and hovering a row shows the round select mark.
+13. On a desktop, press Tab from the search field: the first list's round select mark appears, and Space starts select mode.
+14. In DevTools at 360 px, open a list and turn off the network: "Not saved yet" fits beside **Share** and **Options**. At 320 px it may end in "…".
+15. On an iPhone, add the app to the home screen: the icon is the navy `<li>` tile with no black corners. The browser tab shows the tighter favicon (D152).
 
 Record each step's result under Results, and anything that looked wrong on the phone.
 
