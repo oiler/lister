@@ -98,6 +98,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /invites/start", s.startInvites)
 	mux.HandleFunc("POST /invites/on", s.invitesOn)
 	mux.HandleFunc("POST /invites/off", s.invitesOff)
+	mux.HandleFunc("GET /export", s.exportAll)
 	mux.HandleFunc("GET /lists/new", s.newList)
 	mux.HandleFunc("GET /lists/{list}", s.listPage)
 	s.apiRoutes(mux)

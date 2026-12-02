@@ -92,6 +92,10 @@
 		<a class="button button--quiet" href="/agents">Agents</a>
 		<a class="button button--quiet" href="/account/delete">Delete account</a>
 	</div>
+	<form class="page-foot__export" method="get" action="/export">
+		<button class="button button--quiet" type="submit">Export all</button>
+		<label><input type="checkbox" name="shared" value="1"> Include lists shared with me</label>
+	</form>
 </footer>
 
 <dialog class="confirm share" id="import-dialog" aria-labelledby="import-heading">

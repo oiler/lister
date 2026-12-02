@@ -303,7 +303,9 @@ func (s *Service) Get(ctx context.Context, a Actor, listID string) (List, error)
 		`SELECT l.name, l.version, u.email, l.hide_shared_checks, l.hide_owner_checks, l.checked_last, l.christmas, l.collab, l.style, l.created_at, l.edited_at
 		 FROM lists l JOIN users u ON u.id = l.owner_id WHERE l.id = ?`,
 		listID).Scan(&l.Name, &l.Version, &owner, &l.Options.HideSharedChecks, &l.Options.HideOwnerChecks, &l.Options.CheckedLast, &l.Options.Christmas,
-		&l.Options.Collab, &l.Options.Style, &l.CreatedAt, &l.EditedAt); err != nil {
+		&l.Options.Collab, &l.Options.Style, &l.CreatedAt, &l.EditedAt); errors.Is(err, sql.ErrNoRows) {
+		return List{}, ErrNotFound // deleted since access checked it
+	} else if err != nil {
 		return List{}, err
 	}
 	seesChecked := ownerSeesChecked
@@ -644,6 +646,51 @@ func (s *Service) Export(ctx context.Context, a Actor, listID string) (string, s
 	if err != nil {
 		return "", "", err
 	}
+	return l.Name, markdown(l), nil
+}
+
+// ExportFile is one list in ExportAll: its title, the Markdown, and whether
+// it's shared with the caller rather than owned.
+type ExportFile struct {
+	Name     string
+	Markdown string
+	Shared   bool
+}
+
+// ExportAll returns every list the caller owns, archived ones included, each
+// as Export writes it, then, with shared, every list shared with the caller,
+// as the caller sees it. It leaves out untitled lists with no items.
+func (s *Service) ExportAll(ctx context.Context, a Actor, shared bool) ([]ExportFile, error) {
+	sums, err := s.Index(ctx, a)
+	if err != nil {
+		return nil, err
+	}
+	if shared {
+		more, err := s.Shared(ctx, a)
+		if err != nil {
+			return nil, err
+		}
+		sums = append(sums, more...)
+	}
+	out := []ExportFile{}
+	for _, sum := range sums {
+		if sum.Name == "" && sum.Total == 0 {
+			continue
+		}
+		l, err := s.Get(ctx, a, sum.ID)
+		if errors.Is(err, ErrNotFound) {
+			continue // deleted or unshared since the index was read
+		}
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, ExportFile{Name: l.Name, Markdown: markdown(l), Shared: l.Role == RoleShared})
+	}
+	return out, nil
+}
+
+// markdown writes a list as the caller sees it, in its style.
+func markdown(l List) string {
 	var b strings.Builder
 	if l.Name != "" {
 		fmt.Fprintf(&b, "# %s\n\n", l.Name)
@@ -663,7 +710,7 @@ func (s *Service) Export(ctx context.Context, a Actor, listID string) (string, s
 			fmt.Fprintf(&b, "- [%s] %s\n", box, text)
 		}
 	}
-	return l.Name, b.String(), nil
+	return b.String()
 }
 
 // DeleteItem moves an item to the trash, or deletes it for good when its

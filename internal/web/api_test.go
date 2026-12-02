@@ -1,9 +1,11 @@
 package web
 
 import (
+	"archive/zip"
 	"encoding/json"
 	"fmt"
 	"io"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -289,6 +291,93 @@ func TestAPIOptionsAndExport(t *testing.T) {
 	}
 }
 
+func TestAPIExportAll(t *testing.T) {
+	ts, mail := newServer(t)
+	ana := signInClient(t, ts.URL, mail, "ana@example.com")
+	bo := signInClient(t, ts.URL, mail, "bo@example.com")
+	a, b := ts.URL+"/api/lists/"+listA, ts.URL+"/api/lists/"+listB
+	body(t, send(t, ana, "PUT", a, "application/json", `{"name":"Groceries","create":true}`))
+	body(t, send(t, ana, "PUT", a+"/items/"+itemA, "application/json", `{"text":"milk","create":true}`))
+	body(t, send(t, ana, "POST", a+"/shares", "application/json", `{"email":"bo@example.com"}`))
+	body(t, send(t, bo, "PUT", b, "application/json", `{"name":"groceries","create":true}`))
+
+	read := func(q string) map[string]string {
+		t.Helper()
+		resp := send(t, bo, "GET", ts.URL+"/api/export"+q, "", "")
+		raw := body(t, resp)
+		if resp.StatusCode != 200 || resp.Header.Get("Content-Type") != "application/zip" {
+			t.Fatalf("%s: %d %q", q, resp.StatusCode, resp.Header.Get("Content-Type"))
+		}
+		if cd := resp.Header.Get("Content-Disposition"); !regexp.MustCompile(`^attachment; filename="lister-\d{4}-\d{2}-\d{2}\.zip"$`).MatchString(cd) {
+			t.Errorf("disposition: %q", cd)
+		}
+		zr, err := zip.NewReader(strings.NewReader(raw), int64(len(raw)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		out := map[string]string{}
+		for _, f := range zr.File {
+			rc, err := f.Open()
+			if err != nil {
+				t.Fatal(err)
+			}
+			md, err := io.ReadAll(rc)
+			rc.Close()
+			if err != nil {
+				t.Fatalf("%s: %v", f.Name, err)
+			}
+			out[f.Name] = string(md)
+		}
+		return out
+	}
+	if got, want := read(""), map[string]string{"groceries.md": "# groceries\n\n"}; !maps.Equal(got, want) {
+		t.Errorf("own: got %q, want %q", got, want)
+	}
+	if got, want := read("?shared=1"), map[string]string{
+		"groceries.md":                "# groceries\n\n",
+		"Shared with me/Groceries.md": "# Groceries\n\n- [ ] milk\n",
+	}; !maps.Equal(got, want) {
+		t.Errorf("with shared: got %q, want %q", got, want)
+	}
+
+	resp := send(t, http.DefaultClient, "GET", ts.URL+"/api/export", "", "")
+	body(t, resp)
+	if resp.StatusCode != http.StatusUnauthorized {
+		t.Errorf("signed out: got %d, want 401", resp.StatusCode)
+	}
+	// The footer's form goes to /export, which sends a signed-out browser to sign in.
+	noFollow := &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	resp = send(t, noFollow, "GET", ts.URL+"/export?shared=1", "", "")
+	body(t, resp)
+	if resp.StatusCode != http.StatusSeeOther || resp.Header.Get("Location") != "/signin" {
+		t.Errorf("signed out form: got %d to %q", resp.StatusCode, resp.Header.Get("Location"))
+	}
+	resp = send(t, bo, "GET", ts.URL+"/export", "", "")
+	body(t, resp)
+	if resp.StatusCode != 200 || resp.Header.Get("Content-Type") != "application/zip" {
+		t.Errorf("signed in form: got %d %q", resp.StatusCode, resp.Header.Get("Content-Type"))
+	}
+}
+
+func TestUniqueFilename(t *testing.T) {
+	seen := map[string]bool{}
+	for _, c := range []struct{ fname, folder, want string }{
+		{"Groceries.md", "", "Groceries.md"},
+		{"groceries.md", "", "groceries 2.md"},
+		{"Groceries 2.md", "", "Groceries 2 2.md"},
+		{"GROCERIES.md", "", "GROCERIES 3.md"},
+		{"Groceries.md", "Shared with me/", "Groceries.md"},
+		{"list.md", "", "list.md"},
+		{"list.md", "", "list 2.md"},
+		{"Λίστας.md", "", "Λίστας.md"},
+		{"ΛΊΣΤΑΣ.md", "", "ΛΊΣΤΑΣ 2.md"},
+	} {
+		if got := uniqueFilename(c.fname, c.folder, seen); got != c.want {
+			t.Errorf("%q in %q: got %q, want %q", c.fname, c.folder, got, c.want)
+		}
+	}
+}
+
 func TestExportFilenameFallsBack(t *testing.T) {
 	for name, want := range map[string]string{
 		"Groceries":           "Groceries.md",
@@ -296,6 +385,10 @@ func TestExportFilenameFallsBack(t *testing.T) {
 		`a"b`:                 "list.md",
 		"../../etc/passwd":    "list.md",
 		"Liste für Weihnacht": "Liste für Weihnacht.md",
+		"Con":                 "list.md",
+		"nul.txt":             "list.md",
+		"COM1":                "list.md",
+		"Console":             "Console.md",
 	} {
 		if got := exportFilename(name); got != want {
 			t.Errorf("%q: got %q, want %q", name, got, want)

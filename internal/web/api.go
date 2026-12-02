@@ -1,6 +1,8 @@
 package web
 
 import (
+	"archive/zip"
+	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -10,6 +12,7 @@ import (
 	"net/url"
 	"regexp"
 	"strconv"
+	"strings"
 	"time"
 
 	"lister/internal/auth"
@@ -18,6 +21,7 @@ import (
 
 func (s *Server) apiRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/lists", s.api(s.apiIndex))
+	mux.HandleFunc("GET /api/export", s.api(s.apiExportAll))
 	mux.HandleFunc("POST /api/lists/import", s.api(s.apiImport))
 	mux.HandleFunc("POST /api/lists/bulk", s.api(s.apiBulk))
 	mux.HandleFunc("GET /api/lists/{list}", s.api(s.apiGetList))
@@ -407,14 +411,88 @@ func (s *Server) apiExport(w http.ResponseWriter, r *http.Request, u auth.User) 
 	return nil
 }
 
+// exportAll serves Export all's footer form. Signed out, it sends the browser
+// to sign in rather than showing the API's JSON error.
+func (s *Server) exportAll(w http.ResponseWriter, r *http.Request) {
+	if _, ok := s.currentUser(r); !ok {
+		http.Redirect(w, r, "/signin", http.StatusSeeOther)
+		return
+	}
+	s.api(s.apiExportAll)(w, r)
+}
+
+// sharedFolder holds the lists shared with the caller in Export all's zip.
+const sharedFolder = "Shared with me/"
+
+// apiExportAll writes a zip of the caller's lists, one Markdown file each,
+// and with ?shared=1 the lists shared with them in sharedFolder. The zip is
+// built before anything is sent, so a failure is an error, not a broken file.
+func (s *Server) apiExportAll(w http.ResponseWriter, r *http.Request, u auth.User) error {
+	files, err := s.Lists.ExportAll(r.Context(), actor(u), r.URL.Query().Get("shared") == "1")
+	if err != nil {
+		return err
+	}
+	var buf bytes.Buffer
+	zw := zip.NewWriter(&buf)
+	modified := time.Now()
+	seen := map[string]bool{}
+	for _, f := range files {
+		folder := ""
+		if f.Shared {
+			folder = sharedFolder
+		}
+		fw, err := zw.CreateHeader(&zip.FileHeader{
+			Name:     folder + uniqueFilename(exportFilename(f.Name), folder, seen),
+			Method:   zip.Deflate,
+			Modified: modified,
+		})
+		if err != nil {
+			return err
+		}
+		if _, err := io.WriteString(fw, f.Markdown); err != nil {
+			return err
+		}
+	}
+	if err := zw.Close(); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/zip")
+	w.Header().Set("Content-Disposition", disposition("lister-"+modified.UTC().Format("2006-01-02")+".zip"))
+	w.Header().Set("Content-Length", strconv.Itoa(buf.Len()))
+	_, err = buf.WriteTo(w)
+	if err != nil {
+		// Headers are sent; the client sees a cut-off download.
+		s.Log.Error("export all", "err", err)
+	}
+	return nil
+}
+
+// uniqueFilename returns fname, or fname with " 2", " 3", and so on before
+// its extension when an earlier file in folder has that name, ignoring case
+// as macOS and Windows file systems do. It records the name in seen.
+func uniqueFilename(fname, folder string, seen map[string]bool) string {
+	base, ext := strings.TrimSuffix(fname, ".md"), ".md"
+	name := fname
+	key := func(n string) string { return folder + strings.ToUpper(strings.ToLower(n)) }
+	for n := 2; seen[key(name)]; n++ {
+		name = base + " " + strconv.Itoa(n) + ext
+	}
+	seen[key(name)] = true
+	return name
+}
+
 var safeFilename = regexp.MustCompile(`^[\p{L}\p{N}][\p{L}\p{N} ._-]{0,80}$`)
+
+// windowsReserved matches names Windows can't create a file for, with any
+// extension, such as "Con" or "nul.txt".
+var windowsReserved = regexp.MustCompile(`(?i)^(con|prn|aux|nul|com[0-9¹²³]|lpt[0-9¹²³])(\.|$)`)
 
 // exportFilename turns a list's title into a download name. A title that
 // isn't letters, digits, spaces, dots, dashes, or underscores, starting with a
 // letter or digit, falls back to list.md. That keeps quotes, slashes, and
 // control characters out of the name.
 func exportFilename(name string) string {
-	if !safeFilename.MatchString(name) {
+	if !safeFilename.MatchString(name) || windowsReserved.MatchString(name) {
 		return "list.md"
 	}
 	return name + ".md"

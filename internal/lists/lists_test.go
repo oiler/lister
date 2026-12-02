@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -487,6 +488,47 @@ func TestExport(t *testing.T) {
 	}
 	if _, _, err := s.Export(ctx, bo, id(1)); !errors.Is(err, ErrForbidden) {
 		t.Errorf("shared person export: got %v", err)
+	}
+}
+
+func TestExportAll(t *testing.T) {
+	s, ana, bo := sharedList(t)
+	s.PutItem(ctx, ana, id(1), id(10), ItemPatch{Checked: ptr(true)})
+	s.SetOptions(ctx, ana, id(1), Options{HideOwnerChecks: true})
+	// Bo's own list, archived, and an untitled empty one, left out.
+	s.PutList(ctx, bo, id(2), "Groceries", true)
+	s.PutItem(ctx, bo, id(2), id(20), ItemPatch{Text: ptr("milk"), Create: true})
+	if _, err := s.Bulk(ctx, bo, []string{id(2)}, BulkArchive, ""); err != nil {
+		t.Fatal(err)
+	}
+	s.PutList(ctx, bo, id(3), "", true)
+
+	files, err := s.ExportAll(ctx, bo, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []ExportFile{{Name: "Groceries", Markdown: "# Groceries\n\n- [ ] milk\n"}}
+	if !slices.Equal(files, want) {
+		t.Fatalf("own only: got %+v, want %+v", files, want)
+	}
+
+	files, err = s.ExportAll(ctx, bo, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Ana hides her checks from shared people, so Bo exports bike unchecked.
+	want = append(want, ExportFile{Name: "Wishlist", Markdown: "# Wishlist\n\n- [ ] bike\n", Shared: true})
+	if !slices.Equal(files, want) {
+		t.Fatalf("with shared: got %+v, want %+v", files, want)
+	}
+
+	files, err = s.ExportAll(ctx, ana, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want = []ExportFile{{Name: "Wishlist", Markdown: "# Wishlist\n\n- [x] bike\n"}}
+	if !slices.Equal(files, want) {
+		t.Fatalf("owner: got %+v, want %+v", files, want)
 	}
 }
 

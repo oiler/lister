@@ -4,6 +4,10 @@ What shipped, for someone who uses it. The format is based on [Keep a Changelog]
 
 ## [Unreleased]
 
+### Added
+
+- **Export all** at the bottom of the lists page downloads a zip with every list as a Markdown file, archived ones included. Check **Include lists shared with me** to add those lists, as you see them, in their own folder.
+
 ## [0.14.0] - 2026-12-01
 
 ### Added
