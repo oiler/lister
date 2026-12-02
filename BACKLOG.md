@@ -4,6 +4,9 @@ Everything not promised yet.
 
 ## Items
 
+- **Legal pad mode:** a list look like Christmas mode, from where lister came from: a yellow legal pad, one to-do per line, crossed off with a pen (D150).
+    - The page turns legal-pad yellow, item dividers become pale blue rules, and a thin red margin line runs beside the checkboxes. The navy pen strikethrough stays.
+    - Either a list option beside Christmas mode or an easter egg; decide when it's planned. Mockups: the "Two more directions" section of the [brand directions page](https://claude.ai/artifact/FY7Gfrou7LFjNyQU6GsZ1d).
 - **WebMCP:** expose the browser app's actions to agents in the browser through WebMCP, once browsers support it without a flag.
 - **Offline use:** edit lists without a connection, and sync when it returns.
 - **Check per-IP limits against real traffic:** phone carriers share one IP among many users. M6 allows 10 sign-in requests per IP refilling over 6 hours; watch for real people hitting it.

@@ -1,9 +1,9 @@
 # Design system of lister
 
 Created: 2026-11-26 13:10
-Last modified: 2026-12-01 19:22
+Last modified: 2026-12-01 19:28
 
-The visual system for lister's browser app. `PROJECT.md` holds the design intent; this file holds the specifics. The header, footer, control layout, and colors in this file are the M17 design (D142 to D148); the mockups are in the [header and footer options page](https://claude.ai/artifact/VxSUgagkdzD3dSY52m4DoG).
+The visual system for lister's browser app. `PROJECT.md` holds the design intent; this file holds the specifics. The header, footer, control layout, and colors in this file are the M17 design (D142 to D148); the mockups are in the [header and footer options page](https://claude.ai/artifact/VxSUgagkdzD3dSY52m4DoG). The mark is D149; the explorations that led to it, and the directions set aside, are on the [brand directions page](https://claude.ai/artifact/FY7Gfrou7LFjNyQU6GsZ1d).
 
 ## 1. Visual theme and atmosphere
 
@@ -14,10 +14,10 @@ The app is quiet and dense enough to show a full grocery list on one phone scree
 **Key characteristics:**
 
 - **Background model:** a warm paper-white page. Lists sit directly on the page, without cards. There's one light theme and no dark mode.
-- **Type:** the system font stack, so lister loads no web fonts.
+- **Type:** the system font stack for everything people read and type. Monospace appears only in the mark and wordmark, drawn as SVG paths, so lister still loads no web fonts.
 - **Signature weight:** 400 for items and 600 for list titles and buttons. 700 only for page headings on the signed-out pages.
 - **Ink:** navy for text and every control. Links are underlined, since navy sits close to body text.
-- **Accent:** marigold, sparingly, in the mark only. Never on a control.
+- **Accent:** marigold, sparingly, in the mark's angle brackets only. Never on a control.
 - **Personality:** one hand-drawn thing, the pen stroke through a checked item. Everything else is geometric, rounded, and quiet.
 - **Borders:** hairline dividers between items, and no boxes.
 
@@ -40,7 +40,7 @@ One value per token. The page sets `color-scheme: light`.
 
 ### Brand
 
-- **Marigold** (`#ffbf2e`): the mark's dot. Never on a control, a link, or a status.
+- **Marigold** (`#ffbf2e`): the angle brackets in the mark and wordmark. Never on a control, a link, or a status.
 
 ### Status colors
 
@@ -61,7 +61,7 @@ One value per token. The page sets `color-scheme: light`.
 ### Font family
 
 - **Primary:** `system-ui`, fallbacks: `-apple-system, "Segoe UI", Roboto, sans-serif`
-- **Monospace:** none. Lister shows no code.
+- **Monospace:** JetBrains Mono ExtraBold, in the mark and wordmark only, outlined to SVG paths. Nothing people read or type is set in monospace (D149).
 - **OpenType features:** `tabular-nums` on counts.
 
 ### Hierarchy
@@ -101,8 +101,13 @@ None. Lists sit on the page. The index shows lists as rows separated by dividers
 ### Header
 
 - **Signed-in pages:** the li mark at the left, with no wordmark. On a list page and the Account page, a back arrow before the mark makes both one link to the index. On the index the mark is the link's own target. The mark carries the accessible name "lister".
-- **Signed-out pages:** sign in, code, link, invites, and consent show the mark and a "lister" wordmark, and nothing else. Someone arriving from an email may not know the app yet.
-- **The mark:** a slot sized 1.875rem square, holding a plain "lister" wordmark until the logo is chosen. Don't design around a particular mark.
+- **Signed-out pages:** sign in, code, link, invites, and consent show the `<li>ster` wordmark, and nothing else. Someone arriving from an email may not know the app yet. The wordmark already holds the mark's `<li>`, so the tile isn't repeated beside it.
+- **The mark (D149):** the HTML tag `<li>`, the list item that lister is made of, in JetBrains Mono ExtraBold on a navy tile.
+    - The tile is navy `#041e42` with a 24% corner radius. `<` and `>` are marigold, and `li` is white, centered.
+    - In the header it fills the 1.875rem slot. The app icon, favicon, and home screen icons use the same tile.
+    - The wordmark is `<li>ster` in the same face: navy letters with marigold brackets, on paper.
+    - Glyphs ship as SVG paths, not live text. JetBrains Mono is under the SIL Open Font License, which allows this.
+    - Check the 16 px favicon before shipping; it may need heavier strokes or a tighter crop to read.
 - No hamburger menu.
 
 ### Footer
@@ -308,7 +313,7 @@ Not applicable.
 - Page `#fbfaf7`
 - Navy `#041e42`
 - Muted `#6b6b6b`
-- Marigold `#ffbf2e`, the mark only
+- Marigold `#ffbf2e`, the mark's angle brackets only
 - Divider `rgba(0,0,0,0.08)`
 
 ### Example component prompts
