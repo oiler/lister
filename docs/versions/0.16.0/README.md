@@ -4,7 +4,7 @@ Created: 2026-12-01 19:27
 
 Milestone M17. A front-end and design pass. It organizes the controls added in v0.8 to v0.14, gives the app a real header with a matching footer, and moves it to the navy palette with one light theme. `DESIGN.md` holds the visual design; this record holds how it's built and in what order.
 
-Rulings: D142 (M17 after M16), D143 (Account page), D144 (sharing options into Share), D145 (Options for everyone), D146 (Archive list in Options, with Tags), D147 (the pen stroke, prototyped first), and D148 (no flag for the pen stroke). Mockups: the [header and footer options page](https://claude.ai/artifact/VxSUgagkdzD3dSY52m4DoG).
+Rulings: D149 (the `<li>` mark), D142 (M17 after M16), D143 (Account page), D144 (sharing options into Share), D145 (Options for everyone), D146 (Archive list in Options, with Tags), D147 (the pen stroke, prototyped first), and D148 (no flag for the pen stroke). Mockups: the [header and footer options page](https://claude.ai/artifact/VxSUgagkdzD3dSY52m4DoG).
 
 M16, Export all lists, is v0.15.0 and runs in a separate session on `master`. This release runs on the `v0.16.0` branch in the `lister-0.16.0` worktree, and rebases onto `master` once v0.15.0 lands, so its **Export all lists** button moves to the Account page.
 
@@ -14,6 +14,7 @@ M16, Export all lists, is v0.15.0 and runs in a separate session on `master`. Th
 |---|---|
 | `internal/web/static/app.css` | Navy tokens, no dark mode, new button styles, the header, the footer, the index, Options, and the pen stroke |
 | `internal/web/templates/layout.html` | Shared header and footer partials; one `theme-color` |
+| `internal/web/static/icon*.svg`, `icon-*.png`, `manifest.webmanifest` | The `<li>` tile as the app icon |
 | `internal/web/templates/home.html`, `static/js/index.js` | The index: search with sort in the header, the row of views with tags, a floating **New list**, new rows, and select by long press |
 | `internal/web/templates/list.html`, `static/js/list.js` | The list header, Options per role, sharing options in Share, Archive list with Tags, and the pen stroke |
 | `internal/web/templates/account.html` (new), `agents.html` (removed) | The Account page |
@@ -54,11 +55,12 @@ Each step is its own commit, reviewed before it's committed, and the app works a
 ### Header and footer
 
 - **Partials in `layout.html`:**
-    - `header-signedout`: the mark slot and the "lister" wordmark.
+    - `header-signedout`: the `<li>ster` wordmark alone, since it already holds the mark's `<li>`.
     - `header-index`: the mark, which links to `/`, and a slot for the page's controls.
     - `header-back`: a back link to `/` holding the arrow and the mark, with the accessible name "All lists".
     - `footer`: "Account:" and the address as one link to `/account`, with the address cut to 24 characters by the template, its full text in `title`, and a **Sign out** form at the right.
-- **The mark slot** is an inline SVG placeholder, 30 px, until the logo is chosen. Its accessible name is "lister".
+- **The mark** is the D149 tile, inline SVG paths at 1.875rem, with the accessible name "lister". The wordmark is inline SVG paths too. Both come from the logo session's outlined glyphs; if those aren't in the repo when this step starts, ask the owner for them rather than drawing a placeholder.
+- **App icons:** `icon.svg`, the PNG icons, and the maskable icon move to the same tile. Check the 16 px favicon reads before shipping, as `DESIGN.md` says.
 
 ### The Account page
 
