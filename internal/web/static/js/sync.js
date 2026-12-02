@@ -30,12 +30,15 @@ const LIST_KEY = "list";
  * The anchor for an item at its place in a display order: the next item in
  * its group, or "" for the end. Without grouping, every item is one group;
  * with it, checked and unchecked items are two (checked items last).
- * @param {{id: string, checked: boolean}[]} order @param {string} id @param {boolean} grouped
+ * Held items count as unchecked.
+ * @param {{id: string, checked: boolean}[]} order @param {string} id @param {boolean} grouped @param {Set<string>} [held]
  */
-export function beforeFor(order, id, grouped) {
+export function beforeFor(order, id, grouped, held = new Set()) {
 	const at = order.findIndex((i) => i.id === id);
+	/** @param {{id: string, checked: boolean}} i */
+	const done = (i) => i.checked && !held.has(i.id);
 	for (let k = at + 1; k < order.length; k++) {
-		if (!grouped || order[k].checked === order[at].checked) return order[k].id;
+		if (!grouped || done(order[k]) === done(order[at])) return order[k].id;
 	}
 	return "";
 }
@@ -76,6 +79,8 @@ export class ListSync {
 		this.name = "";
 		/** Whether the caller pinned this list to the top of their index (D120). */
 		this.pinned = false;
+		/** Items the page orders as unchecked for now: just checked, with their pen stroke still drawing. Every move works from this same order. @type {Set<string>} */
+		this.held = new Set();
 		/** The owner's own tags on this list, and whether they archived it (D146). @type {string[]} */
 		this.tags = [];
 		this.archived = false;
@@ -148,11 +153,20 @@ export class ListSync {
 		this.onChange();
 	}
 
-	/** Items in display order: by position, with checked items last if the owner chose that. */
+	/** Whether an item sorts with the checked ones: checked, and not held. @param {Item} i */
+	done(i) {
+		return i.checked && !this.held.has(i.id);
+	}
+
+	/**
+	 * Items in display order: by position, with checked items last if the
+	 * owner chose that. Held items order as if unchecked.
+	 */
 	list() {
 		const last = this.options.checkedLast;
+		/** @param {Item} i */
 		return [...this.items.values()].sort(
-			(a, b) => (last ? Number(a.checked) - Number(b.checked) : 0) || a.position - b.position || (a.id < b.id ? -1 : 1),
+			(a, b) => (last ? Number(this.done(a)) - Number(this.done(b)) : 0) || a.position - b.position || (a.id < b.id ? -1 : 1),
 		);
 	}
 
@@ -188,7 +202,7 @@ export class ListSync {
 		/** @type {Item} */
 		const item = { id, text, checked, position: 0 };
 		order.splice(at < 0 ? order.length : above ? at : at + 1, 0, item);
-		const before = beforeFor(order, id, this.options.checkedLast);
+		const before = beforeFor(order, id, this.options.checkedLast, this.held);
 		item.position = this.positionBefore(id, before) ?? 0;
 		this.items.set(id, item);
 		this.onChange();
@@ -212,8 +226,8 @@ export class ListSync {
 		const grouped = this.options.checkedLast;
 		const [item] = order.splice(from, 1);
 		order.splice(to, 0, item);
-		if (grouped && order.some((it, i) => i > 0 && order[i - 1].checked && !it.checked)) return false;
-		return this.moveBefore(id, beforeFor(order, id, grouped));
+		if (grouped && order.some((it, i) => i > 0 && this.done(order[i - 1]) && !this.done(it))) return false;
+		return this.moveBefore(id, beforeFor(order, id, grouped, this.held));
 	}
 
 	/**
@@ -224,7 +238,7 @@ export class ListSync {
 	moveBefore(id, before) {
 		const item = this.items.get(id);
 		if (!item || before === id) return false;
-		if (beforeFor(this.list(), id, this.options.checkedLast) === before) return false;
+		if (beforeFor(this.list(), id, this.options.checkedLast, this.held) === before) return false;
 		const pos = this.positionBefore(id, before);
 		if (pos === null) return false;
 		item.position = pos;

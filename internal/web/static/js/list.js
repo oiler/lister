@@ -30,6 +30,19 @@ const items = $("items");
 const checkedItems = $("checked-items");
 /** @type {HTMLDialogElement} */
 const optionsDialog = $("options-dialog");
+/** Items just checked, with their timers, while their stroke draws before they move (with checked items last). @type {Map<string, ReturnType<typeof setTimeout>>} */
+const settling = new Map();
+/** How long a just-checked item stays in place: the 160 ms stroke, then a moment to see it. */
+const SETTLE_MS = 600;
+
+/** Ends an item's hold, or every hold with no ID. @param {string} [id] */
+function letGo(id) {
+	for (const k of id ? [id] : [...settling.keys()]) {
+		clearTimeout(settling.get(k));
+		settling.delete(k);
+		sync.held.delete(k);
+	}
+}
 /** @type {HTMLTextAreaElement} */
 const add = $("add");
 const status = $("status");
@@ -135,7 +148,19 @@ function makeRow(id) {
 	box.type = "checkbox";
 	box.className = "item__check";
 	box.setAttribute("aria-label", "Done");
-	box.addEventListener("change", () => sync.setChecked(id, box.checked));
+	box.addEventListener("change", () => {
+		// With checked items last, a just-checked item stays in place while its
+		// pen stroke draws, then moves to the checked list.
+		letGo(id);
+		if (box.checked && sync.options.checkedLast) {
+			sync.held.add(id);
+			settling.set(id, setTimeout(() => {
+				letGo(id);
+				render();
+			}, SETTLE_MS));
+		}
+		sync.setChecked(id, box.checked);
+	});
 
 	// Bullet and number lists show this in place of the checkbox.
 	const marker = document.createElement("span");
@@ -463,10 +488,10 @@ function layoutDrag() {
 	const d = drag;
 	if (!d) return;
 	const { li } = d;
-	const grouped = sync.options.checkedLast;
-	const checked = li.classList.contains("item--checked");
+	// Checked items sit in their own list when they sort last, so a row's
+	// siblings are always in its group; a held row counts as unchecked.
 	/** @param {Element | null} el */
-	const sameGroup = (el) => !!el && (!grouped || el.classList.contains("item--checked") === checked);
+	const sameGroup = (el) => !!el;
 	const natural = () => li.getBoundingClientRect().top - d.shift;
 	const middle = () => d.y - d.grab + li.offsetHeight / 2;
 	for (;;) {
@@ -503,12 +528,10 @@ function onDragEnd(e) {
 	const { id, li } = drag;
 	// Anchor on the row below in the same group, not an index: a poll during
 	// the drag can add items that aren't placed in the page yet.
-	const grouped = sync.options.checkedLast;
-	const checked = li.classList.contains("item--checked");
 	let before = "";
 	for (let el = li.nextElementSibling; el; el = el.nextElementSibling) {
 		const other = /** @type {HTMLElement} */ (el).dataset.id ?? "";
-		if (sync.items.has(other) && (!grouped || el.classList.contains("item--checked") === checked)) {
+		if (sync.items.has(other)) {
 			before = other;
 			break;
 		}
@@ -671,10 +694,13 @@ function render() {
 	if (document.activeElement !== title || !sync.isPending("list", "name")) setValue(title, sync.name);
 
 	const seen = new Set();
+	const held = sync.held;
+	// Holds only last while checked items sort last.
+	if (!sync.options.checkedLast && held.size) letGo();
 	const all = sync.list();
-	const anyChecked = all.some((i) => i.checked);
-	// With checked items last, they get their own list under a heading.
-	const grouped = sync.options.checkedLast && anyChecked;
+	// With checked items last, they get their own list under a heading. An
+	// item whose stroke is still drawing stays with the unchecked ones.
+	const grouped = sync.options.checkedLast && all.some((i) => i.checked && !held.has(i.id));
 	/** @type {HTMLLIElement[]} */
 	const order = [];
 	/** @type {HTMLLIElement[]} */
@@ -701,7 +727,7 @@ function render() {
 		if (marker.textContent !== mark) marker.textContent = mark;
 		// A number is part of the item for a screen reader; a bullet isn't.
 		marker.toggleAttribute("aria-hidden", style() !== "number");
-		(grouped && item.checked ? checkedOrder : order).push(li);
+		(grouped && item.checked && !held.has(item.id) ? checkedOrder : order).push(li);
 		if (created || changed) requestAnimationFrame(() => grow(text));
 	}
 	for (const [id, li] of rows) {

@@ -145,3 +145,16 @@ test("a poll during a renumbering move keeps the local order", () => {
 	sync.merge({ id: L, name: "", version: 3, items: [1, 2, 3].map((n, i) => ({ id: id(n), text: "", checked: false, position: tight[i] })) });
 	assert.deepEqual(shown(sync), [1, 3, 2]);
 });
+
+test("with checked items last, a held item keeps its place until it's let go", () => {
+	const { sync } = setup(3, true);
+	sync.setChecked(id(1), true);
+	assert.deepEqual(shown(sync), [2, 3, 1]);
+	sync.held.add(id(1));
+	assert.deepEqual(shown(sync), [1, 2, 3]);
+	// A move while it's held works from the order on screen.
+	sync.moveTo(id(2), 0);
+	assert.deepEqual(shown(sync), [2, 1, 3]);
+	sync.held.delete(id(1));
+	assert.deepEqual(shown(sync), [2, 3, 1]);
+});

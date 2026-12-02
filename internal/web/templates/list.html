@@ -85,7 +85,7 @@
 </dialog>
 
 <dialog class="confirm share" id="tags-dialog" aria-labelledby="tags-heading">
-	<h2 id="tags-heading">Tags</h2>
+	<h2 id="tags-heading" tabindex="-1" autofocus>Tags</h2>
 	<ul class="tag-list" id="tags-list" data-tags="{{lines .Tags}}"></ul>
 	<form class="share__add" id="tags-form">
 		<label for="tags-new">New tag</label>
@@ -99,7 +99,7 @@
 </dialog>
 
 <dialog class="confirm share" id="share-dialog" aria-labelledby="share-heading">
-	<h2 id="share-heading">Share this list</h2>
+	<h2 id="share-heading" tabindex="-1" autofocus>Share this list</h2>
 	<p>People you add can see the list, and check items off on a checkbox list. They sign in with their email address.</p>
 	<ul class="share__people" id="share-people"></ul>
 	<form class="share__add" id="share-form">

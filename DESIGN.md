@@ -1,7 +1,7 @@
 # Design system of lister
 
 Created: 2026-11-26 13:10
-Last modified: 2026-12-01 22:10
+Last modified: 2026-12-02 09:00
 
 The visual system for lister's browser app. `PROJECT.md` holds the design intent; this file holds the specifics. The header, footer, control layout, and colors in this file are the M17 design (D142 to D148); the mockups are in the [header and footer options page](https://claude.ai/artifact/VxSUgagkdzD3dSY52m4DoG). The mark is D149; the explorations that led to it, and the directions set aside, are on the [brand directions page](https://claude.ai/artifact/FY7Gfrou7LFjNyQU6GsZ1d).
 
@@ -138,7 +138,7 @@ None. Lists sit on the page. The index shows lists as rows separated by dividers
 - On a phone, a long press on a row starts it. On a desktop, a round mark shows left of a hovered row. There's no **Select** button.
 - The selection mark is a round outline, filled with navy when selected, so it doesn't look like an item's square checkbox.
 - A tap selects instead of opening.
-- A bar on the raised color takes New list's place at the bottom: a quiet × that cancels, the count, then quiet **Archive**, **Tag**, **Pin**, and **Delete**. Each action ends select mode.
+- A bar on the raised color takes New list's place at the bottom: a quiet × that cancels, the count as a number, then quiet **Archive**, **Tag**, **Pin**, and **Delete**, with tighter padding so the bar stays on one line on a phone. Each action ends select mode.
 - **Tag** opens a dialog of the person's tags with checkboxes, mixed when only some selected lists have the tag, and a field to add a new one.
 
 ### List page
@@ -157,11 +157,11 @@ None. Lists sit on the page. The index shows lists as rows separated by dividers
     - A CSS width transition draws it, with no script. The stroke's slight wobble comes from the item's ID, so it looks the same on every load and device.
     - Unchecking removes it at once. With `prefers-reduced-motion`, it appears without drawing.
     - There's no flag or setting for it (D148). If it fails on real phones, a later release removes it in favor of a straight navy line-through.
-- **Grip:** six dots at the start of each item row, 2rem wide, for people who can edit items. Always visible on touch screens; on hover and focus with a mouse. A mouse drags at once; a finger or pen holds the grip still for 300 ms first, so a swipe that starts on it scrolls the page. Dragging it lifts the row on the raised color with the level 1 shadow, and the other rows move aside. With checked items last, a row can't be dragged into the other group.
+- **Grip:** six dots at the start of each item row, 1.5rem wide, with a press area that reaches into the page gutter to 40 px, for people who can edit items. Always visible on touch screens; on hover and focus with a mouse. A mouse drags at once; a finger or pen holds the grip still for 300 ms first, so a swipe that starts on it scrolls the page. Dragging it lifts the row on the raised color with the level 1 shadow, and the other rows move aside. With checked items last, a row can't be dragged into the other group.
 - **Enter on an item:** at the end of the text, adds an empty item below; in the middle, splits the text into a new item below; at the very start, adds an empty item above. A new item takes the check of the item it came from. Enter on an empty item removes it and moves to the add row, and an empty item made by Enter goes away when focus leaves it.
 - **Moving by keyboard:** Alt+↑ and Alt+↓ (Option on a Mac) in an item's text move it one place, keeping the cursor. A hidden live region announces "Moved to 3 of 10".
 - **Add item:** a row at the end of the items with a "+" icon and the placeholder "Add item". Enter, or leaving the row, adds the item; focus stays in the add row for the next one. With checked items under their heading, the add row sits above the heading, at the end of the unchecked items.
-- **Checked heading:** with **Move checked items to the end** on and something checked, the checked items sit in their own list under a muted 0.875rem "Checked" heading.
+- **Checked heading:** with **Move checked items to the end** on and something checked, the checked items sit in their own list under a muted 0.875rem "Checked" heading. An item checked on this page stays in place for 600 ms, so its pen stroke draws where the person is looking, then moves; one checked on another device moves at once.
 - **List styles:** bullet and number lists show a muted marker in the checkbox's 3rem place, a centered "•" on bullet lists, and "1." aligned right in tabular figures on number lists.
 - **Undo bar:** after a delete, a bar along the bottom on the raised color with the level 1 shadow: "Deleted "milk"" or "Deleted 4 items", and a quiet **Undo** on the right. It goes after 6 seconds, but not while the pointer or focus is in it. Deleting an empty item shows no bar.
 
@@ -210,6 +210,7 @@ Replaces the Agents page (D143). One column, with the person's full address at t
 ### Closing dialogs
 
 - Dialogs that end with **Done** (Options, Share, Trash) also close on a click outside them.
+- Share and Tags focus their heading when they open, not their text field, so a phone doesn't raise its keyboard until the person taps the field.
 - A click outside while a text field has focus only leaves the field, so a tap that hides a phone's keyboard keeps the dialog.
 - Share stays open while an address is typed but not added.
 - A confirm dialog closes only with its own buttons or the Escape key. Deleting a list is one example.
@@ -297,7 +298,7 @@ Tight between items, so a whole list fits on screen, and generous around the tit
 
 ### Touch targets
 
-At least 44 by 44 px. The checkbox's tap area covers the row's full height and 48 px of width.
+At least 44 by 44 px. The checkbox's tap area covers the row's full height and 44 px of width.
 
 ### Collapsing strategy
 

@@ -30,12 +30,19 @@ function tagsOf(li) {
 
 function update() {
 	const sel = selected();
-	$("select-count").textContent = `${sel.length} selected`;
+	$("select-count").textContent = String(sel.length);
+	$("select-suffix").hidden = false;
 	const allArchived = sel.length > 0 && sel.every((li) => li.hasAttribute("data-archived"));
 	$("act-archive").textContent = allArchived ? "Unarchive" : "Archive";
 	$("act-pin").textContent = sel.length === 1 && sel[0].hasAttribute("data-pinned") ? "Unpin" : "Pin";
 	for (const id of ["act-archive", "act-tag", "act-delete"]) $(id).disabled = sel.length === 0;
 	$("act-pin").disabled = sel.length !== 1;
+}
+
+/** Shows a failed action in the count's place, without the " selected" after it. @param {string} text */
+function showFailure(text) {
+	$("select-count").textContent = text;
+	$("select-suffix").hidden = true;
 }
 
 /** @param {boolean} on */
@@ -152,14 +159,14 @@ $("act-archive").addEventListener("click", async () => {
 	const action = $("act-archive").textContent === "Unarchive" ? "unarchive" : "archive";
 	const r = await bulk(action, ids());
 	if (r.ok) location.reload();
-	else $("select-count").textContent = failText(r.status);
+	else showFailure(failText(r.status));
 });
 
 $("act-pin").addEventListener("click", async () => {
 	const action = $("act-pin").textContent === "Unpin" ? "unpin" : "pin";
 	const r = await bulk(action, ids());
 	if (r.ok) location.reload();
-	else $("select-count").textContent = failText(r.status);
+	else showFailure(failText(r.status));
 });
 
 // Delete: own lists are deleted, shared ones are left (D119).
