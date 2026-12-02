@@ -1,7 +1,7 @@
 # Design system of lister
 
 Created: 2026-11-26 13:10
-Last modified: 2026-12-01 21:20
+Last modified: 2026-12-01 22:10
 
 The visual system for lister's browser app. `PROJECT.md` holds the design intent; this file holds the specifics. The header, footer, control layout, and colors in this file are the M17 design (D142 to D148); the mockups are in the [header and footer options page](https://claude.ai/artifact/VxSUgagkdzD3dSY52m4DoG). The mark is D149; the explorations that led to it, and the directions set aside, are on the [brand directions page](https://claude.ai/artifact/FY7Gfrou7LFjNyQU6GsZ1d).
 
@@ -173,7 +173,7 @@ One column, top to bottom: settings, then actions one per row, then **Done**. Ea
     - **Style:** radio buttons for **Checkboxes**, **Bullets**, and **Numbers**.
     - **Order:** **Move checked items to the end**, on checkbox lists.
     - **My lists:** **Pin to the top of my lists**, and a **Tags** row that opens the tag dialog for this list (D146).
-    - Actions: **Delete checked items** (only when something is checked), **View trash**, **Archive list** (D146), **Export as Markdown**, **Copy as Markdown**, then **Delete list** in red text.
+    - Actions: **Delete checked items** (only when something is checked), **View trash**, **Archive list** (D146), which reads **Unarchive list** on an archived list, **Export as Markdown**, **Copy as Markdown**, then **Delete list** in red text.
 - **Shared person who can edit (collab):** **Delete checked items**, **View trash**, then **Leave list** in red text.
 - **Shared person who checks items off:** **Leave list** in red text.
 - **Delete checked items** closes Options, asks nothing, and shows the Undo bar. **Delete list** and **Leave list** open a confirm dialog.

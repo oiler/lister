@@ -723,6 +723,41 @@ func TestETagChangesWithPin(t *testing.T) {
 	}
 }
 
+// The owner's list carries their tags and archive, and the ETag changes
+// with them; a shared person's doesn't carry them (D146).
+func TestListTagsAndArchiveForOwner(t *testing.T) {
+	ts, mail := newServer(t)
+	ana := signInClient(t, ts.URL, mail, "ana@example.com")
+	base := ts.URL + "/api/lists/" + listA
+	body(t, send(t, ana, "PUT", base, "application/json", `{"name":"A","create":true}`))
+	body(t, send(t, ana, "POST", base+"/shares", "application/json", `{"email":"bo@example.com"}`))
+	resp := send(t, ana, "GET", base, "", "")
+	if got := body(t, resp); strings.Contains(got, `"tags"`) || strings.Contains(got, `"archived"`) {
+		t.Fatalf("untagged list: %s", got)
+	}
+	etag := resp.Header.Get("ETag")
+	body(t, send(t, ana, "POST", ts.URL+"/api/lists/bulk", "application/json", `{"ids":["`+listA+`"],"action":"tag","tag":"Food"}`))
+	resp = send(t, ana, "GET", base, "", "", "If-None-Match", etag)
+	if got := body(t, resp); resp.StatusCode != 200 || !strings.Contains(got, `"tags":["Food"]`) {
+		t.Fatalf("after tagging: %d %s", resp.StatusCode, got)
+	}
+	etag = resp.Header.Get("ETag")
+	body(t, send(t, ana, "POST", ts.URL+"/api/lists/bulk", "application/json", `{"ids":["`+listA+`"],"action":"archive"}`))
+	resp = send(t, ana, "GET", base, "", "", "If-None-Match", etag)
+	if got := body(t, resp); resp.StatusCode != 200 || !strings.Contains(got, `"archived":true`) {
+		t.Fatalf("after archiving: %d %s", resp.StatusCode, got)
+	}
+	bo := signInClient(t, ts.URL, mail, "bo@example.com")
+	body(t, send(t, bo, "POST", ts.URL+"/api/lists/bulk", "application/json", `{"ids":["`+listA+`"],"action":"tag","tag":"Mine"}`))
+	if got := body(t, send(t, bo, "GET", base, "", "")); strings.Contains(got, `"tags"`) || strings.Contains(got, `"archived"`) {
+		t.Fatalf("shared person sees tags or archive: %s", got)
+	}
+	page := body(t, send(t, ana, "GET", ts.URL+"/lists/"+listA, "", ""))
+	if !strings.Contains(page, `data-tags="Food"`) {
+		t.Fatalf("list page lacks the person's tags")
+	}
+}
+
 func TestAPIMovesItems(t *testing.T) {
 	ts, mail := newServer(t)
 	c := signInClient(t, ts.URL, mail, "ana@example.com")

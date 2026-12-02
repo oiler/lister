@@ -2,9 +2,8 @@
 <header class="app-bar">
 	{{template "back"}}
 	<p class="status" id="status" role="status"></p>
-	<button class="button button--quiet" id="share" type="button" disabled>Share</button>
-	<button class="button button--quiet" id="options" type="button" disabled>Options</button>
-	<button class="button button--quiet" id="leave" type="button" hidden>Leave</button>
+	<button class="button button--outlined" id="share" type="button" disabled>Share</button>
+	<button class="button button--outlined" id="options" type="button" disabled>Options</button>
 </header>
 
 <main class="page" id="list" data-list-id="{{.ListID}}">
@@ -17,10 +16,6 @@
 	</div>
 	<h2 class="items__heading" id="checked-heading" hidden>Checked</h2>
 	<ul class="items" id="checked-items" aria-labelledby="checked-heading" hidden></ul>
-	<p class="list-actions" id="list-actions" hidden>
-		<button class="button button--quiet" id="delete-checked" type="button">Delete checked items</button>
-		<button class="button button--quiet" id="open-trash" type="button">Trash</button>
-	</p>
 	<p class="list-dates" id="dates" hidden></p>
 	<p class="shared-note" id="shared-note" hidden></p>
 	<p class="visually-hidden" id="announce" aria-live="polite"></p>
@@ -55,33 +50,49 @@
 
 <dialog class="confirm share" id="options-dialog" aria-labelledby="options-heading">
 	<h2 id="options-heading">List options</h2>
-	<fieldset class="options">
+	{{/* Each person sees only what they can do (D145): data-for is owner, editor (the owner or a collab person), or shared (anyone it's shared with). list.js hides the rest. */}}
+	<fieldset class="options" data-for="owner">
 		<legend>Style</legend>
 		<label><input type="radio" name="style" value="checkbox"> Checkboxes</label>
 		<label><input type="radio" name="style" value="bullet"> Bullets</label>
 		<label><input type="radio" name="style" value="number"> Numbers</label>
 	</fieldset>
-	<fieldset class="options">
-		<legend>When this list is shared</legend>
-		<label class="options__check"><input type="checkbox" id="opt-hide-shared"> Hide what others check from me</label>
-		<label class="options__sub options__check"><input type="checkbox" id="opt-christmas" disabled> Christmas mode, for everyone who opens this list. Needs the option above.</label>
-		<label class="options__check"><input type="checkbox" id="opt-hide-owner"> Hide what I check from others</label>
-		<label><input type="checkbox" id="opt-collab"> Let people I share with add, edit, and remove items</label>
-	</fieldset>
-	<fieldset class="options options__check">
-		<legend>Order</legend>
-		<label><input type="checkbox" id="opt-checked-last"> Move checked items to the end</label>
-	</fieldset>
-	<fieldset class="options">
+	{{/* The wrapper takes the role; the fieldset takes the style, so neither undoes the other. */}}
+	<div data-for="owner">
+		<fieldset class="options options__check">
+			<legend>Order</legend>
+			<label><input type="checkbox" id="opt-checked-last"> Move checked items to the end</label>
+		</fieldset>
+	</div>
+	<fieldset class="options" data-for="owner">
 		<legend>My lists</legend>
 		<label><input type="checkbox" id="opt-pin"> Pin to the top of my lists</label>
+		<button class="options__row" id="open-tags" type="button"><span>Tags</span> <span class="options__value" id="tags-value">None</span></button>
 	</fieldset>
 	<p class="share__note" id="options-note" role="status"></p>
-	<p class="options__actions">
-		<a class="button button--quiet" id="export" href="#">Export as Markdown</a>
-		<button class="button button--quiet" id="copy-markdown" type="button">Copy as Markdown</button>
-		<button class="button button--quiet" id="delete-list" type="button">Delete list</button>
-	</p>
+	<div class="options__actions">
+		<button class="button button--quiet" id="delete-checked" type="button" data-for="editor">Delete checked items</button>
+		<button class="button button--quiet" id="open-trash" type="button" data-for="editor">View trash</button>
+		<button class="button button--quiet" id="archive-list" type="button" data-for="owner">Archive list</button>
+		<a class="button button--quiet" id="export" href="#" data-for="owner">Export as Markdown</a>
+		<button class="button button--quiet" id="copy-markdown" type="button" data-for="owner">Copy as Markdown</button>
+		<button class="button button--red" id="delete-list" type="button" data-for="owner">Delete list</button>
+		<button class="button button--red" id="leave" type="button" data-for="shared">Leave list</button>
+	</div>
+	<form method="dialog" class="confirm__actions">
+		<button class="button button--quiet" value="close">Done</button>
+	</form>
+</dialog>
+
+<dialog class="confirm share" id="tags-dialog" aria-labelledby="tags-heading">
+	<h2 id="tags-heading">Tags</h2>
+	<ul class="tag-list" id="tags-list" data-tags="{{lines .Tags}}"></ul>
+	<form class="share__add" id="tags-form">
+		<label for="tags-new">New tag</label>
+		<input id="tags-new" type="text" maxlength="30" required autocomplete="off">
+		<button class="button button--primary" type="submit">Add</button>
+	</form>
+	<p class="share__note" id="tags-note" data-state="error" role="status"></p>
 	<form method="dialog" class="confirm__actions">
 		<button class="button button--quiet" value="close">Done</button>
 	</form>
@@ -97,6 +108,14 @@
 		<button class="button button--primary" type="submit">Add</button>
 	</form>
 	<p class="share__note" id="share-note" role="status"></p>
+	<fieldset class="options">
+		<legend>What they see and do</legend>
+		<label><input type="checkbox" id="opt-collab"> They can add, edit, and remove items</label>
+		<label class="options__check"><input type="checkbox" id="opt-hide-shared"> Hide what they check from me</label>
+		<label class="options__sub options__check"><input type="checkbox" id="opt-christmas" disabled> Christmas mode, for everyone who opens this list. Needs the option above.</label>
+		<label class="options__check"><input type="checkbox" id="opt-hide-owner"> Hide what I check from them</label>
+	</fieldset>
+	<p class="share__note" id="share-options-note" role="status"></p>
 	<form method="dialog" class="confirm__actions">
 		<button class="button button--quiet confirm__start" id="copy-link" type="button">Copy link</button>
 		<button class="button button--quiet" value="close">Done</button>

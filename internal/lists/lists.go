@@ -119,6 +119,10 @@ type List struct {
 	EditedAt  int64 `json:"editedAt"`
 	// Pinned is the caller's own pin (D120).
 	Pinned bool `json:"pinned"`
+	// Tags and Archived are the owner's own marks, for the list page's
+	// Options (D146). A shared person's response leaves them out.
+	Tags     []string `json:"tags,omitempty"`
+	Archived bool     `json:"archived,omitempty"`
 }
 
 // ItemPatch holds the fields a PutItem call sets. Nil fields stay as they
@@ -334,12 +338,48 @@ func (s *Service) Get(ctx context.Context, a Actor, listID string) (List, error)
 	if err := rows.Err(); err != nil {
 		return List{}, err
 	}
+	var archived bool
 	err = s.DB.QueryRowContext(ctx,
-		`SELECT pinned FROM list_marks WHERE user_id = ? AND list_id = ?`, a.ID, listID).Scan(&l.Pinned)
+		`SELECT pinned, archived_at IS NOT NULL FROM list_marks WHERE user_id = ? AND list_id = ?`, a.ID, listID).Scan(&l.Pinned, &archived)
 	if errors.Is(err, sql.ErrNoRows) {
 		err = nil
 	}
-	return l, err
+	if err != nil || role != RoleOwner {
+		return l, err
+	}
+	l.Archived = archived
+	tags, err := s.DB.QueryContext(ctx, `SELECT tag FROM list_tags WHERE user_id = ? AND list_id = ? ORDER BY tag_key`, a.ID, listID)
+	if err != nil {
+		return List{}, err
+	}
+	defer tags.Close()
+	for tags.Next() {
+		var t string
+		if err := tags.Scan(&t); err != nil {
+			return List{}, err
+		}
+		l.Tags = append(l.Tags, t)
+	}
+	return l, tags.Err()
+}
+
+// TagNames returns every tag the caller uses, in order, for the list
+// page's tag dialog.
+func (s *Service) TagNames(ctx context.Context, a Actor) ([]string, error) {
+	rows, err := s.DB.QueryContext(ctx, `SELECT MIN(tag) FROM list_tags WHERE user_id = ? GROUP BY tag_key ORDER BY tag_key`, a.ID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []string{}
+	for rows.Next() {
+		var t string
+		if err := rows.Scan(&t); err != nil {
+			return nil, err
+		}
+		out = append(out, t)
+	}
+	return out, rows.Err()
 }
 
 // Style returns the style of a list the caller can see.

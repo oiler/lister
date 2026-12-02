@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"hash/fnv"
 	"io"
 	"mime"
 	"net/http"
@@ -181,8 +182,11 @@ func (s *Server) apiGetList(w http.ResponseWriter, r *http.Request, u auth.User)
 	if err != nil {
 		return err
 	}
-	// The pin is the caller's own and doesn't change the version (D120).
-	etag := fmt.Sprintf(`"v%d-p%t"`, l.Version, l.Pinned)
+	// The pin, archive, and tags are the caller's own and don't change the
+	// version (D120), so the ETag carries them, the tags as a hash.
+	h := fnv.New32a()
+	h.Write([]byte(strings.Join(l.Tags, "\n")))
+	etag := fmt.Sprintf(`"v%d-p%t-a%t-t%x"`, l.Version, l.Pinned, l.Archived, h.Sum32())
 	w.Header().Set("ETag", etag)
 	if r.Header.Get("If-None-Match") == etag {
 		w.WriteHeader(http.StatusNotModified)

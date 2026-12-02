@@ -4,6 +4,7 @@ import { ListSync } from "./sync.js";
 import { send } from "./api.js";
 import { firstLink } from "./links.js";
 import { penVariant } from "./pen.js";
+import { optionsFor } from "./roles.js";
 import { describeDates, describeDeleted } from "./dates.js";
 import { outside } from "./dialogs.js";
 
@@ -27,6 +28,8 @@ const title = $("title");
 const items = $("items");
 /** Checked items, under their heading, when they sort last. @type {HTMLUListElement} */
 const checkedItems = $("checked-items");
+/** @type {HTMLDialogElement} */
+const optionsDialog = $("options-dialog");
 /** @type {HTMLTextAreaElement} */
 const add = $("add");
 const status = $("status");
@@ -588,14 +591,17 @@ function applyRole() {
 	const sharedView = sync.role === "shared";
 	title.readOnly = sharedView;
 	$("add-row").hidden = !editItems;
-	$("list-actions").hidden = !editItems;
 	if (!editItems) hideUndo();
 	$("share").hidden = sharedView;
-	$("options").hidden = sharedView;
-	$("leave").hidden = !sharedView;
 	add.disabled = !editItems;
-	/** @type {HTMLButtonElement} */ ($("options")).disabled = sharedView;
+	/** @type {HTMLButtonElement} */ ($("options")).disabled = false;
 	/** @type {HTMLButtonElement} */ ($("share")).disabled = sharedView;
+	// Options holds only what this person can do (D145).
+	const shows = optionsFor(sync.role, !!sync.options.collab);
+	optionsDialog.querySelectorAll("[data-for]").forEach((el) => {
+		/** @type {HTMLElement} */ (el).hidden = !shows[/** @type {"owner" | "editor" | "shared"} */ (/** @type {HTMLElement} */ (el).dataset.for)];
+	});
+	showDeleteChecked();
 	showSharedBy();
 	for (const li of rows.values()) {
 		/** @type {HTMLTextAreaElement} */ (li.querySelector(".item__text")).readOnly = !editItems;
@@ -606,6 +612,11 @@ function applyRole() {
 		hold?.stop(false);
 		cancelDrag();
 	}
+}
+
+/** Delete checked items shows in Options for people who edit items, when something is checked. */
+function showDeleteChecked() {
+	$("delete-checked").hidden = !canEditItems() || !sync.list().some((i) => i.checked);
 }
 
 /**
@@ -646,6 +657,8 @@ function showDates() {
 
 function render() {
 	if (loaded && `${sync.role}:${canEditItems()}` !== shownMode) applyRole();
+	showTagsValue();
+	showArchive();
 	showSharedBy();
 	showDates();
 	main.dataset.style = style();
@@ -699,7 +712,7 @@ function render() {
 			fresh.delete(id);
 		}
 	}
-	/** @type {HTMLButtonElement} */ ($("delete-checked")).hidden = !anyChecked;
+	showDeleteChecked();
 	// A drag, or a hold that may become one, owns the row order until it ends.
 	if (!drag && !hold) {
 		place(items, order);
@@ -840,6 +853,7 @@ $("undo").addEventListener("click", () => {
 });
 
 $("delete-checked").addEventListener("click", () => {
+	optionsDialog.close();
 	offerUndo(sync.deleteChecked());
 	// The button hides once nothing is checked, so focus goes to Undo.
 	if (!undoBar.hidden) $("undo").focus();
@@ -915,16 +929,16 @@ async function loadTrash() {
 }
 
 $("open-trash").addEventListener("click", () => {
+	optionsDialog.close();
 	trashList.replaceChildren();
 	trashSays("Loading…");
 	trashDialog.showModal();
 	loadTrash();
 });
 
-// Options (owner only).
+// Options, for everyone, holding what each person can do (D145). The
+// sharing options sit in Share (D144) but save with the rest.
 
-/** @type {HTMLDialogElement} */
-const optionsDialog = $("options-dialog");
 closeOnBackdrop(optionsDialog);
 /** @type {HTMLInputElement} */
 const optHideShared = $("opt-hide-shared");
@@ -937,33 +951,90 @@ const optCollab = $("opt-collab");
 /** @type {HTMLInputElement} */
 const optPin = $("opt-pin");
 
-// Pinning is the owner's own index, not a list option, so it goes through
-// the index's bulk route (D120).
-optPin.addEventListener("change", async () => {
-	const want = optPin.checked;
-	// A new list must reach the server before it can be pinned.
+/** Saves a new list, so it exists before it gets options, a pin, tags, or an archive. Returns whether it's saved. */
+async function ensureListSaved() {
 	if (sync.seen === 0 && sync.written === 0) {
 		sync.setName(sync.name);
 		sync.flushAll();
 		await Promise.race([sync.whenIdle(), new Promise((ok) => setTimeout(ok, LEAVE_WAIT_MS))]);
 	}
+	return sync.seen > 0 || sync.written > 0;
+}
+
+/**
+ * Pin, archive, and tags are the owner's own index, not list options, so
+ * they go through the index's bulk route (D120, D146). Returns the response.
+ * They don't change the list's version, so marksGen counts them instead:
+ * a poll that left before one of these writes keeps the local values.
+ * @param {string} action @param {string} [tag]
+ */
+async function bulkThis(action, tag = "") {
+	if (!(await ensureListSaved())) return null;
 	const res = await fetch("/api/lists/bulk", {
 		method: "POST",
 		headers: { "Content-Type": "application/json" },
-		body: JSON.stringify({ ids: [listId], action: want ? "pin" : "unpin" }),
+		body: JSON.stringify({ ids: [listId], action, tag }),
 	}).catch(() => null);
+	if (res?.ok) marksGen++;
+	return res;
+}
+
+optPin.addEventListener("change", async () => {
+	const want = optPin.checked;
+	const res = await bulkThis(want ? "pin" : "unpin");
 	if (res?.ok) {
 		sync.pinned = want;
-		optionsNote.textContent = "Saved";
-		optionsNote.dataset.state = "";
+		optionsSaid("Saved");
 	} else {
 		optPin.checked = !want;
 		optionsFailed("Couldn't save that option. Try again.");
 	}
 });
+
+/** Options offers Archive list, or Unarchive list on an archived one. */
+function showArchive() {
+	$("archive-list").textContent = sync.archived ? "Unarchive list" : "Archive list";
+}
+
+$("archive-list").addEventListener("click", async () => {
+	/** @type {HTMLButtonElement} */
+	const button = $("archive-list");
+	const want = !sync.archived;
+	button.disabled = true;
+	const res = await bulkThis(want ? "archive" : "unarchive");
+	button.disabled = false;
+	if (!res?.ok) {
+		optionsFailed(want ? "Couldn't archive the list. Try again." : "Couldn't unarchive the list. Try again.");
+		return;
+	}
+	sync.archived = want;
+	showArchive();
+	if (!want) {
+		optionsSaid("Unarchived");
+		return;
+	}
+	// Archiving returns to the index. Not through leave(), which would
+	// discard a blank list the person just chose to keep.
+	sync.flushAll();
+	await Promise.race([sync.whenIdle(), new Promise((ok) => setTimeout(ok, LEAVE_WAIT_MS))]);
+	location.assign("/");
+});
 /** @type {HTMLInputElement} */
 const optChristmas = $("opt-christmas");
-const optionsNote = $("options-note");
+/** @type {HTMLDialogElement} */
+const shareDialogEl = $("share-dialog");
+
+/** The note in whichever dialog holds the option: Share, or Options. */
+function optionsNote() {
+	return shareDialogEl.open ? $("share-options-note") : $("options-note");
+}
+
+/** Shows a quiet result from the options. @param {string} text */
+function optionsSaid(text) {
+	const n = optionsNote();
+	n.textContent = text;
+	n.dataset.state = "";
+}
 
 /**
  * Shows an error from the options. A save can fail after the dialog closed,
@@ -971,9 +1042,10 @@ const optionsNote = $("options-note");
  * @param {string} text
  */
 function optionsFailed(text) {
-	optionsNote.textContent = text;
-	optionsNote.dataset.state = "error";
-	if (!optionsDialog.open) tellBar(text);
+	const n = optionsNote();
+	n.textContent = text;
+	n.dataset.state = "error";
+	if (!optionsDialog.open && !shareDialogEl.open) tellBar(text);
 }
 // Export after pending edits land, so they're in the file.
 $("export").addEventListener("click", async (e) => {
@@ -1022,8 +1094,7 @@ $("copy-markdown").addEventListener("click", async () => {
 		} else {
 			await navigator.clipboard.writeText(await markdown);
 		}
-		optionsNote.textContent = "Copied.";
-		optionsNote.dataset.state = "";
+		optionsSaid("Copied.");
 	} catch {
 		optionsFailed("Couldn't copy the list. Try again, or use Export.");
 	}
@@ -1042,7 +1113,8 @@ function filenameFrom(header) {
 	return /filename="([^"]+)"/.exec(header)?.[1] ?? "list.md";
 }
 
-$("options").addEventListener("click", () => {
+/** Sets every option's control from the list, for Options and for Share. */
+function fillOptions() {
 	optHideShared.checked = sync.options.hideSharedChecks;
 	optHideOwner.checked = sync.options.hideOwnerChecks;
 	optCheckedLast.checked = sync.options.checkedLast;
@@ -1052,7 +1124,14 @@ $("options").addEventListener("click", () => {
 	for (const r of styleRadios) r.checked = r.value === style();
 	showCheckOptions();
 	syncChristmasBox();
-	optionsNote.textContent = "";
+	showTagsValue();
+	showArchive();
+	$("options-note").textContent = "";
+	$("share-options-note").textContent = "";
+}
+
+$("options").addEventListener("click", () => {
+	fillOptions();
 	optionsDialog.showModal();
 });
 
@@ -1065,11 +1144,93 @@ function chosenStyle() {
 	return v === "bullet" || v === "number" ? v : "checkbox";
 }
 
-/** Bullet and number lists hide the check options; their values are kept. */
+/** Bullet and number lists hide the check options, in Options and Share; their values are kept. */
 function showCheckOptions() {
 	const checks = chosenStyle() === "checkbox";
-	optionsDialog.querySelectorAll(".options__check").forEach((el) => /** @type {HTMLElement} */ (el).hidden = !checks);
+	document.querySelectorAll(".options__check").forEach((el) => /** @type {HTMLElement} */ (el).hidden = !checks);
 }
+
+// Tags on this one list (D146): the person's tags with plain checkboxes, and a field for a new one.
+
+/** @type {HTMLDialogElement} */
+const tagsDialog = $("tags-dialog");
+closeOnBackdrop(tagsDialog);
+const tagsNote = $("tags-note");
+
+/** Options' Tags row shows the list's tags, or None. */
+function showTagsValue() {
+	$("tags-value").textContent = sync.tags.length ? sync.tags.join(", ") : "None";
+}
+
+/** The person's tags from the page, plus this list's, without repeats, in order. */
+function allTags() {
+	const seen = new Map();
+	const fromPage = ($("tags-list").dataset.tags ?? "").split("\n").filter(Boolean);
+	for (const t of [...fromPage, ...sync.tags]) if (!seen.has(t.toLowerCase())) seen.set(t.toLowerCase(), t);
+	return [...seen.values()].sort((a, b) => a.toLowerCase().localeCompare(b.toLowerCase()));
+}
+
+/** @param {number | undefined} status */
+function tagFailText(status) {
+	if (status === 409) return "That goes past a limit: 10 tags on a list, or 100 tags in all.";
+	if (status === 400) return "A tag is up to 30 characters of plain text.";
+	return "Couldn't save that tag. Try again.";
+}
+
+/** @param {string} tag @param {boolean} on */
+async function setTag(tag, on) {
+	const res = await bulkThis(on ? "tag" : "untag", tag);
+	if (!res?.ok) {
+		tagsNote.textContent = tagFailText(res?.status);
+		return false;
+	}
+	tagsNote.textContent = "";
+	// The server keeps the spelling the person already uses for a tag.
+	const known = allTags().find((t) => t.toLowerCase() === tag.toLowerCase()) ?? tag;
+	const rest = sync.tags.filter((t) => t.toLowerCase() !== tag.toLowerCase());
+	sync.tags = on ? [...rest, known] : rest;
+	showTagsValue();
+	return true;
+}
+
+function showTags() {
+	$("tags-list").replaceChildren(
+		...allTags().map((tag) => {
+			const li = document.createElement("li");
+			const label = document.createElement("label");
+			const box = document.createElement("input");
+			box.type = "checkbox";
+			box.checked = sync.tags.some((t) => t.toLowerCase() === tag.toLowerCase());
+			box.addEventListener("change", async () => {
+				box.disabled = true;
+				if (!(await setTag(tag, box.checked))) box.checked = !box.checked;
+				box.disabled = false;
+			});
+			label.append(box, ` ${tag}`);
+			li.append(label);
+			return li;
+		}),
+	);
+}
+
+$("open-tags").addEventListener("click", () => {
+	optionsDialog.close();
+	tagsNote.textContent = "";
+	showTags();
+	tagsDialog.showModal();
+});
+
+$("tags-form").addEventListener("submit", async (/** @type {SubmitEvent} */ e) => {
+	e.preventDefault();
+	/** @type {HTMLInputElement} */
+	const input = $("tags-new");
+	const tag = input.value.trim();
+	if (!tag) return;
+	if (await setTag(tag, true)) {
+		input.value = "";
+		showTags();
+	}
+});
 
 /** Christmas mode is a sub-option of hiding others' checks, for gift lists. */
 function syncChristmasBox() {
@@ -1079,15 +1240,9 @@ function syncChristmasBox() {
 
 async function saveOptions() {
 	syncChristmasBox();
-	// A new list must reach the server before it has options.
-	if (sync.seen === 0 && sync.written === 0) {
-		sync.setName(sync.name);
-		sync.flushAll();
-		await Promise.race([sync.whenIdle(), new Promise((ok) => setTimeout(ok, LEAVE_WAIT_MS))]);
-		if (sync.seen === 0 && sync.written === 0) {
-			optionsFailed("Couldn't save the list yet. Check your connection and try again.");
-			return;
-		}
+	if (!(await ensureListSaved())) {
+		optionsFailed("Couldn't save the list yet. Check your connection and try again.");
+		return;
 	}
 	const options = {
 		hideSharedChecks: optHideShared.checked,
@@ -1103,8 +1258,7 @@ async function saveOptions() {
 		body: JSON.stringify(options),
 	}).catch(() => null);
 	if (res?.ok) {
-		optionsNote.textContent = "Saved";
-		optionsNote.dataset.state = "";
+		optionsSaid("Saved");
 		// Update the local copy now, so reopening the dialog before the next
 		// poll shows the new values. Raising written makes merge drop a poll
 		// that left before this change. The next poll brings the re-filtered checks.
@@ -1152,6 +1306,7 @@ function openLeave() {
 	confirmLeave.showModal();
 }
 $("leave").addEventListener("click", () => {
+	optionsDialog.close();
 	leaveNote.textContent = "";
 	openLeave();
 });
@@ -1218,6 +1373,7 @@ async function loadShares() {
 
 $("share").addEventListener("click", () => {
 	note("");
+	fillOptions();
 	shareDialog.showModal();
 	loadShares();
 });
@@ -1312,23 +1468,31 @@ function showMissing() {
 	status.hidden = true;
 	$("options").hidden = true;
 	$("share").hidden = true;
-	$("leave").hidden = true;
 	stopped = true;
 }
 
 let loaded = false;
 let polling = false;
+/** Counts this page's pin, tag, and archive writes. */
+let marksGen = 0;
 let stopped = false;
 let deleting = false;
 
 async function poll() {
 	if (polling || stopped) return;
 	polling = true;
+	const gen = marksGen;
 	try {
 		const res = await fetch(apiPath, { headers: { "If-None-Match": `"v${sync.seen}"` } });
 		if (res.status === 200 || res.status === 304) {
 			// Either answer means the session works again, so resume saving.
-			if (res.status === 200) sync.merge(await res.json());
+			if (res.status === 200) {
+				const data = await res.json();
+				const mine = { pinned: sync.pinned, tags: sync.tags, archived: sync.archived };
+				sync.merge(data);
+				// A pin, tag, or archive written while this poll was out is newer than its copy.
+				if (gen !== marksGen) Object.assign(sync, mine);
+			}
 			if (sync.signedOut) sync.retryNow();
 			showStatus(sync.status);
 		} else if (res.status === 404 && sync.seen > 0 && !deleting) {

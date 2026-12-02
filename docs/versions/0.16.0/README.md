@@ -19,6 +19,8 @@ M16, Export all lists, shipped as v0.15.0, so its **Export all lists** button mo
 | `scripts/mark.py` (new) | Draws the mark, wordmark, and icons from the font; the font itself isn't committed |
 | `internal/web/templates/home.html`, `static/js/index.js` | The index: search with sort in the header, the row of views with tags, a floating **New list**, new rows, and select by long press |
 | `internal/web/templates/list.html`, `static/js/list.js` | The list header, Options per role, sharing options in Share, Archive list with Tags, and the pen stroke |
+| `internal/web/static/js/roles.js` (new), `test/js/roles.test.js` (new) | Which Options each person sees |
+| `internal/lists/lists.go` | A list's tags and archive for its owner, and `TagNames` |
 | `internal/web/static/js/pen.js` (new), `test/js/pen.test.js` (new) | Which stroke shape an item gets, from its ID |
 | `internal/web/web.go` | The Content-Security-Policy allows `data:` images, for the stroke's inline SVG |
 | `internal/web/templates/account.html` (new), `agents.html` (removed) | The Account page |
@@ -85,16 +87,17 @@ Each step is its own commit, reviewed before it's committed, and the app works a
 ### The list page
 
 - **Header:** `header-back`, then the status, then outlined **Share** (owner) and **Options** (everyone).
-    - **At 320 px:** with the back link and mark, the status has about 29 px left beside two buttons, so "Not saved yet" ends in an ellipsis. Step 3 keeps it on one line without overflow; this step decides how the status fits, such as under the header on narrow screens.
+    - **At 320 px:** with the back link and mark, the status has about 29 px left beside two buttons, so "Not saved yet" ends in an ellipsis. Step 3 keeps it on one line without overflow. Below 23.5rem, the header's gaps and the outlined buttons' side padding tighten, so "Not saved yet" fits from 360 px; at 320 px it still ends in an ellipsis, which is accepted.
 - **Options per role,** built by `list.js` from the role and collab, as it hides **Share** today:
     - **Owner:** Style, Order, My lists (Pin, and **Tags**), then **Delete checked items**, **View trash**, **Archive list**, **Export as Markdown**, **Copy as Markdown**, and **Delete list**.
     - **Collab:** **Delete checked items**, **View trash**, and **Leave list**.
     - **Shared:** **Leave list**.
     - The action rows sit in one column. **Delete checked items** shows only on a checkbox list with something checked, closes Options, and shows the Undo bar.
-- **Archive and Tags** use `POST /api/lists/bulk` with the one list's ID, as **Pin** does (D120). Archiving returns to the index. **Tags** opens a dialog like the index's, with plain checkboxes. `GET /api/lists/{list}` adds `tags` and `archived` for the owner, and the ETag includes them, as it includes `pinned`.
+- **Archive and Tags** use `POST /api/lists/bulk` with the one list's ID, as **Pin** does (D120). Archiving returns to the index, without discarding a blank list; on an archived list the button reads **Unarchive list** and stays on the page. Pin, tag, and archive writes don't change the list's version, so a poll that left before one keeps the page's newer values. **Tags** opens a dialog like the index's, with plain checkboxes. `GET /api/lists/{list}` adds `tags` and `archived` for the owner, and the ETag includes them, as it includes `pinned`.
 - **Share:** gains the **What they see and do** group, with the four sharing options moved from Options. Their routes don't change.
 - **The list-actions row and the top bar's Leave** go.
-- **Tests:** the role table for Options, in the JavaScript tests where they cover `list.js`, and the API test for `tags` and `archived`, including that a shared person doesn't get them.
+- **Built as:** each Options control carries `data-for`: `owner`, `editor` (the owner, or a collab person), or `shared`. `roles.js` decides which show, and `list.js` hides the rest. The Order setting sits in a wrapper, so hiding it for a role and hiding it on bullet lists don't undo each other. The sharing options keep their IDs and save through the same request as the rest; a note in Share shows their result. The list page gets the person's tags from the server for the Tags dialog, from `TagNames`.
+- **Tests:** the role table for Options in `test/js/roles.test.js`, and the API test for `tags` and `archived`, including that a shared person doesn't get them and that the ETag changes with them.
 
 ### The index
 

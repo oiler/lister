@@ -358,7 +358,14 @@ func (s *Server) listPage(w http.ResponseWriter, r *http.Request) {
 	if l, err := s.Lists.Get(r.Context(), actor(user), id); err == nil {
 		christmas = l.Options.Christmas
 	}
-	s.render(w, http.StatusOK, "list.html", map[string]any{"ListID": id, "Christmas": christmas, "Email": user.Email})
+	// Every tag the person uses, for the Tags dialog in Options. The page
+	// works without them, so a failure only leaves the dialog shorter.
+	tags, err := s.Lists.TagNames(r.Context(), actor(user))
+	if err != nil {
+		s.Log.Error("tag names", "err", err)
+		tags = nil
+	}
+	s.render(w, http.StatusOK, "list.html", map[string]any{"ListID": id, "Christmas": christmas, "Email": user.Email, "Tags": tags})
 }
 
 func (s *Server) signinForm(w http.ResponseWriter, r *http.Request) {

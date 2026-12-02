@@ -232,7 +232,7 @@ form > button[type="submit"]:not(.button) {
 	white-space: nowrap;
 	text-overflow: ellipsis;
 	color: var(--muted);
-	font-size: 0.875rem;
+	font-size: 0.8125rem;
 	text-align: center;
 }
 
@@ -457,8 +457,6 @@ form > button[type="submit"]:not(.button) {
 .missing { color: var(--muted); }
 
 .items__heading { margin: 1.5rem 0 0.25rem; color: var(--muted); font-size: 0.875rem; font-weight: 400; }
-/* Quiet actions below the items: Delete checked items and Trash. */
-.list-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 1rem 0 0; }
 
 /* Undo after a delete: a bar along the bottom, like the index's select bar. */
 .undo-bar {
@@ -538,7 +536,24 @@ form > button[type="submit"]:not(.button) {
 .options input { width: 1.375rem; height: 1.375rem; margin: 0; }
 .options__sub { padding-left: 2.125rem; }
 .options__sub:has(input:disabled) { color: var(--muted); }
-.options__actions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 1rem 0 0; }
+.options__actions { display: grid; justify-items: start; margin: 1rem 0 0; }
+/* Quiet and red-text actions line their text up with the settings above. */
+.options__actions > .button { margin-left: -1rem; }
+/* A row that opens a dialog, such as Tags: the label, then the current value. */
+.options__row {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 1rem;
+	min-height: 2.75rem;
+	padding: 0;
+	color: var(--navy);
+	text-align: left;
+	background: none;
+	border: 0;
+	cursor: pointer;
+}
+.options__value { min-width: 0; overflow: hidden; color: var(--muted); text-overflow: ellipsis; white-space: nowrap; }
 
 .share__note { min-height: 1.4em; margin: 0; font-size: 0.875rem; }
 .share__note[data-state="error"] { color: var(--error); }
@@ -775,3 +790,9 @@ html.christmas body::after {
 
 /* Signed-out pages: a 700 heading. Their main button already runs the column's width, since forms are grids. */
 .page--signedout h1 { margin: 0.5rem 0 0; font-size: 1.375rem; font-weight: 700; line-height: 1.2; letter-spacing: -0.01em; }
+
+/* Narrow phones: the list header's outlined buttons and gaps tighten, so "Not saved yet" fits beside them from 360 px. */
+@media (max-width: 23.5rem) {
+	.app-bar { gap: 0.5rem; }
+	.app-bar .button--outlined { padding-inline: calc(0.625rem - 1.5px); }
+}

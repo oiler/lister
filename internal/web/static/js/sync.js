@@ -6,7 +6,7 @@
 /**
  * @typedef {{id: string, text: string, checked: boolean, position: number}} Item
  * @typedef {{hideSharedChecks: boolean, hideOwnerChecks: boolean, checkedLast: boolean, christmas?: boolean, collab?: boolean, style?: "checkbox" | "bullet" | "number"}} ListOptions
- * @typedef {{id: string, name: string, version: number, items: Item[], role?: "owner" | "shared", owner?: string, options?: ListOptions, createdAt?: number, editedAt?: number, pinned?: boolean}} ListData
+ * @typedef {{id: string, name: string, version: number, items: Item[], role?: "owner" | "shared", owner?: string, options?: ListOptions, createdAt?: number, editedAt?: number, pinned?: boolean, tags?: string[], archived?: boolean}} ListData
  * @typedef {{method: "PUT" | "DELETE" | "POST", path: string, key: string, keys?: string[], drop?: boolean, body?: Record<string, unknown>, sent?: boolean}} Op
  *   keys: the items a request about several items covers, such as delete-checked; drop: it removes them.
  * @typedef {{ok: boolean, status: number, data?: any}} Result
@@ -76,6 +76,9 @@ export class ListSync {
 		this.name = "";
 		/** Whether the caller pinned this list to the top of their index (D120). */
 		this.pinned = false;
+		/** The owner's own tags on this list, and whether they archived it (D146). @type {string[]} */
+		this.tags = [];
+		this.archived = false;
 		/** The caller's role. A new list is the caller's own. @type {"owner" | "shared"} */
 		this.role = "owner";
 		/** The owner's email address, for a shared person. */
@@ -423,6 +426,8 @@ export class ListSync {
 		this.createdAt = data.createdAt ?? 0;
 		this.editedAt = data.editedAt ?? 0;
 		this.pinned = !!data.pinned;
+		this.tags = data.tags ?? [];
+		this.archived = !!data.archived;
 		if (!this.pending(LIST_KEY)) this.name = data.name;
 		// While a move waits to send, every item keeps its local position: a
 		// move may have renumbered them all, and mixing scales would scramble
