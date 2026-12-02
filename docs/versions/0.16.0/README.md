@@ -123,6 +123,10 @@ Record each step's result under Results, and anything that looked wrong on the p
 
 ## Results
 
+### The pen stroke, 2026-12-01
+
+The owner ran the pen stroke checks in Chrome DevTools' device mode at a phone width, in light mode, since a phone couldn't reach the Mac's dev server. Every check passed: wrapping over three lines, a long word, a link, editing while checked, dragging, the Checked heading, bullet and number styles, and reduced motion. Real iOS Safari and Android Chrome are still to check, in the full human test below.
+
 ## Close-out
 
 - [ ] Every file in this folder listed under "This folder", and the human test recorded under "Results"
