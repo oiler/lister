@@ -26,7 +26,7 @@ Everything not promised yet.
 - **Marketing page:** one page at `uselister.com` saying what lister is, with a link to the app. It runs separately from the app, as `ARCHITECTURE.md` reserves, and sets its own HSTS when it goes live.
     - Hosting, chosen for now: Cloudflare. DNS is already there, so the root domain needs no nameserver move, and its `_headers` file sets HSTS and the CSP. GitHub Pages can't send custom headers, and Fly would be a second app to maintain. Re-evaluate when planning starts, including whether Cloudflare's Pages or Workers with static assets fits better then.
     - Built as plain HTML and CSS in a `site/` folder in this repo, with no build step, like the app.
-- **Lister logo:** a mark and wordmark for the marketing page and the app's top bar, which shows "lister" in plain text today. It extends the brand from the current icon, the blue check list.
+- **Lister logo on the marketing page:** M17 made the `<li>` mark and `<li>ster` wordmark (D149) for the app; `scripts/mark.py` draws them. The marketing page still needs them at its own sizes.
     - The owner and Claude design it together, starting from the owner's ideas.
 - **MCP documentation:** a public page on the marketing site, built after the marketing page: how to connect Claude and Claude Code, what each tool does, and what agents can't do.
 - **Scaling to different users:** to define in a longer discussion.
@@ -40,3 +40,4 @@ Everything not promised yet.
 - **Full-text search, last:** find items by their text across all of a person's lists. The index's search, from v0.11.0, matches only titles. From the owner's ideas list, 2026-12-01. The owner placed it last.
     - Before building it, understand its cost and the business model, if lister is offered to others: SQLite's FTS5 index adds storage and write cost per item, and search may be a paid feature.
     - Add Gmail-style filters typed into search, such as `tag:groceries`, so a search can combine several tags with text. M17's index filters by one tag at a time through the **Tags** menu; this is how more than one comes later. From the owner, 2026-12-01.
+- **List polling always downloads the list:** the list page polls with `If-None-Match: "v<version>"`, but the server's ETag also carries the pin, archive, and tags, so they never match and every poll returns 200. Send back the ETag the server gave instead. Found in M17.
