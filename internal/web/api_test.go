@@ -569,13 +569,13 @@ func TestChristmasThemeColor(t *testing.T) {
 	// and on a page built from the plain head.
 	for _, path := range []string{"/lists/" + listA, "/"} {
 		got := body(t, send(t, ana, "GET", ts.URL+path, "", ""))
-		if !strings.Contains(got, `<meta name="theme-color" content="#fbfaf7">`) && !strings.Contains(got, `<meta name="theme-color" id="theme-color" content="#fbfaf7">`) || strings.Count(got, `name="theme-color"`) != 1 {
+		if !strings.Contains(got, `<meta name="theme-color" content="#041e42">`) && !strings.Contains(got, `<meta name="theme-color" id="theme-color" content="#041e42">`) || strings.Count(got, `name="theme-color"`) != 1 {
 			t.Fatalf("%s theme color: %s", path, got[:min(len(got), 600)])
 		}
 	}
 	body(t, send(t, ana, "PUT", base+"/options", "application/json", `{"hideSharedChecks":true,"hideOwnerChecks":false,"checkedLast":false,"christmas":true}`))
 	got := body(t, send(t, ana, "GET", ts.URL+"/lists/"+listA, "", ""))
-	if !strings.Contains(got, `content="#fbf5ea"`) || strings.Contains(got, `content="#fbfaf7"`) || strings.Count(got, `name="theme-color"`) != 1 {
+	if !strings.Contains(got, `content="#fbf5ea"`) || strings.Contains(got, `content="#041e42"`) || strings.Count(got, `name="theme-color"`) != 1 {
 		t.Fatalf("christmas theme color: %s", got[:min(len(got), 600)])
 	}
 }

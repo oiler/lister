@@ -58,17 +58,27 @@ a { color: var(--navy); text-decoration: underline; }
 	padding-top: 1.5rem;
 }
 
+/* The header: a navy band across the page (2026-12-23), its contents lined up with the page's column. The logos' navy tiles melt into it. */
 .app-bar {
 	display: flex;
 	align-items: center;
 	gap: 0.75rem;
-	max-width: 40rem;
-	min-height: 3.5rem;
-	margin: 0 auto;
-	padding: 0 var(--gutter);
+	min-height: 3.75rem;
+	margin: 0 0 0.5rem;
+	padding: 0.5rem max(var(--gutter), calc((100% - 40rem) / 2 + var(--gutter)));
+	color: var(--on-navy);
+	background: var(--navy);
 }
 
-.app-bar--narrow { max-width: 28rem; padding-top: 1rem; }
+.app-bar--narrow { padding-inline: max(var(--gutter), calc((100% - 28rem) / 2 + var(--gutter))); }
+/* Christmas mode turns navy controls red, and the band with them, so it belongs in the holiday window. */
+html.christmas .app-bar { background: var(--control); }
+.app-bar :focus-visible, .app-bar .search:focus-within { outline-color: var(--on-navy); }
+/* On the band: light search, white outlines, a white New list, and light status colors that read on navy. */
+.app-bar .button--outlined { color: var(--on-navy); }
+.app-bar .button--outlined:hover { background: rgba(255, 255, 255, 0.12); }
+.app-bar .button--primary { color: var(--navy); background: var(--on-navy); }
+.app-bar .button--primary:hover { background: #e4e9f0; }
 
 /* The <li> mark (D149): drawn inline from static/mark.svg. */
 .mark { display: block; flex: none; width: 1.875rem; height: 1.875rem; }
@@ -91,19 +101,18 @@ a { color: var(--navy); text-decoration: underline; }
 	.app-bar__back .mark { display: block; }
 }
 
+/* The logo's link never shrinks, so a squeezed row can't push the search field over the logo. */
 .app-bar__home, .app-bar__back {
+	flex: none;
 	display: inline-flex;
 	align-items: center;
 	gap: 0.375rem;
 	min-width: 2.75rem;
 	min-height: 2.75rem;
-	color: var(--navy);
+	color: var(--on-navy);
 	text-decoration: none;
 	border-radius: 0.5rem;
 }
-
-.app-bar__back { margin-left: -0.5rem; padding-left: 0.5rem; }
-.app-bar__arrow { font-size: 1.375rem; line-height: 1; }
 
 /* The footer on every signed-in page: the address, linking to Account, and Sign out. */
 .foot {
@@ -196,12 +205,12 @@ form > button[type="submit"]:not(.button) {
 	align-items: center;
 	min-width: 0;
 	margin: 0;
-	background: var(--hover);
+	background: rgba(255, 255, 255, 0.14);
 	border-radius: 0.5rem;
 }
 
 .search svg { width: 1rem; height: 1rem; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
-.search__icon { flex: none; margin-left: 0.75rem; color: var(--muted); }
+.search__icon { flex: none; margin-left: 0.75rem; color: rgba(255, 255, 255, 0.75); }
 
 .search__field {
 	flex: 1;
@@ -209,7 +218,7 @@ form > button[type="submit"]:not(.button) {
 	min-height: 2.75rem;
 	padding: 0 0.5rem;
 	font-size: 1rem;
-	color: var(--navy);
+	color: var(--on-navy);
 	background: none;
 	border: 0;
 	border-radius: 0.5rem;
@@ -217,7 +226,19 @@ form > button[type="submit"]:not(.button) {
 }
 
 .search__field:focus-visible { outline: none; }
-.search:focus-within { outline: 2px solid var(--control); outline-offset: 2px; }
+.search__field::placeholder { color: rgba(255, 255, 255, 0.72); }
+/* The browser's clear button is dark grey; on the band it's a white x. */
+.search__field::-webkit-search-cancel-button {
+	width: 1rem;
+	height: 1rem;
+	background: var(--on-navy);
+	-webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4 4l8 8M12 4l-8 8' stroke='%23000' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E") no-repeat center / contain;
+	mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4 4l8 8M12 4l-8 8' stroke='%23000' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E") no-repeat center / contain;
+	cursor: pointer;
+	-webkit-appearance: none;
+	appearance: none;
+}
+.search:focus-within { outline: 2px solid var(--on-navy); outline-offset: 2px; }
 
 /* Sort: a plain select drawn as an arrows icon, so each phone shows its own picker. Its tap area runs the field's height. */
 .search__sort {
@@ -227,10 +248,10 @@ form > button[type="submit"]:not(.button) {
 	place-items: center;
 	width: 2.75rem;
 	align-self: stretch;
-	color: var(--muted);
+	color: rgba(255, 255, 255, 0.75);
 }
 
-.search__sort--on { color: var(--navy); }
+.search__sort--on { color: var(--on-navy); }
 .search__sort select { position: absolute; inset: 0; width: 100%; height: 100%; font-size: 1rem; opacity: 0; cursor: pointer; }
 
 .new-list--head { display: none; flex: none; margin-left: auto; }
@@ -364,8 +385,9 @@ form > button[type="submit"]:not(.button) {
 .status[data-state="saved"] { --status-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 16'%3E%3Cg fill='none' stroke='%23000' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5.5 14h9a3.5 3.5 0 0 0 .6-6.95A5 5 0 0 0 5.4 6.1 4 4 0 0 0 5.5 14Z'/%3E%3Cpath d='M7.5 10.25l1.75 1.75L12.5 8.5'/%3E%3C/g%3E%3C/svg%3E"); }
 .status[data-state="saving"] { --status-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 16'%3E%3Cg fill='none' stroke='%23000' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5.5 14h9a3.5 3.5 0 0 0 .6-6.95A5 5 0 0 0 5.4 6.1 4 4 0 0 0 5.5 14Z'/%3E%3Cpath d='M10 12.25v-4.5M8 9.5l2-2 2 2'/%3E%3C/g%3E%3C/svg%3E"); }
 
-.status[data-state="offline"] { color: var(--offline); }
-.status[data-state="error"], .status[data-state="signedout"] { color: var(--error); }
+.app-bar .status { color: rgba(255, 255, 255, 0.78); }
+.app-bar .status[data-state="offline"] { color: #ffd9a0; }
+.app-bar .status[data-state="error"], .app-bar .status[data-state="signedout"] { color: #ffb4ab; }
 
 .list-title {
 	width: 100%;

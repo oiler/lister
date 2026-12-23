@@ -1,13 +1,13 @@
 # Design system of lister
 
 Created: 2026-11-26 13:10
-Last modified: 2026-12-23 16:30
+Last modified: 2026-12-23 17:30
 
 The visual system for lister's browser app. `PROJECT.md` holds the design intent; this file holds the specifics. The header, footer, control layout, and colors in this file are the M17 design (D142 to D148); the mockups are in the [header and footer options page](https://claude.ai/artifact/VxSUgagkdzD3dSY52m4DoG). The mark is D149; the explorations that led to it, and the directions set aside, are on the [brand directions page](https://claude.ai/artifact/FY7Gfrou7LFjNyQU6GsZ1d).
 
 ## 1. Visual theme and atmosphere
 
-Lister looks like a sticky note on a clean desk, written in navy ink. The list is the whole interface: no sidebar, no toolbar, and as little chrome as the task allows. Typing goes straight into the list, and nothing asks to be saved.
+Lister looks like a sticky note on a clean desk, written in navy ink. The list is the whole interface: no sidebar, no toolbar, and as little chrome as the task allows. The one band of chrome is a navy header across the top, which carries the brand (2026-12-23). Typing goes straight into the list, and nothing asks to be saved.
 
 The app is quiet and dense enough to show a full grocery list on one phone screen, held in one hand. The main action sits where a thumb rests. Checked items fade instead of disappearing.
 
@@ -100,7 +100,8 @@ None. Lists sit on the page. The index shows lists as rows separated by dividers
 
 ### Header
 
-- **Signed-in pages:** the `<lister>` wordmark at the left (2026-12-23). On list, Account, and delete account pages, a back arrow before it makes both one link to the index. On the index the wordmark is the link's own target, and on a phone it gives way to the smaller mark while search is in use, so the field has room. On phones narrower than 22.5rem, the back link shows the mark instead of the wordmark, so the list header still fits **Share** and **Options**. The logo carries the accessible name "lister", or "All lists" in a back link.
+- **The band (2026-12-23):** every page's header is a navy band across the full width, its contents lined up with the page's column. The logos' navy tiles melt into it. On the band, text and icons are white; the search field is white at 14% on navy; outlined buttons are white; **New list** is white with navy text; focus rings are white. The status uses white at 78%, a pale amber for "Not saved yet", and a pale red for errors, which read on navy. The browser's theme color is navy, so a phone's toolbar continues the band. On a Christmas list the band is Christmas mode's red, like its controls, and the theme color stays cream.
+- **Signed-in pages:** the `<lister>` wordmark at the left (2026-12-23). On list, Account, and delete account pages, the logo itself is the link back to the index; there's no back arrow, which looked out of place on the band, and the phone's back gesture still works. On the index the wordmark is the link's own target, and on a phone it gives way to the smaller mark while search is in use, so the field has room. On phones narrower than 22.5rem, the back link shows the mark instead of the wordmark, so the list header still fits **Share** and **Options**. The logo carries the accessible name "lister", or "All lists" in a back link.
 - **Signed-out pages:** sign in, code, link, invites, and consent show the `<lister>` wordmark, and nothing else. Someone arriving from an email may not know the app yet. The wordmark is already a tag on a navy tile, so the mark isn't repeated beside it.
 - **The mark (D149):** the HTML tag `<li>`, the list item that lister is made of, in JetBrains Mono ExtraBold on a navy tile.
     - The tile is navy `#041e42` with a 24% corner radius. `li` is white and large in the middle; the marigold `<` and `>` sit near the tile's left and right edges, the same space from the letters on both sides, so the tile itself reads as the tag (D202, option B, chosen 2026-12-23, replacing D152's tighter favicon).
@@ -121,7 +122,7 @@ None. Lists sit on the page. The index shows lists as rows separated by dividers
 ### Index
 
 - **Header:** the wordmark, or the mark while search is in use, then a search field that fills the rest of the row. From 40rem up, the field stops at about 20rem and **New list** sits at the header's right.
-- **Search field:** filled with the hover color, no border, `0.5rem` radius, a magnifier at the start, and the placeholder "Search lists". At its end, an up-and-down arrows icon opens the sort choices: **Recent**, **Name**, and **Created**. The icon is a plain HTML `select` drawn as an icon, so each phone shows its own picker, and its tap area runs the field's full height. The arrows are muted on **Recent** and navy on any other sort.
+- **Search field:** filled with white at 14% on the navy band, white text, no border, `0.5rem` radius, a magnifier at the start, and the placeholder "Search lists". At its end, an up-and-down arrows icon opens the sort choices: **Recent**, **Name**, and **Created**. The icon is a plain HTML `select` drawn as an icon, so each phone shows its own picker, and its tap area runs the field's full height. The arrows are white at 75% on **Recent** and full white on any other sort.
 - **Views and tags row:** below the header, **Active**, **Archived**, and **All** as rounded links, with the current one in 600 weight on the hover color. At the row's right, a quiet **Tags** menu: a muted "Tags" label, the value in navy ("All" or a tag's name, cut with an ellipsis past 10 characters), and a small chevron. It's a plain HTML `select`, and it applies on change. One tag filters at a time.
 - **Heading:** the "Lists" heading is hidden visually and kept for screen readers.
 - **New list:** on a phone, a sticky primary button centered at the bottom. It's 48 px tall, starts with a "+", and has the level 1 shadow. It stops just above the footer at the end of the page. The page keeps enough space at the end for the last row to clear it.
@@ -143,8 +144,8 @@ None. Lists sit on the page. The index shows lists as rows separated by dividers
 
 ### List page
 
-- **Header:** the back arrow and mark, then the status beside them. **Saved** and **Saving** are a small muted cloud, with a check or an up arrow, whose words stay for screen readers and as a tooltip. "Not saved yet" and the error states show their words, in muted 0.8125rem text or the offline color. At the right, outlined **Share** for the owner, and outlined **Options** for everyone.
-- **Back:** returns to the index as the person left it in this tab: its view, tag, search, and sort. So do archiving, deleting, and leaving a list, and the back arrow on the Account and delete account pages.
+- **Header:** the logo, which leads back to the index, then the status beside it. **Saved** and **Saving** are a small muted cloud, with a check or an up arrow, whose words stay for screen readers and as a tooltip. "Not saved yet" and the error states show their words, in 0.8125rem text in the band's status colors. At the right, white-outlined **Share** for the owner, and white-outlined **Options** for everyone.
+- **Back:** returns to the index as the person left it in this tab: its view, tag, search, and sort. So do archiving, deleting, and leaving a list, and the logo on the Account and delete account pages.
 - **Title:** a borderless field with the placeholder "Title". It can stay empty. Only the owner edits it.
 - **Below the items:** the dates, then the footer. There's no action row.
 - **Dates:** a muted 0.8125rem line: "Created Nov 27 · Edited today at 3:40 PM".

@@ -664,7 +664,7 @@ func TestHeaderMark(t *testing.T) {
 	}
 	for _, path := range []string{"/account", "/account/delete", "/lists/" + listA} {
 		got := body(t, send(t, ana, "GET", ts.URL+path, "", ""))
-		if !strings.Contains(got, `<a class="app-bar__back" id="back" href="/" aria-label="All lists"><span class="app-bar__arrow" aria-hidden="true">←</span><span class="wordmark"><svg aria-hidden="true"`) {
+		if !strings.Contains(got, `<a class="app-bar__back" id="back" href="/" aria-label="All lists"><span class="wordmark"><svg aria-hidden="true"`) {
 			t.Fatalf("%s header: %s", path, got)
 		}
 	}

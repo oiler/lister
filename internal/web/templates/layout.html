@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#fbfaf7">
+<meta name="theme-color" content="#041e42">
 {{template "head-rest" .}}{{end}}
 {{/* list-head is head for a list page, which can open in Christmas mode, so the page doesn't flash the normal colors first. list.js switches the theme color when the option changes; keep the values in step with app.css. */}}
 {{define "list-head"}}<!doctype html>
@@ -11,7 +11,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" id="theme-color" content="{{if .Christmas}}#fbf5ea{{else}}#fbfaf7{{end}}">
+<meta name="theme-color" id="theme-color" content="{{if .Christmas}}#fbf5ea{{else}}#041e42{{end}}">
 {{template "head-rest" "List"}}{{end}}
 {{define "head-rest"}}<title>{{.}} · lister</title>
 <link rel="stylesheet" href="/static/app.css">
@@ -43,8 +43,8 @@
 {{define "mark"}}<span class="mark">{{svg "mark"}}</span>{{end}}
 {{/* The logo in a signed-in header: the wordmark, or the mark where room is short. app.css shows one. */}}
 {{define "brand"}}<span class="wordmark">{{svg "wordmark"}}</span>{{template "mark"}}{{end}}
-{{/* The back arrow and the logo, as one link to the index. */}}
-{{define "back"}}<a class="app-bar__back" id="back" href="/" aria-label="All lists"><span class="app-bar__arrow" aria-hidden="true">←</span>{{template "brand"}}</a>{{end}}
+{{/* The logo as the way back to the index, with no arrow (2026-12-23). */}}
+{{define "back"}}<a class="app-bar__back" id="back" href="/" aria-label="All lists">{{template "brand"}}</a>{{end}}
 {{define "bottom"}}</main>
 </body>
 </html>
