@@ -74,7 +74,7 @@ a { color: var(--navy); text-decoration: underline; }
 .mark { display: block; flex: none; width: 1.875rem; height: 1.875rem; }
 .mark svg { display: block; width: 100%; height: 100%; }
 
-/* The written-out logo: <li>ster on a navy tile, as tall as the mark. */
+/* The written-out logo: <lister> on a navy tile, as tall as the mark. */
 .wordmark { display: block; flex: none; }
 .wordmark svg { display: block; height: 1.875rem; width: auto; }
 

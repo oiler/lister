@@ -2,7 +2,7 @@
 # requires-python = ">=3.12"
 # dependencies = ["fonttools==4.60.1", "pillow==11.3.0"]
 # ///
-"""Draws lister's <li> mark and <li>ster wordmark (D149) from JetBrains Mono ExtraBold, as SVG paths, so the app loads no font. JetBrains Mono is under the SIL Open Font License 1.1, which allows this.
+"""Draws lister's <li> mark and <lister> wordmark (D149, D202, D203) from JetBrains Mono ExtraBold, as SVG paths, so the app loads no font. JetBrains Mono is under the SIL Open Font License 1.1, which allows this.
 
 Usage: uv run scripts/mark.py path/to/JetBrainsMono-ExtraBold.ttf internal/web/static
 
@@ -22,67 +22,42 @@ from PIL import Image, ImageDraw
 NAVY = "#041e42"
 MARIGOLD = "#ffbf2e"
 WHITE = "#ffffff"
-TRACKING = -0.03  # em, as on the brand page
-# Which of the mark's letters are marigold: the brackets.
-BRACKETS = (0, 3)
-
-
-def run(font, text, size):
-    """Each glyph's name and x offset, and the scale, for text set at size units."""
-    gs = font.getGlyphSet()
-    cmap = font.getBestCmap()
-    em = font["head"].unitsPerEm
-    x = 0.0
-    out = []
-    for c in text:
-        name = cmap[ord(c)]
-        out.append((name, x))
-        x += (gs[name].width / em + TRACKING) * size
-    return out, size / em
-
-
-def draw(font, text, size, pen_for, dx=0.0, dy=0.0, k=1.0):
-    """Draws each glyph into the pen pen_for(index) returns, y flipped, offset by dx, dy, then scaled by k."""
-    gs = font.getGlyphSet()
-    placed, scale = run(font, text, size)
-    for idx, (name, x) in enumerate(placed):
-        gs[name].draw(TransformPen(pen_for(idx), (scale * k, 0, 0, -scale * k, (x + dx) * k, dy * k)))
-
-
-def bounds(font, text, size):
-    gs = font.getGlyphSet()
-    pen = BoundsPen(gs)
-    draw(font, text, size, lambda _: pen)
-    return pen.bounds
-
-
-def svg_paths(font, text, size, dx, dy):
-    gs = font.getGlyphSet()
-    pens = {}
-
-    def pen_for(i):
-        pens[i] = SVGPathPen(gs, ntos=lambda v: f"{v:.2f}".rstrip("0").rstrip("."))
-        return pens[i]
-
-    draw(font, text, size, pen_for, dx, dy)
-    return [pens[i].getCommands() for i in range(len(text))]
 
 
 def wordmark_svg(font, comment):
-    """<li>ster on a navy tile, white letters and marigold brackets, 100 units tall: the written-out logo for headers (2026-12-23)."""
-    text = "<li>ster"
-    text_h, pad_x, radius = 50.0, 16.0, 24
-    _, y0, _, y1 = bounds(font, text, 100.0)
-    size = 100.0 * text_h / (y1 - y0)
-    x0, y0, x1, y1 = bounds(font, text, size)
-    width = (x1 - x0) + 2 * pad_x
-    ps = svg_paths(font, text, size, pad_x - x0, 50 - (y0 + y1) / 2)
-    brackets = "".join(p for i, p in enumerate(ps) if i in BRACKETS)
-    letters = "".join(p for i, p in enumerate(ps) if i not in BRACKETS)
+    """The written-out logo (2026-12-23): <lister> on a navy tile, the whole name inside the tag. White letters; the marigold brackets sit near the tile's edges, the same space from the name on both sides, as on the mark. 100 units tall."""
+    gs = font.getGlyphSet()
+    cmap = font.getBestCmap()
+    em = font["head"].unitsPerEm
+    name, tracking, space, pad, mid, radius = "lister", -0.03, 7.0, 10.0, 53, 24
+    ls, bs = tall(font, "l", 50), tall(font, "<", 28)
+    top = min(ink(font, c, ls)[1] for c in name)
+    bottom = max(ink(font, c, ls)[3] for c in name)
+    base = 50 - (top + bottom) / 2
+    # The name is set as monospace text: each letter advances by its width, less a little tracking, so letters keep their designed spacing at small sizes.
+    origins, pen_x = [], 0.0
+    for c in name:
+        origins.append(pen_x)
+        pen_x += (gs[cmap[ord(c)]].width / em + tracking) * ls
+    name_left = origins[0] + ink(font, name[0], ls)[0]
+    name_right = origins[-1] + ink(font, name[-1], ls)[2]
+    lx0, ly0, lx1, ly1 = ink(font, "<", bs)
+    gx0, gy0, gx1, gy1 = ink(font, ">", bs)
+    shift = pad + (lx1 - lx0) + space - name_left
+    total = pad + (lx1 - lx0) + space + (name_right - name_left) + space + (gx1 - gx0) + pad
+    placed = [("<", bs, pad - lx0, mid - (ly0 + ly1) / 2, MARIGOLD)]
+    placed += [(c, ls, o + shift, base, WHITE) for c, o in zip(name, origins)]
+    placed.append((">", bs, total - pad - gx1, mid - (gy0 + gy1) / 2, MARIGOLD))
+    paths = {MARIGOLD: "", WHITE: ""}
+    for c, sz, gx, gy, col in placed:
+        pen = SVGPathPen(gs, ntos=lambda v: f"{v:.2f}".rstrip("0").rstrip("."))
+        sc = sz / em
+        gs[cmap[ord(c)]].draw(TransformPen(pen, (sc, 0, 0, -sc, gx, gy)))
+        paths[col] += pen.getCommands()
     return (
-        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width:.1f} 100"><!-- {comment} -->'
-        f'<rect width="{width:.1f}" height="100" rx="{radius}" fill="{NAVY}"/>'
-        f'<path fill="{MARIGOLD}" d="{brackets}"/><path fill="{WHITE}" d="{letters}"/></svg>\n'
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {total:.1f} 100"><!-- {comment} -->'
+        f'<rect width="{total:.1f}" height="100" rx="{radius}" fill="{NAVY}"/>'
+        f'<path fill="{MARIGOLD}" d="{paths[MARIGOLD]}"/><path fill="{WHITE}" d="{paths[WHITE]}"/></svg>\n'
     )
 
 
