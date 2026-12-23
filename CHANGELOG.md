@@ -4,6 +4,8 @@ What shipped, for someone who uses it. The format is based on [Keep a Changelog]
 
 ## [Unreleased]
 
+## [0.16.1] - 2026-12-23
+
 ### Changed
 
 - A new mark: a larger `li` with the brackets at the edges of the tile, in the browser tab and the home screen icon.
