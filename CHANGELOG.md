@@ -6,7 +6,7 @@ What shipped, for someone who uses it. The format is based on [Keep a Changelog]
 
 ### Changed
 
-- On trial: the home screen icon shows a larger `li` with the brackets at the tile's edges. Remove lister from your home screen and add it again to see it.
+- On trial: the home screen icon shows a larger `li` with a small `<>` as the dot on the `i`. Remove lister from your home screen and add it again to see it.
 
 ## [0.16.0] - 2026-12-02
 

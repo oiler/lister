@@ -215,6 +215,43 @@ def edges(font, scale=1.0):
     return [(c, sz * scale, 50 + (x - 50) * scale, 50 + (y - 50) * scale, col) for c, sz, x, y, col in out]
 
 
+def dotted(font, scale=1.0):
+    """The app icon's layout (option D, 2026-12-23): l and a dotless i, large, with a small marigold <> as the i's dot. Two characters wide. Returns placements as edges() does."""
+    ls, ds = tall(font, "l", 52), tall(font, "<", 15)
+    gap_x, dot_gap, pair_gap = ls * 0.03, ls * 0.06, 0.8
+
+    def box(c, sz):
+        return ink(font, c, sz)
+
+    lx0, ly0, lx1, ly1 = box("l", ls)
+    ix0, iy0, ix1, iy1 = box("ı", ls)
+    bx0, by0, bx1, by1 = box("<", ds)
+    gx0, gy0, gx1, gy1 = box(">", ds)
+    pair_w = (bx1 - bx0) + pair_gap + (gx1 - gx0)
+    col_w = max(ix1 - ix0, pair_w)
+    total_w = (lx1 - lx0) + gap_x + col_w
+    # Heights from the baseline up: the l's top, and the i's top plus the gap and the dot.
+    dot_h = by1 - by0
+    top = min(ly0, iy0 - dot_gap - dot_h)
+    bottom = max(ly1, iy1)
+    base = 50 - (top + bottom) / 2
+    x = 50 - total_w / 2
+    out = [("l", ls, x - lx0, base, WHITE)]
+    icol = x + (lx1 - lx0) + gap_x
+    ileft = icol + (col_w - (ix1 - ix0)) / 2
+    out.append(("ı", ls, ileft - ix0, base, WHITE))
+    icenter = ileft + (ix1 - ix0) / 2
+    dot_bottom = base + iy0 - dot_gap
+    px = icenter - pair_w / 2
+    out.append(("<", ds, px - bx0, dot_bottom - by1, MARIGOLD))
+    out.append((">", ds, px + (bx1 - bx0) + pair_gap - gx0, dot_bottom - gy1, MARIGOLD))
+    return [(c, sz * scale, 50 + (x - 50) * scale, 50 + (y - 50) * scale, col) for c, sz, x, y, col in out]
+
+
+# The home screen and installed-app icons' layout, on trial: edges (option B) or dotted (option D).
+ICON_LAYOUT = dotted
+
+
 def placed_svg(font, placed, radius, comment):
     gs = font.getGlyphSet()
     cmap = font.getBestCmap()
@@ -268,17 +305,17 @@ def main():
     version = (font["name"].getDebugName(5) or "version unknown").split(";")[0]
     comment = f"JetBrains Mono ExtraBold, {version}, SIL Open Font License 1.1, outlined by scripts/mark.py"
     (out / "mark.svg").write_text(tile_svg(font, 76, 24, comment))
-    # The app icon that the manifest lists, in the edges layout (option B), on trial from 2026-12-23. The header mark and favicon keep the inline <li>.
-    (out / "icon.svg").write_text(placed_svg(font, edges(font), 24, comment))
+    # The app icon that the manifest lists, in ICON_LAYOUT, on trial from 2026-12-23. The header mark and favicon keep the inline <li>.
+    (out / "icon.svg").write_text(placed_svg(font, ICON_LAYOUT(font), 24, comment))
     # The favicon crops tighter, with a smaller corner, so the letters read in a browser tab: 32 device pixels on most screens, 16 on the rest (D152).
     (out / "favicon.svg").write_text(tile_svg(font, 98, 16, comment))
     (out / "wordmark.svg").write_text(wordmark_svg(font, comment))
     # iOS rounds the home screen icon itself, and shows transparent corners as black, so its icon is square.
-    placed_png(font, edges(font), 180, 0, out / "icon-180.png")
+    placed_png(font, ICON_LAYOUT(font), 180, 0, out / "icon-180.png")
     for px in (192, 512):
-        placed_png(font, edges(font), px, 24, out / f"icon-{px}.png")
+        placed_png(font, ICON_LAYOUT(font), px, 24, out / f"icon-{px}.png")
     # Maskable: full-bleed navy, with everything inside the safe circle, so Android's mask doesn't cut the brackets.
-    placed_png(font, edges(font, 0.72), 512, 0, out / "icon-maskable-512.png")
+    placed_png(font, ICON_LAYOUT(font, 0.72), 512, 0, out / "icon-maskable-512.png")
     print(version)
 
 

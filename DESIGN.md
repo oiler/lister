@@ -105,7 +105,10 @@ None. Lists sit on the page. The index shows lists as rows separated by dividers
 - **The mark (D149):** the HTML tag `<li>`, the list item that lister is made of, in JetBrains Mono ExtraBold on a navy tile.
     - The tile is navy `#041e42` with a 24% corner radius. `<` and `>` are marigold, and `li` is white, centered.
     - In the header it fills the 1.875rem slot. The favicon uses the same tile.
-    - **On trial from 2026-12-23:** the home screen and installed-app icons use a narrower layout, option B on the [narrower marks page](https://claude.ai/artifact/3cprQZ87nimhwuFdibAZcc): `li` large in the middle and the marigold brackets against the tile's edges, so the tile reads as the tag. The owner is trying it on a phone before deciding whether the header mark and favicon follow.
+    - **On trial from 2026-12-23:** the home screen and installed-app icons try narrower layouts from the [narrower marks page](https://claude.ai/artifact/3cprQZ87nimhwuFdibAZcc), one at a time on the owner's phone, before the header mark and favicon follow.
+        - **B, tried first:** `li` large in the middle and the marigold brackets near the tile's edges, the same space from the letters on both sides. The owner liked it.
+        - **D, on trial now:** `l` and a dotless `i`, large, with a small marigold `<>` as the `i`'s dot. Two characters wide.
+        - `ICON_LAYOUT` in `scripts/mark.py` picks between them.
     - The wordmark is `<li>ster` in the same face: navy letters with marigold brackets, on paper.
     - Glyphs ship as SVG paths, not live text. JetBrains Mono is under the SIL Open Font License, which allows this.
     - The favicon crops tighter, with the letters across 98% of the tile and a 16% corner, so it reads at a tab's 32 device pixels; at a true 16 px it blurs (D152).
