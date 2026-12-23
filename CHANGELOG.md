@@ -4,6 +4,10 @@ What shipped, for someone who uses it. The format is based on [Keep a Changelog]
 
 ## [Unreleased]
 
+### Changed
+
+- On trial: the home screen icon shows a larger `li` with the brackets at the tile's edges. Remove lister from your home screen and add it again to see it.
+
 ## [0.16.0] - 2026-12-02
 
 ### Added

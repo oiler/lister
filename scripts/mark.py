@@ -172,6 +172,93 @@ def png(font, px, width, radius, path):
     img.resize((px, px), Image.LANCZOS).save(path)
 
 
+def ink(font, char, size):
+    """A glyph's ink box at size, y down, relative to its origin on the baseline."""
+    gs = font.getGlyphSet()
+    name = font.getBestCmap()[ord(char)]
+    pen = BoundsPen(gs)
+    sc = size / font["head"].unitsPerEm
+    gs[name].draw(TransformPen(pen, (sc, 0, 0, -sc, 0, 0)))
+    return pen.bounds
+
+
+def tall(font, char, h):
+    """The size at which a glyph's ink is h units tall."""
+    _, y0, _, y1 = ink(font, char, 1000)
+    return h * 1000 / (y1 - y0)
+
+
+def edges(font, scale=1.0):
+    """The app icon's layout (option B, 2026-12-23): li large in the middle, the brackets near the tile's edges with the same space on both sides of the letters, so the tile reads as the tag. Returns (char, size, x, y, color) with x, y the glyph's origin on its baseline, in a 100-unit square, scaled by scale about the center."""
+    # Base sizes, then everything scales so brackets, gaps, and letters span 6 to 94 units.
+    ls, bs, gap, space = tall(font, "l", 44), tall(font, "<", 24), 2.0, 4.0
+
+    def width(c, sz):
+        x0, _, x1, _ = ink(font, c, sz)
+        return x1 - x0
+
+    total = width("<", bs) + space + width("l", ls) + gap + width("i", ls) + space + width(">", bs)
+    f = 88 / total
+    ls, bs, gap, space = ls * f, bs * f, gap * f, space * f
+    # The letters share one baseline, centered vertically; the brackets sit a little below the center, level with the letters' x-height.
+    top = min(ink(font, c, ls)[1] for c in "li")
+    bottom = max(ink(font, c, ls)[3] for c in "li")
+    base = 50 - (top + bottom) / 2
+    mid = 53
+    out = []
+    x = 6.0
+    for c, sz, col, after in (("<", bs, MARIGOLD, space), ("l", ls, WHITE, gap), ("i", ls, WHITE, space), (">", bs, MARIGOLD, 0)):
+        x0, y0, x1, y1 = ink(font, c, sz)
+        y = base if col == WHITE else mid - (y0 + y1) / 2
+        out.append((c, sz, x - x0, y, col))
+        x += (x1 - x0) + after
+    return [(c, sz * scale, 50 + (x - 50) * scale, 50 + (y - 50) * scale, col) for c, sz, x, y, col in out]
+
+
+def placed_svg(font, placed, radius, comment):
+    gs = font.getGlyphSet()
+    cmap = font.getBestCmap()
+    em = font["head"].unitsPerEm
+    paths = {MARIGOLD: "", WHITE: ""}
+    for c, sz, x, y, col in placed:
+        pen = SVGPathPen(gs, ntos=lambda v: f"{v:.2f}".rstrip("0").rstrip("."))
+        sc = sz / em
+        gs[cmap[ord(c)]].draw(TransformPen(pen, (sc, 0, 0, -sc, x, y)))
+        paths[col] += pen.getCommands()
+    return (
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><!-- {comment} -->'
+        f'<rect width="100" height="100" rx="{radius}" fill="{NAVY}"/>'
+        f'<path fill="{MARIGOLD}" d="{paths[MARIGOLD]}"/><path fill="{WHITE}" d="{paths[WHITE]}"/></svg>\n'
+    )
+
+
+def placed_png(font, placed, px, radius, path):
+    """Rasterizes a layout at 4x, then scales down, filling holes by contour direction as png() does."""
+    k = 4
+    s = px * k
+    img = Image.new("RGBA", (s, s), (0, 0, 0, 0))
+    ImageDraw.Draw(img).rounded_rectangle([0, 0, s - 1, s - 1], radius=radius / 100 * s, fill=NAVY)
+    gs = font.getGlyphSet()
+    cmap = font.getBestCmap()
+    em = font["head"].unitsPerEm
+    f = s / 100
+    for c, sz, x, y, col in placed:
+        pen = Rings(gs)
+        sc = sz / em
+        gs[cmap[ord(c)]].draw(TransformPen(pen, (sc * f, 0, 0, -sc * f, x * f, y * f)))
+        outer = max(pen.rings, key=lambda r: abs(area(r)))
+        inks = [r for r in pen.rings if (area(r) > 0) == (area(outer) > 0)]
+        mask = Image.new("L", (s, s), 0)
+        md = ImageDraw.Draw(mask)
+        for r in inks:
+            md.polygon(r, fill=255)
+        for r in pen.rings:
+            if r not in inks:
+                md.polygon(r, fill=0)
+        img.paste(col, mask=mask)
+    img.resize((px, px), Image.LANCZOS).save(path)
+
+
 def main():
     if len(sys.argv) != 3:
         sys.exit(__doc__)
@@ -181,17 +268,17 @@ def main():
     version = (font["name"].getDebugName(5) or "version unknown").split(";")[0]
     comment = f"JetBrains Mono ExtraBold, {version}, SIL Open Font License 1.1, outlined by scripts/mark.py"
     (out / "mark.svg").write_text(tile_svg(font, 76, 24, comment))
-    # The app icon that the manifest lists.
-    (out / "icon.svg").write_text(tile_svg(font, 76, 24, comment))
+    # The app icon that the manifest lists, in the edges layout (option B), on trial from 2026-12-23. The header mark and favicon keep the inline <li>.
+    (out / "icon.svg").write_text(placed_svg(font, edges(font), 24, comment))
     # The favicon crops tighter, with a smaller corner, so the letters read in a browser tab: 32 device pixels on most screens, 16 on the rest (D152).
     (out / "favicon.svg").write_text(tile_svg(font, 98, 16, comment))
     (out / "wordmark.svg").write_text(wordmark_svg(font, comment))
     # iOS rounds the home screen icon itself, and shows transparent corners as black, so its icon is square.
-    png(font, 180, 76, 0, out / "icon-180.png")
+    placed_png(font, edges(font), 180, 0, out / "icon-180.png")
     for px in (192, 512):
-        png(font, px, 76, 24, out / f"icon-{px}.png")
-    # Maskable: full-bleed navy, with the letters inside the safe circle.
-    png(font, 512, 60, 0, out / "icon-maskable-512.png")
+        placed_png(font, edges(font), px, 24, out / f"icon-{px}.png")
+    # Maskable: full-bleed navy, with everything inside the safe circle, so Android's mask doesn't cut the brackets.
+    placed_png(font, edges(font, 0.72), 512, 0, out / "icon-maskable-512.png")
     print(version)
 
 

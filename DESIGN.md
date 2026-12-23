@@ -1,7 +1,7 @@
 # Design system of lister
 
 Created: 2026-11-26 13:10
-Last modified: 2026-12-02 11:00
+Last modified: 2026-12-23 09:00
 
 The visual system for lister's browser app. `PROJECT.md` holds the design intent; this file holds the specifics. The header, footer, control layout, and colors in this file are the M17 design (D142 to D148); the mockups are in the [header and footer options page](https://claude.ai/artifact/VxSUgagkdzD3dSY52m4DoG). The mark is D149; the explorations that led to it, and the directions set aside, are on the [brand directions page](https://claude.ai/artifact/FY7Gfrou7LFjNyQU6GsZ1d).
 
@@ -104,7 +104,8 @@ None. Lists sit on the page. The index shows lists as rows separated by dividers
 - **Signed-out pages:** sign in, code, link, invites, and consent show the `<li>ster` wordmark, and nothing else. Someone arriving from an email may not know the app yet. The wordmark already holds the mark's `<li>`, so the tile isn't repeated beside it.
 - **The mark (D149):** the HTML tag `<li>`, the list item that lister is made of, in JetBrains Mono ExtraBold on a navy tile.
     - The tile is navy `#041e42` with a 24% corner radius. `<` and `>` are marigold, and `li` is white, centered.
-    - In the header it fills the 1.875rem slot. The app icon, favicon, and home screen icons use the same tile.
+    - In the header it fills the 1.875rem slot. The favicon uses the same tile.
+    - **On trial from 2026-12-23:** the home screen and installed-app icons use a narrower layout, option B on the [narrower marks page](https://claude.ai/artifact/3cprQZ87nimhwuFdibAZcc): `li` large in the middle and the marigold brackets against the tile's edges, so the tile reads as the tag. The owner is trying it on a phone before deciding whether the header mark and favicon follow.
     - The wordmark is `<li>ster` in the same face: navy letters with marigold brackets, on paper.
     - Glyphs ship as SVG paths, not live text. JetBrains Mono is under the SIL Open Font License, which allows this.
     - The favicon crops tighter, with the letters across 98% of the tile and a 16% corner, so it reads at a tab's 32 device pixels; at a true 16 px it blurs (D152).
