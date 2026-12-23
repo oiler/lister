@@ -6,7 +6,7 @@ What shipped, for someone who uses it. The format is based on [Keep a Changelog]
 
 ### Changed
 
-- On trial: the home screen icon shows a larger `li` with a small `<>` as the dot on the `i`. Remove lister from your home screen and add it again to see it.
+- A new mark: a larger `li` with the brackets at the edges of the tile, in the header, the browser tab, and the home screen icon. To update the home screen icon, remove lister from your home screen and add it again.
 
 ## [0.16.0] - 2026-12-02
 

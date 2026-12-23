@@ -1,7 +1,7 @@
 # Design system of lister
 
 Created: 2026-11-26 13:10
-Last modified: 2026-12-23 09:00
+Last modified: 2026-12-23 13:00
 
 The visual system for lister's browser app. `PROJECT.md` holds the design intent; this file holds the specifics. The header, footer, control layout, and colors in this file are the M17 design (D142 to D148); the mockups are in the [header and footer options page](https://claude.ai/artifact/VxSUgagkdzD3dSY52m4DoG). The mark is D149; the explorations that led to it, and the directions set aside, are on the [brand directions page](https://claude.ai/artifact/FY7Gfrou7LFjNyQU6GsZ1d).
 
@@ -103,16 +103,12 @@ None. Lists sit on the page. The index shows lists as rows separated by dividers
 - **Signed-in pages:** the li mark at the left, with no wordmark. On a list page, a back arrow before the mark makes both one link to the index. The Account and delete account pages show the back arrow and the full `<li>ster` wordmark instead. On the index the mark is the link's own target. The mark carries the accessible name "lister".
 - **Signed-out pages:** sign in, code, link, invites, and consent show the `<li>ster` wordmark, and nothing else. Someone arriving from an email may not know the app yet. The wordmark already holds the mark's `<li>`, so the tile isn't repeated beside it.
 - **The mark (D149):** the HTML tag `<li>`, the list item that lister is made of, in JetBrains Mono ExtraBold on a navy tile.
-    - The tile is navy `#041e42` with a 24% corner radius. `<` and `>` are marigold, and `li` is white, centered.
-    - In the header it fills the 1.875rem slot. The favicon uses the same tile.
-    - **On trial from 2026-12-23:** the home screen and installed-app icons try narrower layouts from the [narrower marks page](https://claude.ai/artifact/3cprQZ87nimhwuFdibAZcc), one at a time on the owner's phone, before the header mark and favicon follow.
-        - **B, tried first:** `li` large in the middle and the marigold brackets near the tile's edges, the same space from the letters on both sides. The owner liked it.
-        - **D, on trial now:** `l` and a dotless `i`, large, with a small marigold `<>` as the `i`'s dot. Two characters wide.
-        - `ICON_LAYOUT` in `scripts/mark.py` picks between them.
+    - The tile is navy `#041e42` with a 24% corner radius. `li` is white and large in the middle; the marigold `<` and `>` sit near the tile's left and right edges, the same space from the letters on both sides, so the tile itself reads as the tag (D202, option B, chosen 2026-12-23, replacing D152's tighter favicon).
+    - The header mark, the favicon, and the app and home screen icons are all this one tile. It replaced a narrower first version with all four characters in a row, which ran together at a tab's size. The owner tried B and D, a `<>` as the `i`'s dot, on a phone before choosing; both are on the [narrower marks page](https://claude.ai/artifact/3cprQZ87nimhwuFdibAZcc).
+    - In the header it fills the 1.875rem slot.
     - The wordmark is `<li>ster` in the same face: navy letters with marigold brackets, on paper.
     - Glyphs ship as SVG paths, not live text. JetBrains Mono is under the SIL Open Font License, which allows this.
-    - The favicon crops tighter, with the letters across 98% of the tile and a 16% corner, so it reads at a tab's 32 device pixels; at a true 16 px it blurs (D152).
-    - Platforms shape some icons themselves: the iOS home screen icon is square, since iOS rounds it, and the Android maskable icon is full-bleed navy with the letters inside its safe circle.
+    - Platforms shape some icons themselves: the iOS home screen icon is square, since iOS rounds it, and the Android maskable icon is full-bleed navy with the mark shrunk to fit its safe circle.
 - No hamburger menu.
 
 ### Footer
