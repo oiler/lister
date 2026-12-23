@@ -17,16 +17,15 @@ Everything not promised yet.
 - **Browser-based MCP clients:** send CORS headers on `/mcp` and the token endpoint, so a client running in a web page, such as the MCP Inspector, can connect.
 - **Check OAuth limits against real traffic:** Claude registers and refreshes from servers many people share. v0.9.0 allows 20 registrations per IP refilling over an hour and 60 token requests per IP refilling over a minute.
 - **IPv6 loopback redirects for agents:** let desktop MCP clients register `http://[::1]` return addresses, which v0.9.0 refuses because CSP's `form-action` can't name an IPv6 address. Fix with a short "Returning you to the app" page after **Allow**, which form-action doesn't cover; never by allowing any `http:` address in form-action. Only worth doing if a client needs it.
-- **Share to lister from a phone:** while browsing, such as on Twitter, share a link from the phone's share sheet into a list to look into later. Replaces the earlier "App store wrapper" item, because this is the reason to build one. The owner's ideas list also has "mobile app", which this covers.
-    - A setting picks the default list that shares go to. The share screen also offers a new list instead.
-    - The item is the shared page's title and link. Items already open links (v0.6.0).
-    - Android: an installed web app can be a share target through the manifest's `share_target`, so this needs no app store.
-    - iOS: Safari doesn't support share targets (WebKit bug 194593, open since 2019), so iOS needs a native app with a share extension, or a wrapper such as PWABuilder. A cheaper first step could be an Apple Shortcut that posts to lister, which needs a personal access token lister doesn't have yet.
-    - Needs a bigger discussion before it's defined further: Android first or both together, native app or wrapper, and the share setting's place.
+- **Native apps:** lister as an app on iPhone and Android, mainly so people can share to it from the phone's share sheet. D206 deferred sharing from a phone to this item, because on iOS only a native app can be a share target. The owner's ideas list also has "mobile app", which this covers.
+    - **Share to lister:** while browsing, such as on Twitter, share a link from the share sheet into a list to look into later. A setting picks the default list that shares go to, and the share screen also offers a new list. The item is the shared page's title and link; items already open links (v0.6.0).
+    - **iOS:** Safari doesn't support share targets (WebKit bug 194593, open since 2019), so iOS needs a native app with a share extension, or a wrapper such as PWABuilder or Capacitor.
+    - **Cost:** app store review, signing, and developer accounts, plus either a wrapper around the web app or a second codebase. Needs its own discussion before it's defined.
+    - **A smaller step first, optional:** on Android, the installed web app can be a share target through the manifest's `share_target` and one endpoint, with no app store. It could ship on its own before native apps. An Apple Shortcut that posts to lister is a similar stopgap for iOS, but needs a personal access token lister doesn't have yet.
 - **Marketing page:** one page at `uselister.com` saying what lister is, with a link to the app. It runs separately from the app, as `ARCHITECTURE.md` reserves, and sets its own HSTS when it goes live.
     - Hosting, chosen for now: Cloudflare. DNS is already there, so the root domain needs no nameserver move, and its `_headers` file sets HSTS and the CSP. GitHub Pages can't send custom headers, and Fly would be a second app to maintain. Re-evaluate when planning starts, including whether Cloudflare's Pages or Workers with static assets fits better then.
     - Built as plain HTML and CSS in a `site/` folder in this repo, with no build step, like the app.
-- **Lister logo on the marketing page:** M17 made the `<li>` mark and `<li>ster` wordmark (D149) for the app; `scripts/mark.py` draws them. The marketing page still needs them at its own sizes.
+- **Lister logo on the marketing page:** v0.16.1 made the B mark (D202) and the `<lister>` logo (D203) for the app; `scripts/mark.py` draws them. The marketing page still needs them at its own sizes.
     - The owner and Claude design it together, starting from the owner's ideas.
 - **MCP documentation:** a public page on the marketing site, built after the marketing page: how to connect Claude and Claude Code, what each tool does, and what agents can't do.
 - **Scaling to different users:** to define in a longer discussion.

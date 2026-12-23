@@ -32,6 +32,6 @@ The owner and one other person each use lister in their phones' browsers for a r
 
 ## Milestones
 
-v1 is complete. The milestones D104 set on 2026-11-27, M8 to M13, are finished. The order below is D136, from 2026-12-01, with M17 added by D142 the same day. M14 to M17 are finished; what remains is a larger milestone chosen after a discussion.
+v1 is complete. The milestones D104 set on 2026-11-27, M8 to M13, are finished. The order below is D136, from 2026-12-01, with M17 added by D142 the same day. M14 to M17 are finished. D206, from 2026-12-23, chose the marketing page as M18 and deferred sharing from a phone to native apps.
 
-- **M18: chosen after M16.** Either sharing to lister from a phone, Android first, which also covers the "mobile app" idea, or the marketing page with the logo and the MCP documentation. Both need a discussion before they're defined; their details are in `BACKLOG.md`.
+- **M18: the marketing page.** One page at `uselister.com` saying what lister is, with the logo at the page's sizes and the MCP documentation. It needs a discussion before it's defined; the details are in `BACKLOG.md` under **Marketing page**, **Lister logo on the marketing page**, and **MCP documentation**.
