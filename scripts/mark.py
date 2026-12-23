@@ -69,17 +69,20 @@ def svg_paths(font, text, size, dx, dy):
 
 
 def wordmark_svg(font, comment):
-    """<li>ster in navy with marigold brackets, cropped to the letters, 100 units tall."""
+    """<li>ster on a navy tile, white letters and marigold brackets, 100 units tall: the written-out logo for headers (2026-12-23)."""
     text = "<li>ster"
+    text_h, pad_x, radius = 50.0, 16.0, 24
     _, y0, _, y1 = bounds(font, text, 100.0)
-    size = 100.0 * 100 / (y1 - y0)
-    x0, y0, x1, _ = bounds(font, text, size)
-    ps = svg_paths(font, text, size, -x0, -y0)
+    size = 100.0 * text_h / (y1 - y0)
+    x0, y0, x1, y1 = bounds(font, text, size)
+    width = (x1 - x0) + 2 * pad_x
+    ps = svg_paths(font, text, size, pad_x - x0, 50 - (y0 + y1) / 2)
     brackets = "".join(p for i, p in enumerate(ps) if i in BRACKETS)
     letters = "".join(p for i, p in enumerate(ps) if i not in BRACKETS)
     return (
-        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {x1 - x0:.1f} 100"><!-- {comment} -->'
-        f'<path fill="{MARIGOLD}" d="{brackets}"/><path fill="{NAVY}" d="{letters}"/></svg>\n'
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width:.1f} 100"><!-- {comment} -->'
+        f'<rect width="{width:.1f}" height="100" rx="{radius}" fill="{NAVY}"/>'
+        f'<path fill="{MARIGOLD}" d="{brackets}"/><path fill="{WHITE}" d="{letters}"/></svg>\n'
     )
 
 

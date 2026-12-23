@@ -6,7 +6,8 @@ What shipped, for someone who uses it. The format is based on [Keep a Changelog]
 
 ### Changed
 
-- A new mark: a larger `li` with the brackets at the edges of the tile, in the header, the browser tab, and the home screen icon. To update the home screen icon, remove lister from your home screen and add it again.
+- A new mark: a larger `li` with the brackets at the edges of the tile, in the browser tab and the home screen icon.
+- Headers show the written-out `<li>ster` logo, white on navy. On the lists page it shrinks to the small mark while you search. To update the home screen icon, remove lister from your home screen and add it again.
 
 ## [0.16.0] - 2026-12-02
 

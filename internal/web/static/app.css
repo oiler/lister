@@ -74,8 +74,22 @@ a { color: var(--navy); text-decoration: underline; }
 .mark { display: block; flex: none; width: 1.875rem; height: 1.875rem; }
 .mark svg { display: block; width: 100%; height: 100%; }
 
-.wordmark { display: block; }
-.wordmark svg { display: block; height: 1.5rem; width: auto; }
+/* The written-out logo: <li>ster on a navy tile, as tall as the mark. */
+.wordmark { display: block; flex: none; }
+.wordmark svg { display: block; height: 1.875rem; width: auto; }
+
+/* Signed-in headers show the wordmark, and swap to the mark where room is short: on a phone's index while search is in use, and on narrow phones. From 40rem the search field is capped, so a swap there would only move it under the pointer. */
+.app-bar__home .mark, .app-bar__back .mark { display: none; }
+
+@media (max-width: 39.99rem) {
+	.index-bar:has(.search:focus-within, .search__field:not(:placeholder-shown)) .app-bar__home .wordmark { display: none; }
+	.index-bar:has(.search:focus-within, .search__field:not(:placeholder-shown)) .app-bar__home .mark { display: block; }
+}
+
+@media (max-width: 22.5rem) {
+	.app-bar__back .wordmark { display: none; }
+	.app-bar__back .mark { display: block; }
+}
 
 .app-bar__home, .app-bar__back {
 	display: inline-flex;
@@ -917,8 +931,8 @@ html.christmas body::after {
 /* Signed-out pages: a 700 heading. Their main button already runs the column's width, since forms are grids. */
 .page--signedout h1 { margin: 0.5rem 0 0; font-size: 1.375rem; font-weight: 700; line-height: 1.2; letter-spacing: -0.01em; }
 
-/* Narrow phones: the list header's outlined buttons and gaps tighten, so "Not saved yet" fits beside them from 360 px. */
-@media (max-width: 23.5rem) {
+/* Phones: the list header's outlined buttons and gaps tighten, so the back arrow, the wordmark (about 5.8rem), the status, Share, and Options fit in one row, about 21.4rem, up to 400 px. Below 22.5rem the wordmark gives way to the mark. */
+@media (max-width: 25rem) {
 	.app-bar { gap: 0.5rem; }
 	.app-bar .button--outlined { padding-inline: calc(0.625rem - 1.5px); }
 }

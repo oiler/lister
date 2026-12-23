@@ -1,7 +1,7 @@
 # Design system of lister
 
 Created: 2026-11-26 13:10
-Last modified: 2026-12-23 13:00
+Last modified: 2026-12-23 15:00
 
 The visual system for lister's browser app. `PROJECT.md` holds the design intent; this file holds the specifics. The header, footer, control layout, and colors in this file are the M17 design (D142 to D148); the mockups are in the [header and footer options page](https://claude.ai/artifact/VxSUgagkdzD3dSY52m4DoG). The mark is D149; the explorations that led to it, and the directions set aside, are on the [brand directions page](https://claude.ai/artifact/FY7Gfrou7LFjNyQU6GsZ1d).
 
@@ -100,13 +100,13 @@ None. Lists sit on the page. The index shows lists as rows separated by dividers
 
 ### Header
 
-- **Signed-in pages:** the li mark at the left, with no wordmark. On a list page, a back arrow before the mark makes both one link to the index. The Account and delete account pages show the back arrow and the full `<li>ster` wordmark instead. On the index the mark is the link's own target. The mark carries the accessible name "lister".
+- **Signed-in pages:** the `<li>ster` wordmark at the left (2026-12-23). On list, Account, and delete account pages, a back arrow before it makes both one link to the index. On the index the wordmark is the link's own target, and on a phone it gives way to the smaller mark while search is in use, so the field has room. On phones narrower than 22.5rem, the back link shows the mark instead of the wordmark, so the list header still fits **Share** and **Options**. The logo carries the accessible name "lister", or "All lists" in a back link.
 - **Signed-out pages:** sign in, code, link, invites, and consent show the `<li>ster` wordmark, and nothing else. Someone arriving from an email may not know the app yet. The wordmark already holds the mark's `<li>`, so the tile isn't repeated beside it.
 - **The mark (D149):** the HTML tag `<li>`, the list item that lister is made of, in JetBrains Mono ExtraBold on a navy tile.
     - The tile is navy `#041e42` with a 24% corner radius. `li` is white and large in the middle; the marigold `<` and `>` sit near the tile's left and right edges, the same space from the letters on both sides, so the tile itself reads as the tag (D202, option B, chosen 2026-12-23, replacing D152's tighter favicon).
     - The header mark, the favicon, and the app and home screen icons are all this one tile. It replaced a narrower first version with all four characters in a row, which ran together at a tab's size. The owner tried B and D, a `<>` as the `i`'s dot, on a phone before choosing; both are on the [narrower marks page](https://claude.ai/artifact/3cprQZ87nimhwuFdibAZcc).
     - In the header it fills the 1.875rem slot.
-    - The wordmark is `<li>ster` in the same face: navy letters with marigold brackets, on paper.
+    - The wordmark is `<li>ster` in the same face, on a navy tile as tall as the mark: white letters with marigold brackets (2026-12-23).
     - Glyphs ship as SVG paths, not live text. JetBrains Mono is under the SIL Open Font License, which allows this.
     - Platforms shape some icons themselves: the iOS home screen icon is square, since iOS rounds it, and the Android maskable icon is full-bleed navy with the mark shrunk to fit its safe circle.
 - No hamburger menu.
@@ -120,7 +120,7 @@ None. Lists sit on the page. The index shows lists as rows separated by dividers
 
 ### Index
 
-- **Header:** the mark, then a search field that fills the rest of the row. From 40rem up, the field stops at about 20rem and **New list** sits at the header's right.
+- **Header:** the wordmark, or the mark while search is in use, then a search field that fills the rest of the row. From 40rem up, the field stops at about 20rem and **New list** sits at the header's right.
 - **Search field:** filled with the hover color, no border, `0.5rem` radius, a magnifier at the start, and the placeholder "Search lists". At its end, an up-and-down arrows icon opens the sort choices: **Recent**, **Name**, and **Created**. The icon is a plain HTML `select` drawn as an icon, so each phone shows its own picker, and its tap area runs the field's full height. The arrows are muted on **Recent** and navy on any other sort.
 - **Views and tags row:** below the header, **Active**, **Archived**, and **All** as rounded links, with the current one in 600 weight on the hover color. At the row's right, a quiet **Tags** menu: a muted "Tags" label, the value in navy ("All" or a tag's name, cut with an ellipsis past 10 characters), and a small chevron. It's a plain HTML `select`, and it applies on change. One tag filters at a time.
 - **Heading:** the "Lists" heading is hidden visually and kept for screen readers.

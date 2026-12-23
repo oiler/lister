@@ -15,7 +15,7 @@
 </li>{{end}}
 {{template "head" "Lists"}}
 <header class="app-bar index-bar">
-	<a class="app-bar__home" href="/" aria-label="lister">{{template "mark"}}</a>
+	<a class="app-bar__home" href="/" aria-label="lister">{{template "brand"}}</a>
 	<form class="search" id="filters" method="get" action="/" role="search">
 		{{if .Q.View}}<input type="hidden" name="view" value="{{.Q.View}}">{{end}}
 		<svg class="search__icon" aria-hidden="true" viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.75"/><path d="m10.5 10.5 3.75 3.75"/></svg>

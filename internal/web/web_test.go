@@ -648,9 +648,9 @@ func TestItemIDsRoute(t *testing.T) {
 	}
 }
 
-// The signed-out, Account, and delete account pages show the wordmark; the
-// index and list pages show the mark, each inline and named for screen
-// readers by the element around it.
+// The signed-out pages show the wordmark; signed-in headers carry the
+// wordmark and the mark, and app.css shows one. Each is inline and named for
+// screen readers by the element around it.
 func TestHeaderMark(t *testing.T) {
 	ts, mail := newServer(t)
 	got := body(t, send(t, newClient(t), "GET", ts.URL+"/signin", "", ""))
@@ -659,18 +659,18 @@ func TestHeaderMark(t *testing.T) {
 	}
 	ana := signInClient(t, ts.URL, mail, "ana@example.com")
 	home := body(t, send(t, ana, "GET", ts.URL+"/", "", ""))
-	if !strings.Contains(home, `<a class="app-bar__home" href="/" aria-label="lister"><span class="mark"><svg aria-hidden="true"`) {
+	if !strings.Contains(home, `<a class="app-bar__home" href="/" aria-label="lister"><span class="wordmark"><svg aria-hidden="true"`) || !strings.Contains(home, `<span class="mark"><svg aria-hidden="true"`) {
 		t.Fatalf("index header: %s", home)
 	}
-	for _, path := range []string{"/account", "/account/delete"} {
+	for _, path := range []string{"/account", "/account/delete", "/lists/" + listA} {
 		got := body(t, send(t, ana, "GET", ts.URL+path, "", ""))
 		if !strings.Contains(got, `<a class="app-bar__back" id="back" href="/" aria-label="All lists"><span class="app-bar__arrow" aria-hidden="true">←</span><span class="wordmark"><svg aria-hidden="true"`) {
 			t.Fatalf("%s header: %s", path, got)
 		}
 	}
 	list := body(t, send(t, ana, "GET", ts.URL+"/lists/"+listA, "", ""))
-	if !strings.Contains(list, `<a class="app-bar__back" id="back" href="/" aria-label="All lists">`) || !strings.Contains(list, `<span class="mark"><svg`) {
-		t.Fatalf("list header: %s", list)
+	if !strings.Contains(list, `<span class="mark"><svg`) {
+		t.Fatalf("list header lacks the mark for narrow phones: %s", list)
 	}
 }
 
