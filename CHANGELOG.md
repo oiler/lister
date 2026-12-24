@@ -4,6 +4,10 @@ What shipped, for someone who uses it. The format is based on [Keep a Changelog]
 
 ## [Unreleased]
 
+### Changed
+
+- On a Christmas list, the header logo is red with white letters and green brackets, to match the red header.
+
 ## [0.16.1] - 2026-12-23
 
 ### Changed
