@@ -8,7 +8,11 @@
 
 <main class="page" id="list" data-list-id="{{.ListID}}">
 	<p class="shared-by" id="shared-by" hidden></p>
-	<input class="list-title" id="title" aria-label="Title" placeholder="Title" maxlength="200" autocomplete="off" disabled>
+	{{/* The back arrow beside the title, back to the index like the logo (2026-12-24). */}}
+	<div class="list-head">
+		<a class="list-head__back" id="list-back" href="/" aria-label="All lists"><span aria-hidden="true">←</span></a>
+		<input class="list-title" id="title" aria-label="Title" placeholder="Title" maxlength="200" autocomplete="off" disabled>
+	</div>
 	<ul class="items" id="items" aria-label="Items"></ul>
 	<div class="add-row" id="add-row">
 		<span class="add-row__plus" aria-hidden="true">+</span>

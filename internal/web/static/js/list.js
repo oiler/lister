@@ -810,10 +810,12 @@ async function leave() {
 	location.assign(indexURL());
 }
 
-$("back").addEventListener("click", (e) => {
-	e.preventDefault();
-	leave();
-});
+for (const id of ["back", "list-back"]) {
+	$(id).addEventListener("click", (e) => {
+		e.preventDefault();
+		leave();
+	});
+}
 // A tab that closes can't wait for the queue, so send what's left at once.
 // An empty item made by Enter goes with it.
 addEventListener("pagehide", () => {

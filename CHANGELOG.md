@@ -7,6 +7,7 @@ What shipped, for someone who uses it. The format is based on [Keep a Changelog]
 ### Changed
 
 - On a Christmas list, the header logo is red with white letters and green brackets, to match the red header.
+- A list has a back arrow again, to the left of its title. The logo still goes back to your lists too.
 
 ## [0.16.1] - 2026-12-23
 

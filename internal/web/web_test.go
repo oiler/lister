@@ -672,6 +672,9 @@ func TestHeaderMark(t *testing.T) {
 	if !strings.Contains(list, `<span class="mark"><svg`) {
 		t.Fatalf("list header lacks the mark for narrow phones: %s", list)
 	}
+	if !strings.Contains(list, `<a class="list-head__back" id="list-back" href="/" aria-label="All lists"><span aria-hidden="true">←</span></a>`) {
+		t.Fatalf("list page lacks the back arrow beside the title: %s", list)
+	}
 }
 
 // The Account page replaces the Agents page, and every signed-in page ends

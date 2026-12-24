@@ -405,6 +405,24 @@ form > button[type="submit"]:not(.button) {
 
 .list-title:focus-visible { outline: none; }
 
+/* The back arrow sits left of the title, in the controls' color, so it turns red in Christmas mode. Its tap area is 44 px; the negative margin lines the arrow itself up with the items' left edge. */
+.list-head { display: flex; align-items: center; gap: 0.25rem; }
+.list-head__back {
+	display: grid;
+	place-items: center;
+	flex: none;
+	width: 2.75rem;
+	height: 2.75rem;
+	margin-inline-start: -0.75rem;
+	color: var(--control);
+	font-size: 1.375rem;
+	line-height: 1;
+	text-decoration: none;
+	border-radius: 0.5rem;
+}
+.list-head__back:hover { background: var(--hover); }
+.list-head .list-title { min-width: 0; }
+
 .items { margin: 0; padding: 0; list-style: none; }
 
 .item, .add-row {
