@@ -73,6 +73,9 @@ a { color: var(--navy); text-decoration: underline; }
 .app-bar--narrow { padding-inline: max(var(--gutter), calc((100% - 28rem) / 2 + var(--gutter))); }
 /* Christmas mode turns navy controls red, and the band with them, so it belongs in the holiday window. */
 html.christmas .app-bar { background: var(--control); }
+/* The logo follows: a red tile that melts into the band, white letters, and green brackets in marigold's place. The green is the garland's, lightened to 3.3:1 on the red. CSS beats the SVG's fill attributes. */
+html.christmas :is(.wordmark, .mark) rect { fill: var(--control); }
+html.christmas :is(.wordmark, .mark) path[fill="#ffbf2e"] { fill: #6fbf85; }
 .app-bar :focus-visible, .app-bar .search:focus-within { outline-color: var(--on-navy); }
 /* On the band: light search, white outlines, a white New list, and light status colors that read on navy. */
 .app-bar .button--outlined { color: var(--on-navy); }
