@@ -19,3 +19,5 @@ Lister is an MCP server at `https://li.uselister.com/mcp`. In Claude, add it as 
 ## How to deploy it
 
 Lister runs on Fly.io at `https://li.uselister.com`, with Resend for email. `docs/versions/0.5.0/README.md` lists the production settings and the deploy steps. After the first deploy, `fly deploy` ships a new version.
+
+The marketing site at `https://uselister.com` is static HTML and CSS in `site/public/`, served by Cloudflare as a Worker with static assets and no script. Preview it with `python3 -m http.server -d site/public 8000` and open `http://localhost:8000`. Deploy it from `site/` with `npx wrangler deploy`, which needs a Cloudflare login. The site and the app deploy separately.

@@ -11,6 +11,8 @@ kill_timeout = 60
   LISTER_BASE_URL = "https://li.uselister.com"
   LISTER_MAIL_FROM = "lister <signin@uselister.com>"
   LISTER_CLIENT_IP_HEADER = "Fly-Client-IP"
+  # The marketing site, whose closing form may post an address to sign-in.
+  LISTER_SITE_ORIGIN = "https://uselister.com"
 
 [[mounts]]
   source = "lister_data"

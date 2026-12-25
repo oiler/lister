@@ -97,3 +97,22 @@ func TestConfigFlyNeedsClientIPHeader(t *testing.T) {
 		t.Fatalf("err = %v", err)
 	}
 }
+
+func TestConfigAlertEmailAndSiteOrigin(t *testing.T) {
+	c, err := loadConfig(envOf(map[string]string{"LISTER_DEV": "1", "LISTER_ALERT_EMAIL": " Owner@Example.com ", "LISTER_SITE_ORIGIN": "https://uselister.com"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c.alertEmail != "owner@example.com" || c.siteOrigin != "https://uselister.com" {
+		t.Fatalf("config = %+v", c)
+	}
+	if _, err := loadConfig(envOf(map[string]string{"LISTER_DEV": "1", "LISTER_ALERT_EMAIL": "not an address"})); err == nil || !strings.Contains(err.Error(), "LISTER_ALERT_EMAIL") {
+		t.Fatalf("bad alert address: err = %v", err)
+	}
+	for _, o := range []string{"http://uselister.com", "https://", "https://uselister.com/", "https://uselister.com/x", "https://u@uselister.com", "*"} {
+		_, err := loadConfig(envOf(map[string]string{"LISTER_SITE_ORIGIN": o, "LISTER_BASE_URL": "https://li.uselister.com", "LISTER_RESEND_API_KEY": "k", "LISTER_MAIL_FROM": "a@example.com"}))
+		if err == nil || !strings.Contains(err.Error(), "LISTER_SITE_ORIGIN") {
+			t.Errorf("origin %q: err = %v", o, err)
+		}
+	}
+}

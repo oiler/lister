@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"path/filepath"
 	"regexp"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -16,13 +17,37 @@ import (
 type captureMailer struct {
 	mu   sync.Mutex
 	last string
+	to   []string // every recipient, in order
+	fail string   // a recipient whose emails fail
 }
 
-func (m *captureMailer) Send(_ context.Context, e Email) error {
+func (m *captureMailer) Send(ctx context.Context, e Email) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	m.last = e.Body
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if e.To == m.fail {
+		return errors.New("send failed")
+	}
+	if !strings.HasPrefix(e.Subject, "lister: ") { // alerts leave the last sign-in email in place
+		m.last = e.Body
+	}
+	m.to = append(m.to, e.To)
 	return nil
+}
+
+// alerts counts the emails sent to addr.
+func (m *captureMailer) alerts(addr string) int {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	n := 0
+	for _, to := range m.to {
+		if to == addr {
+			n++
+		}
+	}
+	return n
 }
 
 var (
@@ -277,6 +302,62 @@ func TestSignInEmailBudget(t *testing.T) {
 	}
 	f.now = f.now.Add(recordTTL)
 	f.request(t, "late@example.com")
+}
+
+// The owner hears once a day when sign-in emails reach the alert level, and
+// not again while the count stays there or dips and climbs back.
+func TestSignInAlert(t *testing.T) {
+	f := newFixture(t)
+	f.svc.AlertEmail, f.svc.AlertAt = "owner@example.com", 3
+	f.request(t, "p1@example.com")
+	f.request(t, "p2@example.com")
+	if n := f.mail.alerts("owner@example.com"); n != 0 {
+		t.Fatalf("below the alert level: %d alerts", n)
+	}
+	f.request(t, "p3@example.com")
+	if n := f.mail.alerts("owner@example.com"); n != 1 {
+		t.Fatalf("at the alert level: %d alerts, want 1", n)
+	}
+	f.request(t, "p4@example.com")
+	f.now = f.now.Add(recordTTL - time.Minute)
+	f.request(t, "p5@example.com") // the count dipped to 1 as old requests aged out, so this is 2...
+	f.request(t, "p6@example.com") // ...and this is 3 again, within the same day
+	if n := f.mail.alerts("owner@example.com"); n != 1 {
+		t.Fatalf("a second alert within a day: %d alerts, want 1", n)
+	}
+	f.now = f.now.Add(time.Hour)
+	f.request(t, "p7@example.com")
+	f.request(t, "p8@example.com") // the next day, p5 to p8 make 4
+	if n := f.mail.alerts("owner@example.com"); n != 2 {
+		t.Fatalf("the next day: %d alerts, want 2", n)
+	}
+}
+
+// A failed alert leaves the next sign-in to try again, and a cancelled
+// request doesn't stop it.
+func TestSignInAlertRetries(t *testing.T) {
+	f := newFixture(t)
+	f.svc.AlertEmail, f.svc.AlertAt = "owner@example.com", 1
+	f.mail.fail = "owner@example.com"
+	f.request(t, "p1@example.com")
+	f.mail.fail = ""
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel() // the person closed the tab
+	f.svc.maybeAlert(ctx, 2, f.now)
+	f.svc.maybeAlert(ctx, 3, f.now.Add(time.Minute)) // already sent today
+	if n := f.mail.alerts("owner@example.com"); n != 1 {
+		t.Fatalf("after a failed alert: %d alerts, want 1", n)
+	}
+}
+
+// Without an address, the alert is only logged.
+func TestSignInAlertUnset(t *testing.T) {
+	f := newFixture(t)
+	f.svc.AlertAt = 1
+	f.request(t, "p1@example.com")
+	if len(f.mail.to) != 1 {
+		t.Fatalf("sent %v, want only the sign-in email", f.mail.to)
+	}
 }
 
 // device signs in as email and returns the browser's new device token.

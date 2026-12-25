@@ -6,7 +6,7 @@
 
 Usage: uv run scripts/mark.py path/to/JetBrainsMono-ExtraBold.ttf internal/web/static
 
-Writes mark.svg, wordmark.svg, icon.svg, favicon.svg, and the PNG icons into the output folder.
+Writes mark.svg, wordmark.svg, icon.svg, favicon.svg, and the PNG icons into the output folder. The marketing site uses copies of wordmark.svg, favicon.svg, and icon-180.png; copy them into site/public after a run.
 """
 
 import sys

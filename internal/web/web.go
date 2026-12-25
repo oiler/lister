@@ -121,6 +121,10 @@ type Server struct {
 	CanonicalHost string
 	// LogKey keys the hashes of addresses in security events.
 	LogKey []byte
+	// SiteOrigin is the marketing site, such as https://uselister.com. Its
+	// closing form posts an address to sign-in, the one cross-origin post
+	// the app accepts. Empty accepts none.
+	SiteOrigin string
 
 	ipLimit       tokenBucket
 	codeLimit     tokenBucket
@@ -168,7 +172,30 @@ func (s *Server) Handler() http.Handler {
 	cop.AddInsecureBypassPattern("POST /oauth/register")
 	cop.AddInsecureBypassPattern("POST /oauth/token")
 	cop.AddInsecureBypassPattern("/mcp")
-	return s.canonicalHost(s.headers(cop.Handler(s.renewSession(mux))))
+	return s.canonicalHost(s.headers(s.crossOrigin(cop, s.renewSession(mux))))
+}
+
+// crossOrigin applies cop to every request, except that POST /signin also
+// accepts the marketing site. Sign-in takes no session, so a post from there
+// can't act as anyone, and its limits still apply. Every other route keeps
+// refusing the site, so a flaw there can't reach a signed-in browser.
+func (s *Server) crossOrigin(cop *http.CrossOriginProtection, next http.Handler) http.Handler {
+	all := cop.Handler(next)
+	if s.SiteOrigin == "" {
+		return all
+	}
+	site := http.NewCrossOriginProtection()
+	if err := site.AddTrustedOrigin(s.SiteOrigin); err != nil {
+		panic("web: SiteOrigin: " + err.Error()) // main validates it first
+	}
+	signin := site.Handler(next)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodPost && r.URL.Path == "/signin" {
+			signin.ServeHTTP(w, r)
+			return
+		}
+		all.ServeHTTP(w, r)
+	})
 }
 
 // renewSession keeps a session alive while it's used: a signed-in GET, a

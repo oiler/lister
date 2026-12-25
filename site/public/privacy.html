@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#041e42">
+<meta name="description" content="What lister stores, who can see it, and how to delete it.">
+<title>Privacy · lister</title>
+<link rel="stylesheet" href="/site.css">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/icon-180.png">
+</head>
+<body>
+<header class="site-bar">
+	<a class="site-bar__logo" href="/"><img src="/wordmark.svg" height="30" alt="lister"></a>
+</header>
+
+<main class="site-page">
+	<h1>Privacy</h1>
+	<p>Lister keeps as little as it can, and this page says what that is. Last updated <time datetime="2026-12-25">December 25, 2026</time>.</p>
+
+	<section aria-labelledby="stores-heading">
+		<h2 id="stores-heading">What lister stores</h2>
+		<ul>
+			<li>Your email address, which is how you sign in and how people share lists with you.</li>
+			<li>Your lists and what’s on them, including items in the trash, which are deleted for good after 30 days.</li>
+			<li>Your tags, pins, and archived lists.</li>
+			<li>Which devices are signed in, and which agents, such as Claude, you’ve connected. Lister stores these as one-way hashes, not the keys themselves.</li>
+			<li>Records of failed sign-ins and blocked requests, to stop abuse. These store email and IP addresses as one-way hashes, never in plain text.</li>
+		</ul>
+		<p>Lister’s cookies keep you signed in and remember a device you’ve signed in from. None of them track you. This site sets no cookies and runs no analytics.</p>
+	</section>
+
+	<section aria-labelledby="see-heading">
+		<h2 id="see-heading">Who can see your lists</h2>
+		<ul>
+			<li>You, and the people you share a list with.</li>
+			<li>Agents you connect, with your permissions.</li>
+			<li>Lister’s owner, who runs the server and can technically read the database. They don’t read lists, except to fix a problem you report.</li>
+		</ul>
+	</section>
+
+	<section aria-labelledby="others-heading">
+		<h2 id="others-heading">Who else handles your data</h2>
+		<ul>
+			<li><b>Fly.io</b> runs the server and stores the database.</li>
+			<li><b>Tigris</b> stores the backups, encrypted.</li>
+			<li><b>Resend</b> sends sign-in and invite emails, so it sees your email address and those emails.</li>
+			<li><b>Cloudflare</b> hosts this site and answers lookups for lister’s domain names. Your lists go straight to Fly.io, not through Cloudflare.</li>
+		</ul>
+		<p>Lister gives them only what each needs to do its job. Lister doesn’t use your lists to train AI.</p>
+	</section>
+
+	<section aria-labelledby="delete-heading">
+		<h2 id="delete-heading">Deleting your data</h2>
+		<p><b>Delete account</b>, on the Account page, removes your account, every list you own, and your access to lists shared with you, at once. Checks you made on other people’s lists stay, without your name. Records that limit sign-in emails stay for a day, so deleting an account can’t reset them. Backups keep a copy for up to 14 days, then it’s gone.</p>
+	</section>
+
+	<section aria-labelledby="questions-heading">
+		<h2 id="questions-heading">Questions</h2>
+		<p>CONTACT ADDRESS NEEDED</p>
+	</section>
+</main>
+
+<footer class="site-foot">
+	<a href="/">lister</a>
+</footer>
+</body>
+</html>

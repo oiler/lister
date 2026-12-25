@@ -35,10 +35,13 @@
 </header>
 <main class="page page--narrow">
 {{end}}
-{{/* The footer on every signed-in page: the address, linking to Account, and Sign out. Takes foot's data. */}}
+{{/* The footer on every signed-in page: the address, linking to Account, then Privacy, on the marketing site, and Sign out. Takes foot's data. */}}
 {{define "footer"}}<footer class="foot">
 	<a class="foot__account" href="/account" title="{{.Email}}"{{if .Here}} aria-current="page"{{end}}>Account: {{.Short}}</a>
-	<form method="post" action="/signout"><button class="button button--quiet" type="submit">Sign out</button></form>
+	<div class="foot__end">
+		<a href="https://uselister.com/privacy">Privacy</a>
+		<form method="post" action="/signout"><button class="button button--quiet" type="submit">Sign out</button></form>
+	</div>
 </footer>{{end}}
 {{define "mark"}}<span class="mark">{{svg "mark"}}</span>{{end}}
 {{/* The logo in a signed-in header: the wordmark, or the mark where room is short. app.css shows one. */}}

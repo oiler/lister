@@ -25,13 +25,16 @@ Rulings: D206 (M18 is the marketing page; sharing from a phone moves to native a
 
 | Path | What it is |
 |---|---|
-| `site/index.html` (new) | The marketing page |
-| `site/privacy.html` (new) | The privacy page |
-| `site/site.css` (new) | The site's styles, from `DESIGN.md`'s tokens |
-| `site/_headers` (new) | HSTS, CSP, and other security headers for Cloudflare |
-| `site/` logo and icon files (new) | The `<lister>` logo and B mark at the site's sizes, drawn by `scripts/mark.py` |
-| `scripts/mark.py` | Also writes the site's logo files |
+| `site/public/index.html` (new) | The marketing page |
+| `site/public/privacy.html` (new) | The privacy page |
+| `site/public/404.html` (new) | The site's not-found page |
+| `site/public/site.css` (new) | The site's styles, from `DESIGN.md`'s tokens |
+| `site/public/_headers` (new) | HSTS, CSP, and other security headers for Cloudflare |
+| `site/public/wordmark.svg`, `favicon.svg`, `icon-180.png` (new) | Copies of the app's logo and icons |
+| `site/wrangler.jsonc` (new) | The Cloudflare Worker with static assets, at `uselister.com` |
+| `scripts/mark.py` | Its docstring says to copy the logo files into `site/public/` |
 | `internal/auth/auth.go` | The sign-in email alert |
+| `cmd/lister/main.go`, `fly.toml` | `LISTER_ALERT_EMAIL` and `LISTER_SITE_ORIGIN` |
 | `internal/web/web.go` | `POST /signin` accepts a post from `https://uselister.com` |
 | `internal/web/templates/` | A **Privacy** link on the sign-in page and in the footer |
 | `ARCHITECTURE.md` | The marketing site's hosting, and the alert |
@@ -42,7 +45,7 @@ Rulings: D206 (M18 is the marketing page; sharing from a phone moves to native a
 
 ### Hosting
 
-- **Cloudflare, as the backlog chose:** DNS is already there, and a `_headers` file sets HSTS and the CSP. Before building, confirm whether Cloudflare Pages or Workers with static assets fits better today.
+- **Cloudflare, as the backlog chose:** DNS is already there, and a `_headers` file sets HSTS and the CSP. A Worker with static assets and no script, because Cloudflare now points new projects to Workers rather than Pages (checked 2026-12-25). `/privacy` serves `privacy.html`, and unknown paths get `404.html`.
 - **Plain HTML and CSS in `site/`,** with no build step and no JavaScript, like the app. The site loads no web fonts and no third-party scripts.
 - **Deploys separately from the app.** A change to `site/` doesn't redeploy Fly, and a Fly deploy doesn't touch the site.
 - **Headers:** HSTS for `uselister.com` without `includeSubDomains` at first, so it can't affect `li.uselister.com`'s own policy. A strict CSP: `default-src 'none'`, with styles and images from the site itself only.

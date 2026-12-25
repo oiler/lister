@@ -10,9 +10,11 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
+	"log/slog"
 	"math/big"
 	"net/mail"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -27,6 +29,10 @@ const (
 	// provider's daily quota (Resend's free tier allows 100), with room left
 	// for invites. See lists.MaxInvitesSiteWide.
 	MaxSignInEmailsPerDay = 70
+	// SignInAlertAt is how many sign-in emails in a day make lister tell the
+	// owner, once a day, that the budget is running out. With the alert,
+	// the worst day sends 70 + 25 invites + 1 = 96 emails, under 100.
+	SignInAlertAt = 50
 	recordTTL             = 24 * time.Hour
 	// PendingTTL is how long the browser keeps a sign-in request's ID, so the
 	// code page can say a code expired instead of showing a blank form.
@@ -78,6 +84,14 @@ type Service struct {
 	Mailer  Mailer
 	BaseURL string           // origin for sign-in links, without a trailing slash
 	Now     func() time.Time // replaced in tests
+	// AlertEmail gets one email a day when sign-in emails reach AlertAt.
+	// Empty sends none, and the warning is only logged.
+	AlertEmail string
+	AlertAt    int // 0 means SignInAlertAt; tests lower it
+	Log        *slog.Logger
+
+	alertMu   sync.Mutex
+	alertedAt time.Time // the last alert, kept in memory, so a restart may send one more
 }
 
 func (s *Service) now() time.Time {
@@ -132,6 +146,7 @@ func (s *Service) RequestSignIn(ctx context.Context, email, device string) (stri
 	}
 
 	now := s.now()
+	var sent int // sign-in emails in the last day, this one included
 	err = s.inTx(ctx, func(tx *sql.Tx) error {
 		if _, err := tx.ExecContext(ctx,
 			`DELETE FROM login_requests WHERE created_at <= ?`, now.Add(-recordTTL).Unix()); err != nil {
@@ -155,6 +170,7 @@ func (s *Service) RequestSignIn(ctx context.Context, email, device string) (stri
 		if siteWide >= MaxSignInEmailsPerDay {
 			return ErrEmailBudget
 		}
+		sent = siteWide + 1
 		_, err = tx.ExecContext(ctx,
 			`INSERT INTO login_requests (id, email, link_hash, code_hash, created_at, expires_at, known)
 			 VALUES (?, ?, ?, ?, ?, ?, ?)`,
@@ -170,7 +186,54 @@ func (s *Service) RequestSignIn(ctx context.Context, email, device string) (stri
 	if err := s.Mailer.Send(ctx, Email{To: email, Subject: "Sign in to lister", Body: body}); err != nil {
 		return "", err
 	}
+	s.maybeAlert(ctx, sent, now)
 	return id, nil
+}
+
+// maybeAlert tells the owner, at most once a day, that sign-in emails have
+// reached the alert level. The count is over the last 24 hours, so it can
+// dip and climb back; the once-a-day rule keeps that to one email. The alert
+// doesn't follow the request's cancellation, so a closed tab can't stop it.
+// A failed alert is logged, doesn't fail the sign-in, and leaves the next
+// sign-in to try again.
+func (s *Service) maybeAlert(ctx context.Context, sent int, now time.Time) {
+	at := s.AlertAt
+	if at <= 0 {
+		at = SignInAlertAt
+	}
+	if sent < at {
+		return
+	}
+	s.alertMu.Lock()
+	prev := s.alertedAt
+	due := prev.IsZero() || now.Sub(prev) >= recordTTL
+	if due {
+		s.alertedAt = now
+	}
+	s.alertMu.Unlock()
+	if !due {
+		return
+	}
+	if s.Log != nil {
+		s.Log.Warn("sign-in emails near the daily cap", "event", "signin_budget_warning", "sent", sent, "max", MaxSignInEmailsPerDay)
+	}
+	if s.AlertEmail == "" {
+		return
+	}
+	body := fmt.Sprintf("Lister has sent %d of its %d sign-in emails in the last 24 hours. At %d, sign-in stops until older requests age out.\n\nRaise the cap or move to a paid email plan if this keeps happening.\n",
+		sent, MaxSignInEmailsPerDay, MaxSignInEmailsPerDay)
+	sendCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 8*time.Second)
+	defer cancel()
+	if err := s.Mailer.Send(sendCtx, Email{To: s.AlertEmail, Subject: "lister: sign-in emails are running out", Body: body}); err != nil {
+		s.alertMu.Lock()
+		if s.alertedAt.Equal(now) {
+			s.alertedAt = prev
+		}
+		s.alertMu.Unlock()
+		if s.Log != nil {
+			s.Log.Error("sign-in alert email", "err", err)
+		}
+	}
 }
 
 func (s *Service) knownDevice(ctx context.Context, q interface {

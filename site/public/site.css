@@ -1,0 +1,119 @@
+/* The marketing site's styles. Tokens and components follow DESIGN.md, like
+   the app's app.css: navy on paper, one light theme, the system font, and a
+   navy header band. The dictionary entry alone uses the system serif. */
+
+:root {
+	color-scheme: light;
+	--page: #fbfaf7;
+	--navy: #041e42;
+	--on-navy: #ffffff;
+	--muted: #6b6b6b;
+	--field: rgba(0, 0, 0, 0.24);
+	--divider: rgba(0, 0, 0, 0.08);
+	--gutter: 1rem;
+	--serif: ui-serif, Georgia, "Times New Roman", serif;
+}
+
+@media (min-width: 40rem) {
+	:root { --gutter: 1.5rem; }
+}
+
+* { box-sizing: border-box; }
+
+body {
+	margin: 0;
+	background: var(--page);
+	color: var(--navy);
+	font: 1rem/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+	-webkit-text-size-adjust: 100%;
+}
+
+a { color: var(--navy); }
+
+:focus-visible { outline: 2px solid var(--navy); outline-offset: 2px; }
+
+.visually-hidden {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip-path: inset(50%);
+	white-space: nowrap;
+}
+
+/* The header band, as in the app: navy across the full width, the logo lined up with the column. */
+.site-bar {
+	padding: 0.75rem max(var(--gutter), calc((100% - 40rem) / 2 + var(--gutter)));
+	background: var(--navy);
+}
+.site-bar__logo { display: inline-block; }
+.site-bar__logo img { display: block; height: 1.875rem; width: auto; }
+.site-bar :focus-visible { outline-color: var(--on-navy); }
+
+.site-page {
+	max-width: 40rem;
+	margin: 0 auto;
+	padding: 1.5rem var(--gutter) 3rem;
+}
+
+.site-page h1 { margin: 1rem 0 0.5rem; font-size: 1.75rem; line-height: 1.2; letter-spacing: -0.01em; }
+.site-page h2 { margin: 2.5rem 0 0.5rem; font-size: 1.25rem; line-height: 1.3; letter-spacing: -0.01em; }
+.site-page ul, .site-page ol { margin: 0; padding-inline-start: 1.25rem; }
+.site-page li + li { margin-top: 0.375rem; }
+
+/* The dictionary entry: headword, pronunciations, origin, and numbered senses, set like a printed dictionary. */
+.entry { font-family: var(--serif); font-size: 1.125rem; }
+.entry .entry__head { margin: 1.5rem 0 0.25rem; font-size: 2.75rem; line-height: 1.1; letter-spacing: 0; }
+.entry__word { font-style: normal; }
+.entry__meta, .entry__origin { margin: 0.25rem 0 0; }
+.entry__say { white-space: nowrap; }
+.entry__pos { margin-inline-start: 0.5rem; }
+.entry__origin { color: var(--muted); }
+.entry__senses { margin-block: 1rem 1.5rem; }
+.entry__example { font-style: italic; }
+/* The quote marks around the example come from q, in the page's language. */
+
+/* The one action: a primary button, as in the app. */
+.site-button {
+	display: inline-block;
+	min-height: 2.75rem;
+	padding: 0.625rem 1.25rem;
+	border: 0;
+	border-radius: 0.5rem;
+	background: var(--navy);
+	color: var(--on-navy);
+	font: 600 1rem/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+	text-decoration: none;
+	cursor: pointer;
+}
+.site-button:hover { background: color-mix(in srgb, var(--navy), black 8%); }
+
+/* The closing form: the email field and Start a list, with nothing else. */
+.start {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.5rem;
+	margin-top: 3rem;
+	padding-top: 2rem;
+	border-top: 1px solid var(--divider);
+}
+.start__field {
+	flex: 1 1 14rem;
+	min-height: 2.75rem;
+	padding: 0.5rem 0.75rem;
+	border: 1px solid var(--field);
+	border-radius: 0.5rem;
+	background: #ffffff;
+	color: var(--navy);
+	font: inherit;
+}
+
+.site-foot {
+	max-width: 40rem;
+	margin: 0 auto;
+	padding: 0.5rem var(--gutter) calc(1rem + env(safe-area-inset-bottom));
+	border-top: 1px solid var(--divider);
+	color: var(--muted);
+	font-size: 0.875rem;
+}
+.site-foot a { color: var(--muted); }

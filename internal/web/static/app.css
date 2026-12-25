@@ -134,6 +134,10 @@ html.christmas :is(.wordmark, .mark) path[fill="#ffbf2e"] { fill: #6fbf85; }
 .foot__account { min-width: 0; overflow-wrap: anywhere; }
 .foot__account[aria-current="page"] { text-decoration: none; }
 .foot form { margin: 0; }
+.foot__end { display: flex; flex: none; align-items: center; gap: 0.5rem; }
+.foot__end > a { color: var(--muted); }
+.signin__privacy { margin: 2rem 0 0; font-size: 0.875rem; }
+.signin__privacy a { color: var(--muted); }
 
 /* Buttons */
 

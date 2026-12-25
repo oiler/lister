@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#041e42">
+<meta name="description" content="Lists, and nothing else. Make one in seconds, keep it to yourself, or share it with the people who need it.">
+<title>lister</title>
+<link rel="stylesheet" href="/site.css">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/icon-180.png">
+</head>
+<body>
+<header class="site-bar">
+	<a class="site-bar__logo" href="/"><img src="/wordmark.svg" height="30" alt="lister"></a>
+</header>
+
+<main class="site-page">
+	<section class="entry" aria-labelledby="entry-word">
+		<h1 class="entry__head"><dfn class="entry__word" id="entry-word">lis·ter</dfn></h1>
+		<p class="entry__meta">
+			<span class="entry__say">/ˈlɪs·tər/</span> <i>English</i>;
+			<span class="entry__say" lang="da">[ˈle̝stɐ]</span> <i>Danish</i>
+			<i class="entry__pos">noun, plural</i>
+		</p>
+		<p class="entry__origin">[Danish, plural of <i lang="da">liste</i>, “list.”]</p>
+		<ol class="entry__senses">
+			<li>Lists, and nothing else.</li>
+			<li>A place to make them in seconds, keep them to yourself, or share them with the people who need them. <q class="entry__example">The groceries are on lister.</q></li>
+		</ol>
+		<p><a class="site-button" href="https://li.uselister.com/">Start a list</a></p>
+	</section>
+
+	<section aria-labelledby="for-heading">
+		<h2 id="for-heading">For the lists you actually use</h2>
+		<ul>
+			<li>The grocery list everyone in the house adds to.</li>
+			<li>The holiday wishlist your family checks off, without you seeing what they picked.</li>
+			<li>The packing list you pull out every trip.</li>
+			<li>The shopping list for tonight’s dinner. Send Claude a recipe, and it makes a list of the ingredients to buy.</li>
+		</ul>
+	</section>
+
+	<section aria-labelledby="how-heading">
+		<h2 id="how-heading">How it works</h2>
+		<ul>
+			<li>Sign in with your email. There’s no password to remember.</li>
+			<li>Type, and it’s saved. There’s no save button.</li>
+			<li>Share a list by email. The people you share with open it in their browser, with nothing to install.</li>
+			<li>Add lister to your phone’s home screen, and it opens like an app.</li>
+		</ul>
+	</section>
+
+	<section aria-labelledby="claude-heading">
+		<h2 id="claude-heading">Works with Claude</h2>
+		<p>Connect lister to Claude once, and Claude can read your lists, add items, and check things off. It works with your permissions and nothing more. It can’t delete a list or share one.</p>
+	</section>
+
+	<section aria-labelledby="count-heading">
+		<h2 id="count-heading">What you can count on</h2>
+		<ul>
+			<li>Lister is lists. It won’t turn into a notes app, a chat app, or a social network.</li>
+			<li>No ads, and your lists are never sold.</li>
+			<li>Take everything with you any time, as plain text files.</li>
+			<li>Lister keeps only what it needs to work, and the <a href="/privacy">privacy page</a> says what that is.</li>
+		</ul>
+	</section>
+
+	<form class="start" method="post" action="https://li.uselister.com/signin">
+		<label class="visually-hidden" for="start-email">Email address</label>
+		<input class="start__field" id="start-email" name="email" type="email" autocomplete="email" placeholder="you@example.com" required>
+		<button class="site-button" type="submit">Start a list</button>
+	</form>
+</main>
+
+<footer class="site-foot">
+	<a href="/privacy">Privacy</a>
+</footer>
+</body>
+</html>

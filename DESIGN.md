@@ -62,6 +62,7 @@ One value per token. The page sets `color-scheme: light`.
 
 - **Primary:** `system-ui`, fallbacks: `-apple-system, "Segoe UI", Roboto, sans-serif`
 - **Monospace:** JetBrains Mono ExtraBold, in the mark and wordmark only, outlined to SVG paths. Nothing people read or type is set in monospace (D149).
+- **Serif:** `ui-serif, Georgia, "Times New Roman", serif`, for the marketing site's dictionary entry only, so it reads like a printed dictionary. It loads no web font (v0.17.0).
 - **OpenType features:** `tabular-nums` on counts.
 
 ### Hierarchy
@@ -209,6 +210,16 @@ Replaces the Agents page (D143). One column, with the person's full address at t
 - One narrow column, 28rem at most, under the mark-and-wordmark header, with no footer.
 - The main button is primary and runs the column's width, such as **Email me a sign-in code**.
 - **Consent:** names the app in bold, the person's address, what the app can do, and the host it returns to, with a quiet **Cancel** and a primary **Allow** at the right. A last line says the app can be disconnected from **Account**.
+
+### The marketing site
+
+`uselister.com`, in `site/public/` (v0.17.0). It shares the app's tokens and the navy header band, in its own `site.css`.
+
+- **Layout:** one 40rem column under the navy band with the `<lister>` wordmark, a footer with **Privacy**, and no JavaScript.
+- **The opening:** a dictionary entry in the serif: the headword `lis·ter` at 2.75rem, both pronunciations with their languages in italics, the part of speech, the origin in brackets in muted text, two numbered senses with an italic example, then a primary **Start a list** button to the app.
+- **Sections:** sentence-case headings at 1.25rem in the system font, each with a short bulleted list or a paragraph.
+- **The closing:** a divider, then the email field and a primary **Start a list** side by side, wrapping on a narrow phone. The field's label is for screen readers only. It posts to the app's sign-in.
+- **The privacy page:** the same column, with plain sections and bulleted facts.
 
 ### Closing dialogs
 

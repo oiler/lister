@@ -40,6 +40,8 @@ type config struct {
 	canonicalHost  string // empty in dev mode
 	logKey         []byte
 	logKeyRandom   bool // LISTER_LOG_KEY was unset
+	alertEmail     string // LISTER_ALERT_EMAIL: who hears when sign-in emails run low
+	siteOrigin     string // LISTER_SITE_ORIGIN: the marketing site, whose form may post to sign-in
 }
 
 // loadConfig reads settings from the environment. Outside dev mode it refuses
@@ -67,6 +69,20 @@ func loadConfig(getenv func(string) string) (config, error) {
 		if _, err := rand.Read(c.logKey); err != nil {
 			return c, err
 		}
+	}
+	if v := getenv("LISTER_ALERT_EMAIL"); v != "" {
+		addr, err := auth.NormalizeEmail(v)
+		if err != nil {
+			return c, fmt.Errorf("LISTER_ALERT_EMAIL is not a valid email address")
+		}
+		c.alertEmail = addr
+	}
+	if v := getenv("LISTER_SITE_ORIGIN"); v != "" {
+		u, err := url.Parse(v)
+		if err != nil || (u.Scheme != "https" && !(c.dev && u.Scheme == "http")) || u.Host == "" || u.Path != "" || u.RawQuery != "" || u.User != nil {
+			return c, fmt.Errorf("LISTER_SITE_ORIGIN must be an https origin, such as https://uselister.com")
+		}
+		c.siteOrigin = v
 	}
 	if c.dev && getenv("FLY_APP_NAME") != "" {
 		// Dev mode logs sign-in codes and drops Secure cookies and HSTS.
@@ -111,7 +127,7 @@ func run(log *slog.Logger) error {
 	defer db.Close()
 
 	srv := &web.Server{
-		Auth:           &auth.Service{DB: db, Mailer: c.mailer, BaseURL: c.baseURL},
+		Auth:           &auth.Service{DB: db, Mailer: c.mailer, BaseURL: c.baseURL, AlertEmail: c.alertEmail, Log: log},
 		Lists:          &lists.Service{DB: db},
 		OAuth:          &oauth.Service{DB: db},
 		Dev:            c.dev,
@@ -120,6 +136,7 @@ func run(log *slog.Logger) error {
 		Ping:           db.PingContext,
 		CanonicalHost:  c.canonicalHost,
 		LogKey:         c.logKey,
+		SiteOrigin:     c.siteOrigin,
 	}
 	log.Info("listening", "addr", c.addr, "dev", c.dev, "base", c.baseURL)
 	hs := &http.Server{

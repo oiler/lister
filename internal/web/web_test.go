@@ -149,6 +149,38 @@ func TestCrossOriginPostRejected(t *testing.T) {
 	}
 }
 
+// The marketing site's closing form may post an address to sign-in, and
+// nowhere else; other sites still can't post to sign-in.
+func TestSiteOriginPostsOnlyToSignIn(t *testing.T) {
+	ts, mail := newServerWith(t, false, func(s *Server, _ *sql.DB) { s.SiteOrigin = "https://uselister.com" })
+	post := func(path, origin string) int {
+		t.Helper()
+		req, _ := http.NewRequest("POST", ts.URL+path, strings.NewReader("email=ana%40example.com"))
+		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		req.Header.Set("Origin", origin)
+		req.Header.Set("Sec-Fetch-Site", "same-site")
+		resp, err := noRedirects(http.DefaultClient).Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		resp.Body.Close()
+		return resp.StatusCode
+	}
+	if got := post("/signin", "https://uselister.com"); got != http.StatusSeeOther || !strings.Contains(mail.last, "code is") {
+		t.Fatalf("site to sign-in: %d, mail %q", got, mail.last)
+	}
+	for _, c := range []struct{ path, origin string }{
+		{"/signin", "https://evil.example"},
+		{"/signin", "https://li.uselister.com.evil.example"},
+		{"/signout", "https://uselister.com"},
+		{"/signin/code", "https://uselister.com"},
+	} {
+		if got := post(c.path, c.origin); got != http.StatusForbidden {
+			t.Errorf("%s from %s: %d, want 403", c.path, c.origin, got)
+		}
+	}
+}
+
 func TestSessionCookieFlags(t *testing.T) {
 	ts, mail := newServer(t)
 	c := newClient(t)
@@ -700,6 +732,12 @@ func TestAccountPageAndFooter(t *testing.T) {
 		}
 	}
 	home := body(t, send(t, ana, "GET", ts.URL+"/", "", ""))
+	if !strings.Contains(home, `<a href="https://uselister.com/privacy">Privacy</a>`) {
+		t.Fatalf("footer lacks Privacy: %s", home)
+	}
+	if signin := body(t, send(t, newClient(t), "GET", ts.URL+"/signin", "", "")); !strings.Contains(signin, `<p class="signin__privacy"><a href="https://uselister.com/privacy">Privacy</a></p>`) {
+		t.Fatalf("sign-in page lacks Privacy: %s", signin)
+	}
 	if strings.Contains(home, `action="/signout/all"`) || strings.Contains(home, `id="import-dialog"`) {
 		t.Errorf("index still has account controls")
 	}
