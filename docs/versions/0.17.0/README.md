@@ -84,7 +84,7 @@ A dictionary entry, set like a printed dictionary's: the headword in bold with s
 
 - **Pronunciation:** both, side by side, each labeled as a dictionary labels variants (owner, 2026-12-25). English first, "LIST-er", then Danish, roughly "LEST-uh", from [Wiktionary's entry for *liste*](https://en.wiktionary.org/wiki/liste): the plural *lister* is /ˈlesdɐ/, said [ˈle̝stɐ].
 - **Markup:** the headword is the page's `h1`, wrapped in `dfn`. The pronunciation and origin are plain text with `lang="da"` on the Danish words, so screen readers say them in Danish.
-- **Type:** the system font stack, like the rest of the site. A serif for the entry alone would look more like a dictionary, but it would add a web font, which `DESIGN.md` rules out. The system serif (`Georgia`, `ui-serif`) is an option that loads nothing.
+- **Type:** the entry alone uses the system serif, `ui-serif, Georgia, serif`, so it reads like a printed dictionary and loads no web font (owner, 2026-12-25, to try first). The rest of the site keeps the system font stack.
 
 **What it's for**
 
@@ -93,6 +93,7 @@ A dictionary entry, set like a printed dictionary's: the headword in bold with s
 > - The grocery list everyone in the house adds to.
 > - The holiday wishlist your family checks off, without you seeing what they picked.
 > - The packing list you pull out every trip.
+> - The shopping list for tonight's dinner. Send Claude a recipe, and it makes a list of the ingredients to buy.
 
 **How it works**
 
