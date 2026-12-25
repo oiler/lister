@@ -73,16 +73,16 @@ Written in the owner's voice, for the owner to edit. Headings are sentence case.
 
 A dictionary entry, set like a printed dictionary's: the headword in bold with syllable dots, the pronunciation between slashes, the part of speech in italics, the origin in brackets, then numbered senses (owner, 2026-12-25).
 
-> # **lis·ter**  /ˈlɪs·tər/  *noun, plural*
+> # **lis·ter**  /ˈlɪs·tər/ *English*; [ˈle̝stɐ] *Danish*  *noun, plural*
 >
-> [Danish, plural of *liste*, "list." In Danish, [ˈle̝stɐ].]
+> [Danish, plural of *liste*, "list."]
 >
 > 1. Lists, and nothing else.
 > 2. A place to make them in seconds, keep them to yourself, or share them with the people who need them. *"The groceries are on lister."*
 >
 > [Start a list]
 
-- **Pronunciation:** the slashes give the English way to say the name, "LIST-er". The Danish pronunciation goes in the origin, from [Wiktionary's entry for *liste*](https://en.wiktionary.org/wiki/liste): the plural *lister* is /ˈlesdɐ/, said [ˈle̝stɐ]. If the name is meant to be said the Danish way, the two swap places.
+- **Pronunciation:** both, side by side, each labeled as a dictionary labels variants (owner, 2026-12-25). English first, "LIST-er", then Danish, roughly "LEST-uh", from [Wiktionary's entry for *liste*](https://en.wiktionary.org/wiki/liste): the plural *lister* is /ˈlesdɐ/, said [ˈle̝stɐ].
 - **Markup:** the headword is the page's `h1`, wrapped in `dfn`. The pronunciation and origin are plain text with `lang="da"` on the Danish words, so screen readers say them in Danish.
 - **Type:** the system font stack, like the rest of the site. A serif for the entry alone would look more like a dictionary, but it would add a web font, which `DESIGN.md` rules out. The system serif (`Georgia`, `ui-serif`) is an option that loads nothing.
 
