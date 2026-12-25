@@ -32,6 +32,7 @@ Rulings: D206 (M18 is the marketing page; sharing from a phone moves to native a
 | `site/` logo and icon files (new) | The `<lister>` logo and B mark at the site's sizes, drawn by `scripts/mark.py` |
 | `scripts/mark.py` | Also writes the site's logo files |
 | `internal/auth/auth.go` | The sign-in email alert |
+| `internal/web/web.go` | `POST /signin` accepts a post from `https://uselister.com` |
 | `internal/web/templates/` | A **Privacy** link on the sign-in page and in the footer |
 | `ARCHITECTURE.md` | The marketing site's hosting, and the alert |
 | `DESIGN.md` | The marketing site's layout |
@@ -49,7 +50,10 @@ Rulings: D206 (M18 is the marketing page; sharing from a phone moves to native a
 ### The marketing page
 
 - **One column, top to bottom,** on the paper background, with the navy header band carrying the `<lister>` logo, as in the app. Reads first on a phone.
-- **One action:** **Start a list**, a primary button linking to `https://li.uselister.com/`. The app sends a signed-out person to sign in and a signed-in person to their lists, so the link needs no changes to the app. It appears under the opening and again at the end.
+- **One action, in two forms:**
+    - **Under the opening:** **Start a list**, a primary button linking to `https://li.uselister.com/`. The app sends a signed-out person to sign in and a signed-in person to their lists.
+    - **At the end:** an email field and **Start a list**, a form that posts to `https://li.uselister.com/signin`, so the sign-in email goes out at once and the app opens its code page. Errors, such as the daily email cap, show on the app's sign-in page, as they do today.
+- **The app accepts that one cross-origin post:** Go's cross-origin protection refuses a post from `uselister.com` to `li.uselister.com`, because they're different origins. The app trusts `https://uselister.com` for `POST /signin` only, and every other route keeps refusing it. Sign-in needs no session, so the post can't act as anyone; the per-IP and per-address limits still apply. The marketing site's CSP allows `form-action https://li.uselister.com`.
 - **Sections:** the opening, what it's for, how it works, agents, what you can count on, and the closing action. The draft copy is below.
 - **No screenshots in this release.** A screenshot goes stale with every design change. Add one later if the page feels empty in use.
 
@@ -121,11 +125,11 @@ A dictionary entry, set like a printed dictionary's: the headword in bold with s
 
 **Closing**
 
-> ## Start with one list
->
-> All it takes is your email.
->
-> [Start a list]
+The email field and the button, with no heading or other text (owner, 2026-12-25).
+
+> [Email address] [Start a list]
+
+- The field has a visible label for screen readers only, "Email address", and the placeholder "you@example.com".
 
 Notes on the copy:
 
@@ -189,10 +193,11 @@ Claude confirms the facts marked *check* before publishing.
 1. On a phone, open `https://uselister.com`. The page loads with the logo in a navy band, and every section reads without zooming or scrolling sideways.
 2. Tap **Start a list**. The app's sign-in page opens. Sign in with an address lister hasn't seen. You land on an empty lists page.
 3. While signed in, open `uselister.com` and tap **Start a list**. You land on your lists, not the sign-in page.
-4. Open the privacy page from the marketing page, from the app's sign-in page, and from the app's footer. All three open it.
-5. On a desktop, run `curl -I https://uselister.com`. The response has HSTS and the CSP.
-6. With the owner's help, lower the alert threshold in dev mode to 2 and sign in twice. The owner gets one alert email and no second one that day.
-7. Read both pages once more, out loud. Nothing on them mentions price, and nothing promises what lister can't keep.
+4. Sign out. On `uselister.com`, enter your address in the field at the end and tap **Start a list**. The app's code page opens, and the sign-in email arrives.
+5. Open the privacy page from the marketing page, from the app's sign-in page, and from the app's footer. All three open it.
+6. On a desktop, run `curl -I https://uselister.com`. The response has HSTS and the CSP.
+7. With the owner's help, lower the alert threshold in dev mode to 2 and sign in twice. The owner gets one alert email and no second one that day.
+8. Read both pages once more, out loud. Nothing on them mentions price, and nothing promises what lister can't keep.
 
 Record each step's result under Results.
 
