@@ -1,6 +1,7 @@
 # v0.17.0: The marketing page
 
 Created: 2026-12-23 19:15
+Last modified: 2026-12-25
 
 Milestone M18, chosen by D206. A public page at `uselister.com` that says what lister is and lets people start a list. A short privacy page goes with it, because a public sign-up button opens lister to people beyond the owner's circle, and the backlog's **Trust and privacy** item asks for one before that. An alert tells the owner when sign-in emails near the daily cap, so the owner knows before strangers reach it.
 
@@ -70,11 +71,20 @@ Written in the owner's voice, for the owner to edit. Headings are sentence case.
 
 **Opening**
 
-> # Lists. That's it.
+A dictionary entry, set like a printed dictionary's: the headword in bold with syllable dots, the pronunciation between slashes, the part of speech in italics, the origin in brackets, then numbered senses (owner, 2026-12-25).
+
+> # **lis·ter**  /ˈlɪs·tər/  *noun, plural*
 >
-> Make a list in seconds. Keep it to yourself, or share it with the people who need it.
+> [Danish, plural of *liste*, "list." In Danish, [ˈle̝stɐ].]
+>
+> 1. Lists, and nothing else.
+> 2. A place to make them in seconds, keep them to yourself, or share them with the people who need them. *"The groceries are on lister."*
 >
 > [Start a list]
+
+- **Pronunciation:** the slashes give the English way to say the name, "LIST-er". The Danish pronunciation goes in the origin, from [Wiktionary's entry for *liste*](https://en.wiktionary.org/wiki/liste): the plural *lister* is /ˈlesdɐ/, said [ˈle̝stɐ]. If the name is meant to be said the Danish way, the two swap places.
+- **Markup:** the headword is the page's `h1`, wrapped in `dfn`. The pronunciation and origin are plain text with `lang="da"` on the Danish words, so screen readers say them in Danish.
+- **Type:** the system font stack, like the rest of the site. A serif for the entry alone would look more like a dictionary, but it would add a web font, which `DESIGN.md` rules out. The system serif (`Georgia`, `ui-serif`) is an option that loads nothing.
 
 **What it's for**
 
