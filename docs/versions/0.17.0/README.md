@@ -211,7 +211,7 @@ Record each step's result under Results.
 - **Run by:** Claude.
 - **Result:** passed. `go vet`, `go test`, `npm test`, and `npm run check` pass. Deployed the site with `npx wrangler deploy` and the app with `fly deploy`. On the live site, `/` and `/privacy` return 200, unknown paths return the 404 page, `_headers` itself isn't served, and the responses carry HSTS, the CSP, and the other headers. On the app, a sign-in post from `https://uselister.com` reaches sign-in, while one from another origin, and a sign-out post from the site, get 403.
 - **Found:** the agent review (`/code-review medium`) found that a failed or cancelled alert used up the day's alert, fixed with tests that went red under each mutation; and the placeholder contact address, replaced with `contact@uselister.com` before the deploy.
-- **Changed:** `uselister.com` has no MX records yet, so mail to `contact@uselister.com` bounces until the owner turns on Cloudflare Email Routing.
+- **Changed:** the owner turned on Cloudflare Email Routing the same day. `uselister.com` now has Cloudflare's MX and SPF records, and `contact@uselister.com` forwards to the owner's inbox. Resend's sending records stay on `send.uselister.com`, so sign-in emails are unaffected.
 
 ## Close-out
 
